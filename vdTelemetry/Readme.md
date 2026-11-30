@@ -341,6 +341,13 @@ version renames costs you that panel, never a Lua error.
   plant's name, which entries belong to it, and the parts that are not production points — the input
   bunkers (which leave `storage.json`, being the plant's hopper rather than a store), the digestate
   tank and the torch, each with the DLC's utilization. **Read only.**
+* **PnH BGA Control** `0.0.9.0` (beta, not on ModHub yet) — runs a Pumps & Hoses biogas plant as a
+  process (`src/integrations/PnhBgaControl.lua`), and adds it to the plant's construction entry as
+  `control`: tank temperature, the bunker and slurry feed rates, agitator, digestate recirculation,
+  separator, bacterial activity and its stress buffer, dry matter, pH, efficiency, the mod's process
+  mode and status, the gas and digestate flows, and its four tanks. The mode and status are worked
+  out here from the mod's own rules, because the mod computes them per frame and never stores them.
+  **Read and write:** VDTerminal sets the six setpoints (`src/command/BgaControl.lua`, `setBgaSettings`)
 * [EnhancedVehicle](https://github.com/ZhooL/FS25_EnhancedVehicle) — extra fields on the vehicle
   telemetry (`src/integrations/EnhancedVehicle.lua`)
     * Differential
