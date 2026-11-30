@@ -761,3 +761,13 @@ bundled-JRE app image per OS with jpackage, and publishes a prerelease. What it 
 - **In-game there is still no warning when FS25_additionalInputs is missing** — the mod logs it and silently disables
   the export, so the symptom is an empty dashboard. `VDTelemetry:loadMap` carries the `TODO display warning in ui`.
   Both setup guides currently route around it by telling the player to read `log.txt`, which is not a fix.
+
+## The Safari 27.2 skiko workaround
+
+Safari 27.2 (iOS and macOS) left the app a white page: a JIT bug turns a float argument of a JS *tail call* into wasm
+into NaN, and every Skia call goes through such a wrapper in `skiko.mjs` (WebKit bug 329421, Compose CMP-10986). The
+webpack loader in `VDTerminal/app/webpack/skiko-no-tail-call.cjs` rewrites the wrappers, and the build fails if one
+survives; confirmed on the iPad that showed the white page (iOS 27.2.1) on 2026-11-30. Left open:
+
+- **Remove it once Safari ships the WebKit fix** (on WebKit main since 2026-11-03, not in 27.2.x), or once skiko stops
+  emitting the tail-call shape; the loader fails the build when it finds no wrapper, so a skiko change is noticed.
