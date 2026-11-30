@@ -594,6 +594,43 @@ describe("AdvancedDamageSystem integration", function()
       assert.equals(5.4, service.interval)
     end)
 
+    it("reads on ADS's display scale when it gives one", function()
+      -- With FS25_ingameTimeOperatingHours installed ADS multiplies both by the time scale for
+      -- display; asking its own helper keeps that check and the arithmetic on ADS's side.
+      FS25_AdvancedDamageSystem.ADS_Utils = {
+        getServiceIntervalDisplayHours = function(vehicle)
+          return vehicle:getServiceIntervalElapsedHours() * 5, vehicle:getServiceInterval() * 5
+        end,
+      }
+      local vehicle = makeVehicle({ serviceHours = 3, serviceInterval = 5 })
+      local service = contribute(vehicle).ads.service
+      assert.equals(15, service.hours)
+      assert.equals(25, service.interval)
+    end)
+
+    it("falls back to the raw getters when ADS's display helper throws or answers nonsense", function()
+      FS25_AdvancedDamageSystem.ADS_Utils = {
+        getServiceIntervalDisplayHours = function()
+          error("boom")
+        end,
+      }
+      assert.equals(3, contribute(makeVehicle({ serviceHours = 3 })).ads.service.hours)
+      FS25_AdvancedDamageSystem.ADS_Utils.getServiceIntervalDisplayHours = function()
+        return 3, 0
+      end
+      assert.equals(5, contribute(makeVehicle({ serviceHours = 3 })).ads.service.interval)
+    end)
+
+    it("does not let ADS's display helper invent an interval for a machine without one", function()
+      -- The helper substitutes ADS's configured default when the getter is missing.
+      FS25_AdvancedDamageSystem.ADS_Utils = {
+        getServiceIntervalDisplayHours = function()
+          return 0, 250
+        end,
+      }
+      assert.is_nil(contribute(makeVehicle({})).ads.service)
+    end)
+
     it("says nothing when ADS reports a degenerate interval", function()
       assert.is_nil(contribute(makeVehicle({ serviceHours = 3, serviceInterval = 0 })).ads.service)
     end)

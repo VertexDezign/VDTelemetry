@@ -587,8 +587,9 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   Worth one drive: a hot CVT lighting the transmission lamp and not the coolant one, and a pre-1995 tractor
   losing its engine lamp. Not followed, pending a look at how ADS draws them: its hydraulic gauges
   (temperature, flow, pressure), the fan-reversal lamp, and the shared status cell the oil, brake, general and
-  service lamps now take turns in. Also not followed: with FS25_ingameTimeOperatingHours installed ADS
-  scales the service hours it displays by the time scale; ours stay raw.
+  service lamps now take turns in. The service hours are reported on ADS's display scale (its
+  `getServiceIntervalDisplayHours`, time-scaled with FS25_ingameTimeOperatingHours installed); nobody here
+  runs that mod, so the scaled case will not be seen working.
 - **The fleet carries only ADS's state and service interval** (fleet v3, `contributeFleetVehicle`). It reads the
   per-vehicle spec rather than `ADS_Main.vehicles` (keyed by `uniqueId`, nil on an MP client). The ADS machines have no
   condition in the fleet list at all, since vanilla damage is pinned to 0 under ADS and the inspection is no longer read.
