@@ -113,6 +113,14 @@ class TelltaleAdsTest {
   }
 
   @Test
+  fun theBulbCheckLeavesTheServiceLampAlone() {
+    // ADS keeps its service lamp out of the check since 0.12 -- it means maintenance is due, and
+    // nothing else -- so the band must not light it either. Every other lamp still proves itself.
+    assertFalse(Telltale.Service.bulbChecked)
+    Telltale.entries.filter { it != Telltale.Service }.forEach { assertTrue(it.bulbChecked, it.name) }
+  }
+
+  @Test
   fun aColdCoolantLampIsItsOwnSymbol() {
     val cold = withLamps(AdsLamps(coolant = AdsLamp.COLD))
     val hot = withLamps(AdsLamps(coolant = AdsLamp.CRIT))

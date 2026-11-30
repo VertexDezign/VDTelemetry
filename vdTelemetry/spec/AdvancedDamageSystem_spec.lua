@@ -49,9 +49,6 @@ local function stubMod(over)
       getIsElectricVehicle = function(vehicle)
         return vehicle.electric == true
       end,
-      hasCVTAddon = function(vehicle)
-        return vehicle.cvtAddon == true
-      end,
       STATUS = {
         READY = "ads_spec_state_ready",
         INSPECTION = "ads_spec_state_inspection",
@@ -64,8 +61,18 @@ local function stubMod(over)
       FACTORS = {
         ENGINE_LOAD = { LOAD_THRESHOLD = 0.85 },
         COLD_ENGINE = { TEMPERATURE_THRESHOLD = 50 },
-        COLD_TRANSMISSION = { TEMPERATURE_THRESHOLD = 45 },
+        TRANSMISSION_OVERHEAT = { TEMPERATURE_THRESHOLD = 95 },
       },
+    },
+    -- 0.12's engine-control-unit question, which gates the engine lamp; the stub machine carries the
+    -- answer (see makeVehicle's `ecu`).
+    ADS_VehicleProfile = over.noEcuGetter and {} or {
+      getHasElectronicEngineControl = function(vehicle)
+        if vehicle.ecuThrows then
+          error("ADS threw")
+        end
+        return vehicle.ecu
+      end,
     },
     -- The HUD instance ADS_Main builds at mission start; its indicator table is where the year gate
     -- is read from at runtime rather than mirrored.
@@ -107,6 +114,9 @@ end
 ---`gearbox` is what ADS's `getTransmissionType` answers: "variable" on a CVT, a plain "manual"
 ---otherwise, unless the case says. `noGearbox` builds one that cannot answer.
 ---
+---`ecu` is ADS's engine-control-unit answer, true unless the case says; `yearUnknown` is a machine
+---ADS has no production year for, whose `year` is then only its placeholder.
+---
 ---`excluded` is asked through `getIsADSExcluded`, which is how 0.9.9.3 answers it. `noExclusionMethod`
 ---builds a machine from an ADS too old to have that method, and `exclusionThrows` one whose method is
 ---there but blows up in third-party code.
@@ -117,6 +127,7 @@ local function makeVehicle(over)
     -- is here to show that a spec carrying the old field and nothing else still reports nothing.
     isExcludedVehicle = over.noExclusionMethod and (over.excluded or false) or nil,
     year = over.year or 2020,
+    isYearKnown = not over.yearUnknown,
     engineTemperature = over.engineTemperature or 88,
     transmissionTemperature = over.transmissionTemperature or -99,
     systemVoltageV = over.systemVoltageV,
@@ -126,7 +137,11 @@ local function makeVehicle(over)
     dynamicMotorLoad = over.dynamicMotorLoad,
     activeIndicators = over.activeIndicators or {},
   }
-  local vehicle = { spec_AdvancedDamageSystem = spec, electric = over.electric, cvtAddon = over.cvtAddon }
+  local ecu = over.ecu
+  if ecu == nil then
+    ecu = true
+  end
+  local vehicle = { spec_AdvancedDamageSystem = spec, electric = over.electric, ecu = ecu, ecuThrows = over.ecuThrows }
   if not over.noGearbox then
     function vehicle:getTransmissionType()
       return over.gearbox or (over.cvt and "variable" or "manual")
@@ -142,11 +157,6 @@ local function makeVehicle(over)
   end
   function vehicle:getMotorState()
     return over.motorState or 4
-  end
-  -- ADS asks the motor whether this is a CVT, and a CVT is the one that carries a
-  -- `minForwardGearRatio` -- a geared transmission has discrete ratios instead.
-  function vehicle:getMotor()
-    return { minForwardGearRatio = over.cvt and 0.1 or nil }
   end
   if over.serviceHours ~= nil then
     function vehicle:getServiceIntervalElapsedHours()
@@ -288,9 +298,54 @@ describe("AdvancedDamageSystem integration", function()
 
     it("gives an old machine only the lamps of its age", function()
       -- 1975: past the battery, coolant and oil lamps (1950) and the service one (1970), short of
-      -- brakes (1980), engine/warning (1990) and transmission (2000).
-      local lamps = contribute(makeVehicle({ year = 1975, cvt = true })).ads.lamps
+      -- brakes (1980), warning (1990) and transmission (2000) -- and with no engine control unit.
+      local lamps = contribute(makeVehicle({ year = 1975, cvt = true, ecu = false })).ads.lamps
       assert.same({ battery = "OFF", coolant = "OFF", service = "OFF", oil = "OFF" }, lamps)
+    end)
+
+    it("gives a machine of unknown year every lamp, as ADS does since 0.12", function()
+      -- Its `year` is a placeholder rather than evidence, so ADS stops gating on it: a lamp is only
+      -- taken away by something actually known about the machine.
+      local vehicle = makeVehicle({ year = 1900, yearUnknown = true, cvt = true })
+      local ads = contribute(vehicle).ads
+      assert.same({
+        engine = "OFF",
+        warning = "OFF",
+        brakes = "OFF",
+        battery = "OFF",
+        coolant = "OFF",
+        service = "OFF",
+        transmission = "OFF",
+        oil = "OFF",
+      }, ads.lamps)
+      assert.is_nil(ads.transmissionTemperatur, "nothing to show until it has a reading")
+      vehicle.spec_AdvancedDamageSystem.transmissionTemperature = 60
+      assert.equals(60, contribute(vehicle).ads.transmissionTemperatur.value)
+    end)
+
+    it("gives the engine lamp to a machine with an engine control unit, whatever its year", function()
+      -- 0.12: the lamp and its load reading come with the ECU, which ADS answers off its catalog,
+      -- the player's vehicle setup or a 1995 heuristic -- not off the 1990 the HUD table still says.
+      local without = contribute(makeVehicle({ year = 2020, ecu = false, dynamicMotorLoad = 0.5 })).ads
+      assert.is_nil(without.lamps.engine)
+      assert.is_nil(without.load, "the load reading goes with the lamp, as on ADS's dashboard")
+      assert.equals("OFF", without.lamps.warning)
+      local with = contribute(makeVehicle({ year = 1985, ecu = true, dynamicMotorLoad = 0.5 })).ads
+      assert.equals("OFF", with.lamps.engine)
+      assert.equals(50, with.load.value)
+    end)
+
+    it("gives no engine lamp when ADS's ECU question throws or answers nothing", function()
+      -- ADS's own HUD reads anything but true as no ECU.
+      assert.is_nil(contribute(makeVehicle({ ecuThrows = true })).ads.lamps.engine)
+      assert.is_nil(contribute(makeVehicle({ ecu = "maybe" })).ads.lamps.engine)
+    end)
+
+    it("falls back to the year gate on an ADS without the ECU question, as its HUD does", function()
+      stubMod({ noEcuGetter = true })
+      VDT.AdvancedDamageSystem.reset()
+      assert.is_nil(contribute(makeVehicle({ year = 1985 })).ads.lamps.engine)
+      assert.equals("OFF", contribute(makeVehicle({ year = 1995 })).ads.lamps.engine)
     end)
 
     it("gives a plain manual gearbox no transmission lamp", function()
@@ -329,13 +384,13 @@ describe("AdvancedDamageSystem integration", function()
       -- followed rather than silently diverged from.
       stubMod({
         indicators = {
-          engine = hudIndicator("engine", 1960),
+          battery = hudIndicator("battery", 1960),
           brakes = hudIndicator("brakes", 2030),
         },
       })
       VDT.AdvancedDamageSystem.reset()
-      local lamps = contribute(makeVehicle({ year = 1975 })).ads.lamps
-      assert.same({ engine = "OFF" }, lamps)
+      local lamps = contribute(makeVehicle({ year = 1975, ecu = false })).ads.lamps
+      assert.same({ battery = "OFF" }, lamps)
     end)
 
     it("reports no lamps at all when ADS's HUD has not been built", function()
@@ -416,37 +471,33 @@ describe("AdvancedDamageSystem integration", function()
       assert.equals("OFF", contribute(vehicle).ads.lamps.engine)
     end)
 
-    it("lights everything while the starter turns", function()
+    it("lights everything but the service lamp while the starter turns", function()
       for _, cranking in ipairs({ 2, 3 }) do
-        local vehicle = makeVehicle({ motorState = cranking })
+        local vehicle = makeVehicle({ motorState = cranking, cvt = true })
         local lamps = contribute(vehicle).ads.lamps
         assert.equals("WARN", lamps.engine)
         assert.equals("WARN", lamps.coolant)
-        assert.equals("WARN", lamps.service)
+        assert.equals("WARN", lamps.transmission)
+        -- Since 0.12 it reports maintenance that is due, and nothing else.
+        assert.equals("OFF", lamps.service)
       end
+    end)
+
+    it("still lights an overdue service lamp while the starter turns", function()
+      local lamps = contribute(makeVehicle({ motorState = 3, serviceHours = 6, serviceInterval = 5 })).ads.lamps
+      assert.equals("WARN", lamps.service)
     end)
 
     it("reads the coolant lamp blue while the engine is still cold", function()
       assert.equals("COLD", contribute(makeVehicle({ engineTemperature = 31 })).ads.lamps.coolant)
     end)
 
-    it("reads it blue while only a CVT's transmission is cold", function()
-      local vehicle = makeVehicle({ cvt = true, engineTemperature = 88, transmissionTemperature = 30 })
-      assert.equals("COLD", contribute(vehicle).ads.lamps.coolant)
-    end)
-
-    it("holds a CVTaddon transmission to that mod's own 55 degrees, as ADS's HUD does", function()
-      local addon = makeVehicle({ cvt = true, cvtAddon = true, engineTemperature = 88, transmissionTemperature = 50 })
-      assert.equals("COLD", contribute(addon).ads.lamps.coolant)
-      local plain = makeVehicle({ cvt = true, engineTemperature = 88, transmissionTemperature = 50 })
-      assert.equals("OFF", contribute(plain).ads.lamps.coolant, "50 is warm against ADS's own 45")
-    end)
-
-    it("does not count a powershift's transmission towards the coolant lamp", function()
-      -- ADS's HUD gives a powershift a transmission temperature but leaves the coolant lamp to the
-      -- engine and a CVT's oil only.
-      local vehicle = makeVehicle({ gearbox = "powershift", engineTemperature = 88, transmissionTemperature = 30 })
-      assert.equals("OFF", contribute(vehicle).ads.lamps.coolant)
+    it("leaves the transmission out of the coolant lamp, even a CVT's", function()
+      -- Until 0.12 a cold or hot CVT put the coolant lamp up; now the transmission has its own.
+      local cold = makeVehicle({ cvt = true, engineTemperature = 88, transmissionTemperature = 30 })
+      assert.equals("OFF", contribute(cold).ads.lamps.coolant)
+      local hot = makeVehicle({ cvt = true, engineTemperature = 88, transmissionTemperature = 112 })
+      assert.equals("OFF", contribute(hot).ads.lamps.coolant)
     end)
 
     it("does not read a non-CVT's non-reading as a cold transmission", function()
@@ -459,7 +510,16 @@ describe("AdvancedDamageSystem integration", function()
     it("warns and then goes critical on temperature", function()
       assert.equals("OFF", contribute(makeVehicle({ engineTemperature = 95 })).ads.lamps.coolant)
       assert.equals("WARN", contribute(makeVehicle({ engineTemperature = 104 })).ads.lamps.coolant)
+      assert.equals("CRIT", contribute(makeVehicle({ engineTemperature = 110 })).ads.lamps.coolant)
       assert.equals("CRIT", contribute(makeVehicle({ engineTemperature = 115 })).ads.lamps.coolant)
+    end)
+
+    it("goes critical on a boiling engine whatever colour a breakdown gave the lamp", function()
+      local vehicle = makeVehicle({
+        engineTemperature = 112,
+        activeIndicators = { coolant = indicator(COLORS.WARNING, true, false) },
+      })
+      assert.equals("CRIT", contribute(vehicle).ads.lamps.coolant)
     end)
 
     it("lets a breakdown's own colour outrank the temperature reading", function()
@@ -468,6 +528,39 @@ describe("AdvancedDamageSystem integration", function()
         activeIndicators = { coolant = indicator(COLORS.CRITICAL, true, false) },
       })
       assert.equals("CRIT", contribute(vehicle).ads.lamps.coolant)
+    end)
+
+    it("lights the transmission lamp off its own oil temperature", function()
+      local function lamp(temperature)
+        return contribute(makeVehicle({ cvt = true, transmissionTemperature = temperature })).ads.lamps.transmission
+      end
+      assert.equals("OFF", lamp(94))
+      assert.equals("WARN", lamp(95))
+      assert.equals("CRIT", lamp(110))
+      -- ADS's non-reading is below both thresholds, so it never lights the lamp.
+      assert.equals("OFF", lamp(-80))
+    end)
+
+    it("takes the transmission's warning threshold from ADS's config", function()
+      _G.FS25_AdvancedDamageSystem.ADS_Config.FACTORS.TRANSMISSION_OVERHEAT.TEMPERATURE_THRESHOLD = 90
+      local vehicle = makeVehicle({ gearbox = "powershift", transmissionTemperature = 92 })
+      assert.equals("WARN", contribute(vehicle).ads.lamps.transmission)
+    end)
+
+    it("ranks the transmission temperature against a breakdown as the coolant lamp does", function()
+      -- Overheating outranks any breakdown colour; a warm reading does not dim a breakdown's red.
+      local boiling = makeVehicle({
+        cvt = true,
+        transmissionTemperature = 111,
+        activeIndicators = { transmission = indicator(COLORS.WARNING, true, false) },
+      })
+      assert.equals("CRIT", contribute(boiling).ads.lamps.transmission)
+      local warm = makeVehicle({
+        cvt = true,
+        transmissionTemperature = 100,
+        activeIndicators = { transmission = indicator(COLORS.CRITICAL, true, false) },
+      })
+      assert.equals("CRIT", contribute(warm).ads.lamps.transmission)
     end)
 
     it("lights the service lamp once the interval is past", function()

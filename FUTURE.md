@@ -579,6 +579,16 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   Also that the lamps turn up on every machine: the year gate is read from `ADS_Main.hud.indicators` and there is no
   mirrored fallback any more, so anywhere that table is not built the band is simply empty — an empty band with the rest
   of the `ads` block present is that case, not a machine with no lamps.
+- **The 0.12.2.2 lamp rules are unseen in game.** ADS rewrote them (checked 2026-11-30) and the integration
+  follows: the coolant lamp reads the engine alone and goes red at 110 °C over any breakdown colour, the
+  transmission lamp lights off its own oil temperature (orange at ADS's overheat threshold, red at 110 °C), the
+  engine lamp and the load reading come with an engine control unit rather than a year, the service lamp sits
+  out the bulb check (in the band too, `Telltale.bulbChecked`), and an unknown production year hides nothing.
+  Worth one drive: a hot CVT lighting the transmission lamp and not the coolant one, and a pre-1995 tractor
+  losing its engine lamp. Not followed, pending a look at how ADS draws them: its hydraulic gauges
+  (temperature, flow, pressure), the fan-reversal lamp, and the shared status cell the oil, brake, general and
+  service lamps now take turns in. Also not followed: with FS25_ingameTimeOperatingHours installed ADS
+  scales the service hours it displays by the time scale; ours stay raw.
 - **The fleet carries only ADS's state and service interval** (fleet v3, `contributeFleetVehicle`). It reads the
   per-vehicle spec rather than `ADS_Main.vehicles` (keyed by `uniqueId`, nil on an MP client). The ADS machines have no
   condition in the fleet list at all, since vanilla damage is pinned to 0 under ADS and the inspection is no longer read.
