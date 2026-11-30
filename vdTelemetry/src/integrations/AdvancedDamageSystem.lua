@@ -523,10 +523,37 @@ local function voltageScale(vehicle)
   return (scale ~= nil and scale > 0) and scale or 1
 end
 
+---ADS's service hours as its dashboard and fleet menu print them (`ADS_Utils.getServiceIntervalDisplayHours`),
+---or nil when that is out of reach or answers nonsense. The two can differ from the getters' own: with
+---FS25_ingameTimeOperatingHours installed, ADS multiplies both by the game's time scale for display.
+---Asked of ADS rather than redone here, so the mod check and the arithmetic stay ADS's own.
+---@param vehicle table
+---@return number|nil, number|nil hours since, hours recommended
+local function displayHours(vehicle)
+  local e = env()
+  local utils = e ~= nil and e.ADS_Utils or nil
+  local fn = type(utils) == "table" and utils.getServiceIntervalDisplayHours or nil
+  if type(fn) ~= "function" then
+    return nil
+  end
+  local ok, hours, interval = pcall(fn, vehicle)
+  hours, interval = ok and tonumber(hours) or nil, ok and tonumber(interval) or nil
+  if hours == nil or interval == nil or interval <= 0 then
+    return nil
+  end
+  return hours, interval
+end
+
 ---How far into its service interval this machine is, as hours-since and hours-recommended. Both
 ---come from the getters ADS's own HUD draws its service fraction from, which fold in the maintenance
 ---it has actually had and the interval the player picked. (The older `getHoursSinceLastMaintenance` /
 ---`getMaintenanceInterval` still exist, but ADS keeps them only as compatibility wrappers.)
+---
+---Reported on ADS's display scale (see displayHours) when it can give one, so the figures match what
+---the player reads in game; the raw getters are the fallback. Both scale alike, so whether the
+---machine is overdue does not depend on which was used. The getters are still asked first: a machine
+---that cannot answer them has no interval, and ADS's display helper would quietly substitute its
+---configured default for one.
 ---@param vehicle table
 ---@return AdsServiceModel|nil nil when either getter is missing or the interval is degenerate
 local function collectService(vehicle)
@@ -535,6 +562,10 @@ local function collectService(vehicle)
   local interval = tonumber((call(vehicle, "getServiceInterval")))
   if hours == nil or interval == nil or interval <= 0 then
     return nil
+  end
+  local shownHours, shownInterval = displayHours(vehicle)
+  if shownHours ~= nil then
+    hours, interval = shownHours, shownInterval
   end
   return { hours = round1(hours), interval = round1(interval) }
 end
