@@ -145,6 +145,14 @@ enum class Telltale(
       else -> null
     }
   }
+
+  /**
+   * Whether this lamp lights in the band's bulb check (see [lampCheck]). Every lamp does but the
+   * service one, which Advanced Damage System keeps out of its own check since 0.12: it reports
+   * maintenance that is actually due, so lighting it on every start would cry wolf. It still comes on
+   * during the check when the service *is* overdue, because the mod sends it lit then.
+   */
+  internal val bulbChecked: Boolean get() = this != Service
 }
 
 /**
@@ -364,7 +372,7 @@ private fun Telltale.readingIn(vehicle: Vehicle): Reading? =
 @Composable
 private fun Lamp(reading: Reading, size: Dp, checking: Boolean, blink: (() -> Float)?, modifier: Modifier = Modifier) {
   val (lamp, lit, icon, colour, blinks) = reading
-  val on = lit || checking
+  val on = lit || (checking && lamp.bulbChecked)
   // Flashing is gated on being handed a [blink] at all, and under the lamp check it isn't: there,
   // every lamp is simply proving that it works, the flashers included. It flashes back to the ghost
   // rather than to nothing, which is a lens going dark and not a symbol being taken away.
@@ -402,9 +410,10 @@ private fun Lamp(reading: Reading, size: Dp, checking: Boolean, blink: (() -> Fl
  * check is there without any mod at all; [MotorState.IGNITION] additionally needs the game's ignition
  * lock, and a machine that never rests there simply checks its lamps for the length of the crank.
  *
- * It is also the test Advanced Damage System makes for its own eight, mod-side and against this same
+ * It is also the test Advanced Damage System makes for its own lamps, mod-side and against this same
  * enum, so with ADS installed those lamps arrive already lit for the check and the rest of the band
- * joins them **from the same sample**. Which is why there is no minimum on-screen duration softening
+ * joins them **from the same sample** — all but the service lamp, which ADS leaves out of its check
+ * and so does the band (see [Telltale.bulbChecked]). Which is why there is no minimum on-screen duration softening
  * this: a check held here past the sample that ended it would split the band in half, eight lamps going
  * out while their neighbours stayed lit.
  *
