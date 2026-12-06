@@ -229,6 +229,17 @@ class CommandWriter(private val path: Path, private val ringSize: Int = 16) {
       """<command id="$id" type="deleteRotation" rotationIndex="${message.rotationIndex}"/>"""
     }
 
+    // RealisticCropRotation writes. The crop is the mod's own key, escaped like any text.
+    is ClientMessage.SetRealisticRotationSlot -> {
+      """<command id="$id" type="setRealisticRotationSlot" farmlandId="${message.farmlandId}" year="${message.year}" crop="${esc(
+        message.crop,
+      )}" cover="${message.cover}"/>"""
+    }
+
+    is ClientMessage.ClearRealisticRotation -> {
+      """<command id="$id" type="clearRealisticRotation" farmlandId="${message.farmlandId}"/>"""
+    }
+
     // Productions writes. pointId is a placeable uniqueId and fillType an internal name (escaped for
     // safety); productionId is likewise passed through esc(). enabled is a bool, mode a fixed token.
     is ClientMessage.SetProductionEnabled -> {

@@ -176,6 +176,21 @@ class CommandWriterTest {
   }
 
   @Test
+  fun `writes the realistic crop rotation plan edits with the attributes the mod parses`() {
+    val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
+    val writer = CommandWriter(path)
+    writer.submit(ClientMessage.SetRealisticRotationSlot(farmlandId = 12, year = 3, crop = "__FALLOW"))
+    writer.submit(ClientMessage.SetRealisticRotationSlot(farmlandId = 12, year = 1, crop = "", cover = true))
+    writer.submit(ClientMessage.ClearRealisticRotation(farmlandId = 12))
+    val xml = path.readText()
+    assertTrue(
+      xml.contains("""type="setRealisticRotationSlot" farmlandId="12" year="3" crop="__FALLOW" cover="false""""),
+    )
+    assertTrue(xml.contains("""type="setRealisticRotationSlot" farmlandId="12" year="1" crop="" cover="true""""))
+    assertTrue(xml.contains("""type="clearRealisticRotation" farmlandId="12""""))
+  }
+
+  @Test
   fun `xml-escapes the rotation name`() {
     val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
     CommandWriter(path).submit(ClientMessage.CreateRotation("""Heavy & "wet" <soil>"""))

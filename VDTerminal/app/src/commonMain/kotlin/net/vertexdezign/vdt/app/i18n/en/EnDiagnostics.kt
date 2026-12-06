@@ -41,4 +41,5 @@ private val EN_CHANNELS =
     "invoices.json" to "Invoices",
     "taskList.json" to "Task list",
     "cropRotation.json" to "Crop rotation",
+    "realisticCropRotation.json" to "Crop rotation (Realistic Crop Rotation)",
   )

@@ -26,6 +26,7 @@ import net.vertexdezign.vdt.model.MapVehiclesData
 import net.vertexdezign.vdt.model.MissionsData
 import net.vertexdezign.vdt.model.PricesData
 import net.vertexdezign.vdt.model.ProductionData
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.StorageData
 import net.vertexdezign.vdt.model.TaskListData
 import net.vertexdezign.vdt.model.VdtData
@@ -46,6 +47,8 @@ class VdtStore(
   val sampleIntervalMs: StateFlow<Int>,
   val taskList: StateFlow<TaskListData?>,
   val cropRotation: StateFlow<CropRotationData?>,
+  /** FS25_RealisticCropRotation's per-field rotation state; null when that mod isn't installed. */
+  val realisticCropRotation: StateFlow<RealisticCropRotationData?>,
   val mapData: StateFlow<MapData?>,
   val mapVehicles: StateFlow<MapVehiclesData?>,
   /** The steering assist's guidance lines for the field being driven; null when there is no course. */

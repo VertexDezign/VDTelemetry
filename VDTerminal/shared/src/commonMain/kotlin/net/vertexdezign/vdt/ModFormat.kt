@@ -39,6 +39,7 @@ object ModFormat {
       "weather" to 1,
       "taskList" to 1,
       "cropRotation" to 1,
+      "realisticCropRotation" to 1,
       "autoDrive" to 1,
       "invoices" to 1,
     )

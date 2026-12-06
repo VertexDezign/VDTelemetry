@@ -10,6 +10,8 @@ import net.vertexdezign.vdt.model.MapData
 import net.vertexdezign.vdt.model.MapField
 import net.vertexdezign.vdt.model.Mission
 import net.vertexdezign.vdt.model.MissionsData
+import net.vertexdezign.vdt.model.RcrField
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.TaskListData
 import net.vertexdezign.vdt.model.UNKNOWN_FIELD_KIND
 
@@ -51,6 +53,8 @@ data class FieldRow(
    * than as no ground; see [resolves] for what that does to the threshold.
    */
   val haPerCell: Float = 0f,
+  /** FS25_RealisticCropRotation's record for this field; null without that mod, or for a field not ours. */
+  val realistic: RcrField? = null,
 ) {
   val id: Int get() = mapField.id
 
@@ -410,6 +414,7 @@ fun fieldRows(
   missions: MissionsData?,
   tasks: TaskListData?,
   playerFarmId: Int?,
+  realistic: RealisticCropRotationData? = null,
 ): List<FieldRow> {
   if (map == null) return emptyList()
   val byId = info?.fields?.associateBy { it.id }.orEmpty()
@@ -439,6 +444,8 @@ fun fieldRows(
       owned = playerFarmId != null && field.ownerFarmId == playerFarmId,
       tasks = tasksByField[field.id].orEmpty(),
       haPerCell = haPerCell,
+      // The mod keys its fields by farmland, as the map does; farmlandId is the explicit one.
+      realistic = realistic?.field(field.farmlandId ?: field.id),
     )
   }
 }

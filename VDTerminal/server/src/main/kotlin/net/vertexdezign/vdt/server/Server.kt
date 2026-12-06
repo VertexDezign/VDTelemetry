@@ -167,6 +167,8 @@ fun main() {
   val taskListState = watcher.register("taskList.json", nullOnAbsent = true) { VdtParser.parseTaskList(it) }
   val cropRotationState =
     watcher.register("cropRotation.json", nullOnAbsent = true) { VdtParser.parseCropRotation(it) }
+  val realisticCropRotationState =
+    watcher.register("realisticCropRotation.json", nullOnAbsent = true) { VdtParser.parseRealisticCropRotation(it) }
   // map.json is event-driven too, but its absence means "no data yet / export off" rather than
   // "mod not installed" — either way the app must drop its overlays, so null broadcasts as well.
   val mapState = watcher.register("map.json", nullOnAbsent = true) { VdtParser.parseMap(it) }
@@ -433,6 +435,13 @@ fun main() {
               send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
             }
           }
+        val realisticCropRotationJob =
+          launch {
+            realisticCropRotationState.collect { data ->
+              val message: ServerMessage = ServerMessage.RealisticCropRotation(data)
+              send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
+            }
+          }
         val mapJob =
           launch {
             mapState.collect { data ->
@@ -614,6 +623,7 @@ fun main() {
           sendJob.cancel()
           taskListJob.cancel()
           cropRotationJob.cancel()
+          realisticCropRotationJob.cancel()
           mapJob.cancel()
           mapVehiclesJob.cancel()
           gpsCourseJob.cancel()

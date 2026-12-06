@@ -1,0 +1,485 @@
+{
+  "coverCrops": [
+    {
+      "family": "COVER",
+      "name": "OILSEEDRADISH",
+      "title": "Ölrettich"
+    },
+    {
+      "family": "COVER",
+      "name": "FLOWERINGCATCHCROP",
+      "title": "Blühende Zwischenfrucht"
+    }
+  ],
+  "fields": [
+    {
+      "score": 100,
+      "coverPlan": [
+        {
+          "family": "COVER",
+          "name": "FLOWERINGCATCHCROP",
+          "title": "Blühende Zwischenfrucht"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "family": "COVER",
+          "name": "FLOWERINGCATCHCROP",
+          "title": "Blühende Zwischenfrucht"
+        }
+      ],
+      "id": 13,
+      "risk": {
+        "band": 1,
+        "title": "Rost",
+        "group": "RUST"
+      },
+      "areaHa": 2.03,
+      "scoreStatus": "EXCELLENT",
+      "crop": {
+        "family": "CEREAL",
+        "name": "WINTERWHEAT",
+        "title": "Winterweizen"
+      },
+      "name": "Feld 13",
+      "plannedResidue": 50,
+      "plan": [
+        {
+          "family": "ROOT",
+          "name": "POTATO",
+          "title": "Kartoffeln"
+        },
+        {
+          "family": "CEREAL",
+          "name": "WINTERBARLEY",
+          "title": "Wintergerste"
+        },
+        {
+          "family": "VEGETABLE",
+          "name": "ONION",
+          "title": "Zwiebeln"
+        },
+        {
+          "family": "CEREAL",
+          "name": "TRITICALE",
+          "title": "Triticale"
+        }
+      ]
+    },
+    {
+      "nextStep": {
+        "status": "OK",
+        "year": 2,
+        "crop": {
+          "family": "CEREAL",
+          "name": "WHEAT",
+          "title": "Sommerweizen"
+        }
+      },
+      "score": 73,
+      "id": 35,
+      "risk": {
+        "band": 1,
+        "title": "Rost",
+        "group": "RUST"
+      },
+      "areaHa": 8.88,
+      "scoreStatus": "GOOD",
+      "crop": {
+        "family": "OILSEED",
+        "name": "CANOLA",
+        "title": "Raps"
+      },
+      "name": "Feld 35",
+      "plannedResidue": 50,
+      "plan": [
+        {
+          "family": "OILSEED",
+          "name": "CANOLA",
+          "title": "Raps"
+        },
+        {
+          "family": "CEREAL",
+          "name": "WHEAT",
+          "title": "Sommerweizen"
+        },
+        {
+          "family": "LEGUME",
+          "name": "SOYBEAN",
+          "title": "Sojabohnen"
+        },
+        {
+          "family": "CEREAL",
+          "name": "BARLEY",
+          "title": "Sommergerste"
+        }
+      ]
+    },
+    {
+      "nextStep": {
+        "status": "OK",
+        "year": 2,
+        "crop": {
+          "family": "VEGETABLE",
+          "name": "ONION",
+          "title": "Zwiebeln"
+        }
+      },
+      "score": 100,
+      "coverPlan": [
+        {
+          "family": "COVER",
+          "name": "FLOWERINGCATCHCROP",
+          "title": "Blühende Zwischenfrucht"
+        },
+        {
+          "name": ""
+        },
+        {
+          "family": "COVER",
+          "name": "FLOWERINGCATCHCROP",
+          "title": "Blühende Zwischenfrucht"
+        },
+        {
+          "name": ""
+        }
+      ],
+      "id": 43,
+      "risk": {
+        "band": 1,
+        "title": "Rost",
+        "group": "RUST"
+      },
+      "areaHa": 2.3,
+      "scoreStatus": "EXCELLENT",
+      "crop": {
+        "family": "CEREAL",
+        "name": "WINTERWHEAT",
+        "title": "Winterweizen"
+      },
+      "name": "Feld 43",
+      "plannedResidue": 50,
+      "plan": [
+        {
+          "family": "CEREAL",
+          "name": "WINTERWHEAT",
+          "title": "Winterweizen"
+        },
+        {
+          "family": "VEGETABLE",
+          "name": "ONION",
+          "title": "Zwiebeln"
+        },
+        {
+          "family": "CEREAL",
+          "name": "SPELT",
+          "title": "Dinkel"
+        },
+        {
+          "family": "ROOT",
+          "name": "POTATO",
+          "title": "Kartoffeln"
+        }
+      ]
+    },
+    {
+      "nextStep": {
+        "status": "NO_PLAN",
+        "fromHistory": true
+      },
+      "id": 47,
+      "areaHa": 7.91,
+      "scoreStatus": "NONE",
+      "name": "Feld 47"
+    },
+    {
+      "id": 48,
+      "risk": {
+        "band": 0
+      },
+      "areaHa": 3.04,
+      "scoreStatus": "NONE",
+      "crop": {
+        "family": "FORAGE",
+        "name": "GRASS",
+        "title": "Gras"
+      },
+      "name": "Feld 48"
+    },
+    {
+      "score": 100,
+      "id": 49,
+      "risk": {
+        "band": 1,
+        "title": "Rost",
+        "group": "RUST"
+      },
+      "areaHa": 5.43,
+      "scoreStatus": "EXCELLENT",
+      "crop": {
+        "family": "CEREAL",
+        "name": "BARLEY",
+        "title": "Sommergerste"
+      },
+      "name": "Feld 49",
+      "plannedResidue": 80,
+      "plan": [
+        {
+          "family": "CEREAL",
+          "name": "SILAGEMAIZE",
+          "title": "Silage Mais"
+        },
+        {
+          "family": "LEGUME",
+          "name": "VETCHRYE",
+          "title": "Wickroggen"
+        },
+        {
+          "family": "CEREAL",
+          "name": "SILAGEMAIZE",
+          "title": "Silage Mais"
+        },
+        {
+          "family": "ROOT",
+          "name": "POTATO",
+          "title": "Kartoffeln"
+        }
+      ]
+    },
+    {
+      "nextStep": {
+        "status": "OK",
+        "year": 3,
+        "crop": {
+          "family": "ROOT",
+          "name": "SUGARBEET",
+          "title": "Zuckerrüben"
+        }
+      },
+      "score": 100,
+      "id": 50,
+      "risk": {
+        "band": 1,
+        "title": "Fusariose",
+        "group": "FUSARIUM"
+      },
+      "areaHa": 11.08,
+      "scoreStatus": "EXCELLENT",
+      "crop": {
+        "family": "CEREAL",
+        "name": "SILAGEMAIZE",
+        "title": "Silage Mais"
+      },
+      "name": "Feld 50",
+      "plannedResidue": 80,
+      "plan": [
+        {
+          "family": "LEGUME",
+          "name": "VETCHRYE",
+          "title": "Wickroggen"
+        },
+        {
+          "family": "CEREAL",
+          "name": "SILAGEMAIZE",
+          "title": "Silage Mais"
+        },
+        {
+          "family": "ROOT",
+          "name": "SUGARBEET",
+          "title": "Zuckerrüben"
+        },
+        {
+          "family": "CEREAL",
+          "name": "SILAGEMAIZE",
+          "title": "Silage Mais"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "risk": {
+        "band": 0
+      },
+      "areaHa": 3.15,
+      "scoreStatus": "NONE",
+      "crop": {
+        "family": "FORAGE",
+        "name": "GRASS",
+        "title": "Gras"
+      },
+      "name": "Feld 68"
+    }
+  ],
+  "version": "1",
+  "crops": [
+    {
+      "family": "FORAGE",
+      "name": "FIELDGRASS",
+      "title": "Ackergras"
+    },
+    {
+      "family": "FALLOW",
+      "name": "__FALLOW",
+      "title": "Brache"
+    },
+    {
+      "family": "LEGUME",
+      "name": "GREENBEAN",
+      "title": "Buschbohnen"
+    },
+    {
+      "family": "CEREAL",
+      "name": "SPELT",
+      "title": "Dinkel"
+    },
+    {
+      "family": "LEGUME",
+      "name": "PEA",
+      "title": "Erbsen"
+    },
+    {
+      "family": "FORAGE",
+      "name": "GRASS",
+      "title": "Gras"
+    },
+    {
+      "family": "CEREAL",
+      "name": "GREENRYE",
+      "title": "Grünroggen"
+    },
+    {
+      "family": "CEREAL",
+      "name": "OAT",
+      "title": "Hafer"
+    },
+    {
+      "family": "CEREAL",
+      "name": "SORGHUM",
+      "title": "Hirse"
+    },
+    {
+      "family": "ROOT",
+      "name": "CARROT",
+      "title": "Karotten"
+    },
+    {
+      "family": "ROOT",
+      "name": "POTATO",
+      "title": "Kartoffeln"
+    },
+    {
+      "family": "LEGUME",
+      "name": "CLOVER",
+      "title": "Klee"
+    },
+    {
+      "family": "CEREAL",
+      "name": "RICELONGGRAIN",
+      "title": "Langkornreis"
+    },
+    {
+      "family": "LEGUME",
+      "name": "ALFALFA",
+      "title": "Luzerne"
+    },
+    {
+      "family": "CEREAL",
+      "name": "MAIZE",
+      "title": "Mais"
+    },
+    {
+      "family": "ROOT",
+      "name": "PARSNIP",
+      "title": "Pastinaken"
+    },
+    {
+      "family": "OILSEED",
+      "name": "CANOLA",
+      "title": "Raps"
+    },
+    {
+      "family": "CEREAL",
+      "name": "RICE",
+      "title": "Reis"
+    },
+    {
+      "family": "CEREAL",
+      "name": "RYE",
+      "title": "Roggen"
+    },
+    {
+      "family": "ROOT",
+      "name": "BEETROOT",
+      "title": "Rote Beete"
+    },
+    {
+      "family": "OILSEED",
+      "name": "MUSTARD",
+      "title": "Senf"
+    },
+    {
+      "family": "CEREAL",
+      "name": "SILAGEMAIZE",
+      "title": "Silage Mais"
+    },
+    {
+      "family": "LEGUME",
+      "name": "SOYBEAN",
+      "title": "Sojabohnen"
+    },
+    {
+      "family": "CEREAL",
+      "name": "BARLEY",
+      "title": "Sommergerste"
+    },
+    {
+      "family": "CEREAL",
+      "name": "WHEAT",
+      "title": "Sommerweizen"
+    },
+    {
+      "family": "OILSEED",
+      "name": "SUNFLOWER",
+      "title": "Sonnenblumen"
+    },
+    {
+      "family": "VEGETABLE",
+      "name": "SPINACH",
+      "title": "Spinat"
+    },
+    {
+      "family": "CEREAL",
+      "name": "TRITICALE",
+      "title": "Triticale"
+    },
+    {
+      "family": "LEGUME",
+      "name": "VETCHRYE",
+      "title": "Wickroggen"
+    },
+    {
+      "family": "CEREAL",
+      "name": "WINTERBARLEY",
+      "title": "Wintergerste"
+    },
+    {
+      "family": "CEREAL",
+      "name": "WINTERWHEAT",
+      "title": "Winterweizen"
+    },
+    {
+      "family": "ROOT",
+      "name": "SUGARBEET",
+      "title": "Zuckerrüben"
+    },
+    {
+      "family": "VEGETABLE",
+      "name": "ONION",
+      "title": "Zwiebeln"
+    }
+  ]
+}

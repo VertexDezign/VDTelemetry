@@ -31,6 +31,7 @@ class ModFormatTest {
       "weather" to "src/collect/WeatherExporter.lua",
       "taskList" to "src/integrations/TaskList.lua",
       "cropRotation" to "src/integrations/CropRotation.lua",
+      "realisticCropRotation" to "src/integrations/RealisticCropRotation.lua",
       "autoDrive" to "src/integrations/AutoDrive.lua",
       "invoices" to "src/integrations/Invoices.lua",
     )

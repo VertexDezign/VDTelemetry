@@ -16,6 +16,8 @@ internal fun formatVersionOf(msg: ServerMessage): Pair<String, String?>? = when 
 
   is ServerMessage.CropRotation -> "cropRotation" to msg.data?.version
 
+  is ServerMessage.RealisticCropRotation -> "realisticCropRotation" to msg.data?.version
+
   is ServerMessage.AutoDrive -> "autoDrive" to msg.data?.version
 
   is ServerMessage.MapUpdate -> "map" to msg.data?.version

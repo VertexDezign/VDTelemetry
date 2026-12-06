@@ -680,6 +680,22 @@ choice rather than by blocker:
 - **The web manifest's description** is English; it is only read when the app is installed.
 - **A capture with `environment.language`** for the fixtures (see "Captures wanted as fixtures").
 
+## Realistic Crop Rotation, what it left
+
+Built: the `realisticCropRotation.json` channel (per owned field: history, plan, cover plan, grade, next step,
+residue, outbreaks, risk, treatment cover), plan editing, and the mod's view inside the Crop Rotation app, plus its
+grade and outbreaks on the Fields app and the field-info popup. Reading and plan editing validated in singleplayer and
+on a multiplayer client (2026-12-06), where the capture was taken; that capture predates `CROP_NOT_IN_PLAN`, so a
+standing crop the plan does not continue still shows no next step there.
+
+- **In-game checks.** The `CROP_NOT_IN_PLAN` advice after a repack, and a harvest moving the history at once (the
+  signature) rather than at the next 10 s pass.
+- **The treatment-cover cost.** Fungicide and nematicide cover are density reads, done only where the standing crop
+  hosts a disease or an outbreak exists, every 10 s. Unmeasured on a big farm; the Diagnostics app will show it.
+- **Both crop-rotation mods at once.** The app stacks the two views; whether anyone runs both is open.
+- **The disease map overlay.** The mod paints disease pressure as a map layer; left out of round one by choice.
+- **A fuller capture** (see "Captures wanted as fixtures").
+
 ## Captures wanted as fixtures
 
 The work aspects are still tested synthetically, because none of the committed captures contains a machine that has
@@ -700,6 +716,10 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer
   client — the hitch's travel and the odometer are both worked out locally on a client (see `vehicle/Hitch.lua` and
   `VehicleExporter.collectOdometer`), so the two files are the check that they agree.
+- **FS25_RealisticCropRotation**, `realisticCropRotation.json` version 1. The committed client capture is a fresh
+  farm: plans, grades and risk, but no history, outbreak or treatment, and it predates `CROP_NOT_IN_PLAN`; those are
+  inline JSON in `RealisticCropRotationModelTest` meanwhile. Wanted: a farm with a harvested history and a crop with
+  an outbreak and a sprayed treatment, on the host as well, since everything is synced and the two should agree.
 - **Other players on the map (#176)**, `mapVehicles.json` version 2, unseen in game and covered by inline JSON in
   `MapVehiclesModelTest.parsesOtherPlayers` meanwhile. Wanted from a multiplayer session with one other player on foot
   and one in a vehicle (ideally a passenger too), taken **on a client**: what is to confirm is that a remote player's

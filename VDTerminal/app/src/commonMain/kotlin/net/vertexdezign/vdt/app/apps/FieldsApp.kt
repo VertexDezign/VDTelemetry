@@ -111,6 +111,7 @@ object FieldsApp : VdtApp {
     val missions by store.missions.collectAsState()
     val tasks by store.taskList.collectAsState()
     val rotation by store.cropRotation.collectAsState()
+    val realistic by store.realisticCropRotation.collectAsState()
     val calendar by store.cropCalendar.collectAsState()
     val telemetry by store.telemetry.collectAsState()
     val navigate = LocalNavigator.current
@@ -136,6 +137,7 @@ object FieldsApp : VdtApp {
       calendar = calendar,
       playerFarmId = telemetry?.environment?.pda?.player?.farmId,
       modifier = modifier,
+      realistic = realistic,
       onShowOnMap = { x, z ->
         MapFocus.request(x, z)
         navigate(Screen.OpenApp(MapApp.id))

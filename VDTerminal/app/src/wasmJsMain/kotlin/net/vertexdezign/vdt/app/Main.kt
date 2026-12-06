@@ -148,6 +148,7 @@ fun main() {
       sampleIntervalMs = repository.sampleIntervalMs,
       taskList = repository.taskList,
       cropRotation = repository.cropRotation,
+      realisticCropRotation = repository.realisticCropRotation,
       mapData = repository.mapData,
       mapVehicles = repository.mapVehicles,
       gpsCourse = repository.gpsCourse,

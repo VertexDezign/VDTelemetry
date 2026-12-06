@@ -149,6 +149,8 @@ import net.vertexdezign.vdt.model.Mission
 import net.vertexdezign.vdt.model.MissionsData
 import net.vertexdezign.vdt.model.Pda
 import net.vertexdezign.vdt.model.Player
+import net.vertexdezign.vdt.model.RcrField
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.SweptArea
 import net.vertexdezign.vdt.model.Vehicle
 import net.vertexdezign.vdt.model.WorkArea
@@ -288,6 +290,8 @@ fun MapPanel(
   mapData: MapData? = null,
   mapVehicles: MapVehiclesData? = null,
   fieldInfo: FieldInfoData? = null,
+  /** FS25_RealisticCropRotation's per-field records, for the field-info popup; null without the mod. */
+  realisticRotation: RealisticCropRotationData? = null,
   mapLayerUrl: String = "",
   /** Where to POST to clear the server's worked-coverage mask; blank hides the control. */
   coverageResetUrl: String = "",
@@ -879,6 +883,7 @@ fun MapPanel(
           FieldInfoPopup(
             field = field,
             info = fieldInfo?.fields?.firstOrNull { it.id == id },
+            realistic = realisticRotation?.field(field.farmlandId ?: field.id),
             farms = mapData.farms,
             playerFarmId = player?.farmId,
             bottomInset = sectionStripHeight,
@@ -2433,6 +2438,7 @@ private fun FilterRow(
 private fun BoxScope.FieldInfoPopup(
   field: MapField,
   info: FieldInfoEntry?,
+  realistic: RcrField?,
   farms: List<MapFarm>,
   playerFarmId: Int?,
   bottomInset: Dp = 0.dp,
@@ -2487,6 +2493,37 @@ private fun BoxScope.FieldInfoPopup(
         if (info.needsRolling) InfoRow(s.needsRolling, "", warning = true)
         info.cropRotation?.let { CropRotationRows(it) }
       }
+      realistic?.let { RealisticRotationRows(it) }
+    }
+  }
+}
+
+/**
+ * The FS25_RealisticCropRotation section of the popup — what that mod's own on-foot field HUD adds: the
+ * last crops, an outbreak, the treatment on the field; plus the plan's grade, which the HUD leaves to
+ * the menu but a popup opened from the map is exactly where one looks for it.
+ */
+@Composable
+private fun RealisticRotationRows(field: RcrField) {
+  val strings = LocalStrings.current
+  val s = strings.map
+  val r = strings.realisticRotation
+  Column(
+    Modifier.fillMaxWidth().padding(top = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(3.dp),
+  ) {
+    Text(s.cropRotation, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = VdtColors.TextDark)
+    InfoRow(r.plan, gradeLabel(strings, field))
+    field.history.getOrNull(0)?.let { InfoRow(s.lastCrop, it.title.ifBlank { it.name }) }
+    field.history.getOrNull(1)?.let { InfoRow(s.previousCrop, it.title.ifBlank { it.name }) }
+    // An outbreak is a warning row with the disease named, like the plough and lime warnings above it.
+    field.outbreaks.forEach {
+      InfoRow(r.outbreakShort(it.title.ifBlank { it.group }), r.severity(it.severity), warning = true)
+    }
+    field.risk?.takeIf { it.band > 0 }?.let { InfoRow(r.riskTitle, r.risk(it.band)) }
+    field.treatment?.let { t ->
+      if (t.fungicide > 0) InfoRow(r.fungicide, r.covered(t.fungicide))
+      if (t.nematicide > 0) InfoRow(r.nematicide, r.covered(t.nematicide))
     }
   }
 }

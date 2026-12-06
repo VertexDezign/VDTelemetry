@@ -60,6 +60,7 @@ data actually changes — and none of them rides the 100 ms tick.
 | `autoDrive.json` | [FS25_AutoDrive](https://github.com/Stephan-S/FS25_AutoDrive) — the route network's destinations | on marker change (AutoDrive's own destination listener) |
 | `taskList.json` | [FS25_TaskList](https://www.farming-simulator.com/mod.php?mod_id=312938&title=fs2025) | on task/group change |
 | `cropRotation.json` | [FS25_CropRotation](https://www.farming-simulator.com/mod.php?mod_id=347316&title=fs2025) | on planner change |
+| `realisticCropRotation.json` | [FS25_RealisticCropRotation](https://www.farming-simulator.com/mod.php?mod_id=370461&title=fs2025) — per field: history, plan, diseases, treatment | on plan / history change + 10 s |
 | `invoices.json` | [FS25_Invoices](https://github.com/Squallqt/FS25_Invoices) | on invoice or player-farm change |
 
 Each channel file carries its **own `version`**, evolving independently of the telemetry one. The
@@ -308,6 +309,7 @@ leftover `commands.xml` on load, so stale commands never fire at session start.
         <channel id="finance" enabled="true" intervalMs="5000"/>
         <channel id="taskList" enabled="true"/>
         <channel id="cropRotation" enabled="true"/>
+        <channel id="realisticCropRotation" enabled="true" intervalMs="10000"/>
         <channel id="invoices" enabled="true"/>
         <channel id="fieldInfo" enabled="true" intervalMs="30000"/>
         <channel id="prices" enabled="true" intervalMs="30000"/>
@@ -440,6 +442,18 @@ version renames costs you that panel, never a Lua error.
   % the game shows. **Read and write:** VDTerminal can edit a plan's crops and catch crops, add/remove
   slots, and create/delete plans, again through the mod's own event wrappers
   (`src/command/CropRotationControl.lua`).
+* [FS25_RealisticCropRotation](https://www.farming-simulator.com/mod.php?mod_id=370461&title=fs2025) `1.1.0.1`
+  ([source](https://github.com/Squallqt/FS25_RealisticCropRotation)) — a different crop-rotation mod,
+  which keeps everything **per field**: the crop history, a four-year plan and cover-crop plan, diseases
+  and the treatments against them. In its own `realisticCropRotation.json`
+  channel (`src/integrations/RealisticCropRotation.lua`), one record per field the farm owns: the
+  history, both plans with the mod's grade and score, the next step and what it conflicts with, the
+  nitrogen the legumes return, visible outbreaks, the worst disease pressure on the standing crop, and how
+  much of the field fungicide and nematicide cover. The grade, the conflicts and the residue come from the
+  mod's own menu page, so the rules are the mod's rather than a copy. **Read and write:** VDTerminal can
+  set or clear one year of either plan, and clear a field's plan, through the mod's own
+  `RCRPlanUpdateEvent` from a multiplayer client and its manager on the host
+  (`src/command/RealisticCropRotationControl.lua`).
 * [FS25_EnhancedLoanSystem](https://www.farming-simulator.com/mod.php?mod_id=314906&title=fs2025)
   `1.0.0.0` — **replaces** the base-game loan with annuity loans, so its presence suppresses the
   base-game loan block on the finance channel and adds an `enhancedLoans` block in its place
