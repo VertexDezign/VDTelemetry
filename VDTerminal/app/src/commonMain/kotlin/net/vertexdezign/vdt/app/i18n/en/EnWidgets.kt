@@ -8,6 +8,8 @@ internal object EnWidgets : WidgetsStrings {
   override val clusterReadout = "Cluster Readout"
   override val service = "Service"
   override val levelStrip = "Level Strip"
+  override val hydraulics = "Hydraulics"
+  override val consumption = "Consumption"
   override val rigPosition = "Rig Position"
   override val actionButton = "Action Button"
 

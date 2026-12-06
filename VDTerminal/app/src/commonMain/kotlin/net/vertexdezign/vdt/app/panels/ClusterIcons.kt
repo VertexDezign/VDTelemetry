@@ -297,6 +297,12 @@ object ClusterIcons {
   }
 
   /**
+   * The work hydraulics' oil temperature (Advanced Damage System 0.12): the thermometer again, over a
+   * drop of oil — the third of the strip's temperatures, so the third thing beside the same reading.
+   */
+  val TemperatureHydraulic = telltale("TemperatureHydraulic") { fill("$THERMOMETER $OIL_DROP") }
+
+  /**
    * Transmission fault: a gear with the (!) in its hub — the gear says which system, the mark that
    * it is a fault. Bigger and centred where [TemperatureTransmission]'s gear is small and to one
    * side, so the lamp and the gauge caption are not the same mark at two sizes.
@@ -347,7 +353,29 @@ object ClusterIcons {
   val Service = telltale("Service") {
     fill("M5.66 16.16 L13.16 8.66 L15.84 11.34 L8.34 18.84 Z $SPANNER_JAW")
   }
+
+  /**
+   * The cooling fan blowing backwards (Advanced Damage System's reversible fan, clearing the radiator):
+   * three blades round a hub, inside an arrow running the other way round. Separate fills, so the hub
+   * where the blades meet it and the ring never meet in one path's winding.
+   */
+  val FanReversal = telltale("FanReversal") {
+    fill(FAN_BLADES)
+    fill("M10.3 12 A1.7 1.7 0 1 1 13.7 12 A1.7 1.7 0 1 1 10.3 12 Z")
+    fill("M2.04 8.37 A10.6 10.6 0 1 1 12 22.6 L12 21.1 A9.1 9.1 0 1 0 3.45 8.89 Z")
+    fill("M0.62 7.74 L2.2 10.97 L4.93 9.36 Z")
+  }
 }
+
+/** A drop of oil beside the thermometer, in the space [WAVES] takes on the coolant glyph. */
+private const val OIL_DROP =
+  "M7.25 3.6 C7.25 3.6 2.4 10.2 2.4 13.9 A4.85 4.85 0 0 0 12.1 13.9 C12.1 10.2 7.25 3.6 7.25 3.6 Z"
+
+/** [ClusterIcons.FanReversal]'s three blades, one shape turned by a third each time. */
+private const val FAN_BLADES =
+  "M12.72 10.16 C14.88 9.44 15.68 6.88 13.76 5.28 C12.16 4.32 9.92 5.92 10.88 10.08 Z " +
+    "M13.23 13.54 C12.78 15.77 14.59 17.75 16.94 16.88 C18.57 15.98 18.31 13.24 14.22 11.99 Z " +
+    "M10.05 12.3 C8.34 10.79 5.73 11.37 5.3 13.84 C5.27 15.7 7.77 16.84 10.9 13.93 Z"
 
 /**
  * The tractor, drawn once: cab with the window knocked out, hood, and two wheels with their hubs.

@@ -53,8 +53,9 @@
 --
 -- DELIBERATELY SMALL. After 0.9.9.3 we cut this integration down to the parts that read ADS's
 -- vehicle-facing surface, which survived the rewrite, rather than its internal model, which did
--- not: the dashboard (its eight lamps, engine temperature, load, voltage, transmission temperature),
--- the service interval, and for the fleet just the workshop state and the service interval. The
+-- not: the dashboard (its eight lamps, engine temperature, load, voltage, transmission temperature,
+-- and since 0.12 its hydraulic instruments, fuel readout and reversing-fan lamp), the service
+-- interval, and for the fleet just the workshop state and the service interval. The
 -- inspection result, the breakdown list, the workshop's times and price, the log dates and the
 -- maintenance cost are gone on purpose -- each sat on a structure 0.9.9.3 replaced, and nobody knows
 -- whether that rework was the last one. Not future work: bring one back only once ADS settles.
@@ -106,12 +107,54 @@ VDT.AdvancedDamageSystem = {}
 ---@field overloadAt number
 ---@field unit string
 
+-- The work hydraulics' three dashboard instruments (ADS 0.12). `warnAt` / `critAt` are where ADS's
+-- dashboard turns the oil temperature orange and red, both "at or above" and both depending on the
+-- circuit (a separate one runs cooler), so they travel with the value rather than being numbers the
+-- terminal knows. Each part is absent on its own when ADS has nothing for it.
+---@class AdsHydraulicTemperatureModel
+---@field temperatur TemperaturModel
+---@field warnAt number?
+---@field critAt number?
+
+-- Flow in l/min: what the pump delivers now, what the functions in use ask of it, and the most it can
+-- deliver. `warning` is ADS's own flag (a load-sensing pump near its maximum).
+---@class AdsHydraulicFlowModel
+---@field value number
+---@field demand number?
+---@field max number?
+---@field warning boolean
+---@field unit string
+
+-- Pump outlet pressure in bar, and the relief pressure it is capped at. `warning` is ADS's own flag.
+---@class AdsHydraulicPressureModel
+---@field value number
+---@field max number?
+---@field warning boolean
+---@field unit string
+
+---@class AdsHydraulicsModel
+---@field oil AdsHydraulicTemperatureModel?
+---@field flow AdsHydraulicFlowModel?
+---@field pressure AdsHydraulicPressureModel?
+
+-- ADS's fuel readout: now, the moving average over its window (5 minutes by default), and per hectare
+-- while working a field. Each is absent while ADS has no figure for it.
+---@class AdsFuelModel
+---@field current number?
+---@field average number?
+---@field perHectare number?
+---@field unit string
+---@field areaUnit string
+
 ---@class AdsModel
 ---@field lamps AdsLampsModel?
 ---@field service AdsServiceModel?
 ---@field electrical AdsElectricalModel?
 ---@field load AdsLoadModel?
 ---@field transmissionTemperatur TemperaturModel?
+---@field hydraulics AdsHydraulicsModel?
+---@field fuel AdsFuelModel?
+---@field fanReversal boolean? present on a machine with a reversible fan; true while a cycle runs
 
 ---@class VehicleModel
 ---@field ads AdsModel?
@@ -676,6 +719,184 @@ local function collectLoad(spec)
   }
 end
 
+-- Pump ratings per vehicle, re-resolved only when ADS hands over a new instrument sample (its readings
+-- table is replaced whenever a value changes), exactly as its own HUD caches them: resolving walks the
+-- machine's catalog data and is not something to redo on every telemetry write.
+local pumps = setmetatable({}, { __mode = "k" })
+
+---The pump's maximum flow and relief pressure, from ADS's own resolver; nil, nil when out of reach.
+---@param hydraulic table ADS_Hydraulic
+---@param vehicle table
+---@param sample table ADS's current readings table
+---@return number|nil, number|nil
+local function pumpRatings(hydraulic, vehicle, sample)
+  local cached = pumps[vehicle]
+  if cached == nil or cached.sample ~= sample then
+    local pump
+    if type(hydraulic.resolvePump) == "function" then
+      local ok, result = pcall(hydraulic.resolvePump, vehicle)
+      pump = ok and type(result) == "table" and result or nil
+    end
+    cached = { sample = sample, pump = pump }
+    pumps[vehicle] = cached
+  end
+  local pump = cached.pump
+  if pump == nil then
+    return nil, nil
+  end
+  local maxFlow, relief = tonumber(pump.maxFlow), tonumber(pump.relief)
+  return (maxFlow ~= nil and maxFlow > 0) and maxFlow or nil, (relief ~= nil and relief > 0) and relief or nil
+end
+
+---Where ADS's dashboard turns the hydraulic oil temperature orange and red, for this circuit. A
+---circuit of its own has a lower warning point than one shared with the transmission; the red point
+---is one figure for both. Mirrors `ADS_Hydraulic.getReadings`, which works the state out but does not
+---hand the thresholds back.
+---@param hydraulic table ADS_Hydraulic
+---@param vehicle table
+---@param spec table ADS's spec
+---@return number|nil, number|nil warning, critical
+local function hydraulicThresholds(hydraulic, vehicle, spec)
+  local overheat = factor("HYDRAULIC_OVERHEAT")
+  if overheat == nil then
+    return nil, nil
+  end
+  local separate = false
+  if type(hydraulic.hasSeparateCircuit) == "function" then
+    local ok, result = pcall(hydraulic.hasSeparateCircuit, vehicle)
+    separate = ok and result == true and spec.hydraulicOilTemperature ~= nil
+  end
+  local limits = separate and overheat.SEPARATE or overheat.SHARED
+  local warn = type(limits) == "table" and tonumber(limits.TEMPERATURE_THRESHOLD) or nil
+  return warn, tonumber(overheat.INDICATOR_CRITICAL_TEMPERATURE)
+end
+
+---The work hydraulics as ADS's dashboard shows them (0.12): oil temperature, flow and pressure. Nil on
+---a machine ADS simulates no work hydraulics for -- its readings table is then absent, on the server
+---and on a client alike, since ADS syncs it -- and on an ADS that has no hydraulics module.
+---
+---Read through ADS's own accessors rather than its readings table, so the instrument precision (tenths
+---of l/min, whole bar) and the shared-or-separate choice of oil temperature stay ADS's.
+---@param vehicle table
+---@param spec table ADS's spec
+---@return AdsHydraulicsModel|nil
+local function collectHydraulics(vehicle, spec)
+  local e = env()
+  local hydraulic = e ~= nil and e.ADS_Hydraulic or nil
+  if type(hydraulic) ~= "table" or type(hydraulic.getReadings) ~= "function" then
+    return nil
+  end
+  local sample = spec.hydraulicReadings
+  if sample == nil then
+    return nil
+  end
+  local ok, temperature, flow, pressure, _, flowWarning, pressureWarning = pcall(hydraulic.getReadings, vehicle)
+  if not ok or flow == nil then
+    return nil
+  end
+
+  local maxFlow, relief = pumpRatings(hydraulic, vehicle, sample)
+  ---@type AdsHydraulicsModel
+  local model = {}
+
+  temperature = tonumber(temperature)
+  -- The same drifting "no reading" floor as the transmission's (see NO_TRANSMISSION_TEMP_C): on a
+  -- shared circuit this IS the transmission oil, and ADS's own getReadings tests `> -90` too.
+  if temperature ~= nil and temperature > NO_TRANSMISSION_TEMP_C then
+    local warn, crit = hydraulicThresholds(hydraulic, vehicle, spec)
+    model.oil = {
+      temperatur = { value = math.floor(temperature), min = TEMP_GAUGE_MIN_C, max = TEMP_GAUGE_MAX_C, unit = "°C" },
+      warnAt = warn,
+      critAt = crit,
+    }
+  end
+
+  flow = tonumber(flow)
+  if flow ~= nil then
+    local demand = nil
+    if type(hydraulic.getDemandReading) == "function" then
+      local okDemand, value = pcall(hydraulic.getDemandReading, vehicle)
+      demand = okDemand and tonumber(value) or nil
+    end
+    model.flow = {
+      value = round1(flow),
+      demand = demand ~= nil and round1(demand) or nil,
+      max = maxFlow ~= nil and round1(maxFlow) or nil,
+      warning = flowWarning == true,
+      unit = "l/min",
+    }
+  end
+
+  pressure = tonumber(pressure)
+  if pressure ~= nil then
+    model.pressure = {
+      value = math.floor(pressure + 0.5),
+      max = relief ~= nil and math.floor(relief + 0.5) or nil,
+      warning = pressureWarning == true,
+      unit = "bar",
+    }
+  end
+
+  if next(model) == nil then
+    return nil
+  end
+  return model
+end
+
+---ADS's fuel readout (0.12): litres an hour now, the same averaged over ADS's window, and litres a
+---hectare while the machine works a field. ADS keeps it on every peer that draws a HUD, so a
+---multiplayer client has its own. Nil when ADS has no figure at all -- an electric machine, or one
+---ADS has not sampled yet.
+---
+---Litres always: ADS offers mpg and km/l as a HUD setting, which is a display preference rather than a
+---fact about the machine.
+---@param spec table ADS's spec
+---@return AdsFuelModel|nil
+local function collectFuel(spec)
+  local readings = spec.fuelReadings
+  if type(readings) ~= "table" then
+    return nil
+  end
+  local function reading(field)
+    local value = tonumber(readings[field])
+    return value ~= nil and round1(math.max(value, 0)) or nil
+  end
+  local current, average, perHectare = reading("current"), reading("average"), reading("perHectare")
+  if current == nil and average == nil and perHectare == nil then
+    return nil
+  end
+  return { current = current, average = average, perHectare = perHectare, unit = "l/h", areaUnit = "l/ha" }
+end
+
+---ADS's reversing-fan lamp: nil on a machine without a reversible fan (or with ADS's lamp for it
+---switched off), otherwise whether a blow-out cycle is running right now. ADS keeps that window on
+---the client that draws the lamp, so it is read there, and lights the lamp for exactly its length.
+---@param vehicle table
+---@return boolean|nil
+local function collectFanReversal(vehicle)
+  local e = env()
+  local consumables = e ~= nil and e.ADS_Consumables or nil
+  if type(consumables) ~= "table" or type(consumables.hasReversibleFan) ~= "function" then
+    return nil
+  end
+  local config = e.ADS_Config
+  local consumablesConfig = type(config) == "table" and config.CONSUMABLES or nil
+  local reversal = type(consumablesConfig) == "table" and consumablesConfig.RADIATOR_FAN_REVERSAL or nil
+  local indicator = type(reversal) == "table" and reversal.INDICATOR or nil
+  if type(indicator) ~= "table" or indicator.ENABLED ~= true then
+    return nil
+  end
+  local ok, fitted = pcall(consumables.hasReversibleFan, vehicle)
+  if not ok or fitted ~= true then
+    return nil
+  end
+  if type(consumables.getRadiatorFanIndicatorElapsed) ~= "function" then
+    return false
+  end
+  local okElapsed, elapsed = pcall(consumables.getRadiatorFanIndicatorElapsed, vehicle)
+  return okElapsed and elapsed ~= nil
+end
+
 ---Object stage: runs per vehicle/implement during the walk (see registry.lua).
 ---
 ---Everything here is additive except the engine temperature, which is a *correction*: the vanilla
@@ -742,6 +963,10 @@ function VDT.AdvancedDamageSystem.contributeObject(object, model)
     ads.electrical = { systemVoltage = round1(voltage * scale), lowBelow = LOW_VOLTAGE_V * scale, unit = "V" }
   end
 
+  ads.hydraulics = collectHydraulics(object, spec)
+  ads.fuel = collectFuel(spec)
+  ads.fanReversal = collectFanReversal(object)
+
   if next(ads) ~= nil then
     model.ads = ads
   end
@@ -807,5 +1032,6 @@ end
 -- Test seam: drop the per-vehicle lamp latches and the resolved year table between spec cases.
 function VDT.AdvancedDamageSystem.reset()
   latches = setmetatable({}, { __mode = "k" })
+  pumps = setmetatable({}, { __mode = "k" })
   liveLampYears = nil
 end

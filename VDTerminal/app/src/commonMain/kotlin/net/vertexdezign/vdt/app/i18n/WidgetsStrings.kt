@@ -8,6 +8,8 @@ interface WidgetsStrings {
   val clusterReadout: String
   val service: String
   val levelStrip: String
+  val hydraulics: String
+  val consumption: String
   val rigPosition: String
   val actionButton: String
 

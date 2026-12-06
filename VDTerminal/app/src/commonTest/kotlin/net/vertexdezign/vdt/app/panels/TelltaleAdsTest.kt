@@ -117,7 +117,10 @@ class TelltaleAdsTest {
     // ADS keeps its service lamp out of the check since 0.12 -- it means maintenance is due, and
     // nothing else -- so the band must not light it either. Every other lamp still proves itself.
     assertFalse(Telltale.Service.bulbChecked)
-    Telltale.entries.filter { it != Telltale.Service }.forEach { assertTrue(it.bulbChecked, it.name) }
+    // The fan-reversal lamp sits it out too (see ClusterAdsInstrumentsTest).
+    Telltale.entries.filter {
+      it != Telltale.Service && it != Telltale.FanReversal
+    }.forEach { assertTrue(it.bulbChecked, it.name) }
   }
 
   @Test

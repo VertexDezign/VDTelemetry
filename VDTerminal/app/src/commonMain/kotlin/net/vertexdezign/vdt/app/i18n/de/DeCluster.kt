@@ -16,6 +16,23 @@ internal object DeCluster : ClusterStrings {
   override val air = "LUFT"
   override val noService = "KEINE SERVICEDATEN"
   override val volts = "VOLT"
+  override val hydraulic = "HYD."
+  override val flow = "FÖRDERSTROM"
+  override val pressure = "DRUCK"
+  override val noHydraulics = "KEINE HYDRAULIKDATEN"
+  override val fuelNow = "AKT."
+  override val fuelAverage = "MITTEL"
+  override val fuelPerHectare = "JE HA"
+  override val noConsumption = "KEINE VERBRAUCHSDATEN"
+
+  override fun flowDescription(flow: String, demand: String?, max: String?, unit: String): String = buildString {
+    append("Hydraulik-Förderstrom $flow $unit")
+    if (demand != null) append(", $demand angefordert")
+    if (max != null) append(", Pumpenmaximum $max")
+  }
+
+  override fun pressureDescription(pressure: Int, max: Int?, unit: String): String =
+    if (max != null) "Hydraulikdruck $pressure von $max $unit" else "Hydraulikdruck $pressure $unit"
   override val overdueBy = "ÜBERFÄLLIG"
   override val serviceIn = "SERVICE IN"
   override val hours = "H"
@@ -52,4 +69,5 @@ internal object DeCluster : ClusterStrings {
   override val transmissionWarning = "Getriebe"
   override val engineOil = "Motoröl"
   override val attention = "Achtung"
+  override val fanReversal = "Lüfter-Umkehr"
 }

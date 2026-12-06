@@ -62,7 +62,53 @@ local function stubMod(over)
         ENGINE_LOAD = { LOAD_THRESHOLD = 0.85 },
         COLD_ENGINE = { TEMPERATURE_THRESHOLD = 50 },
         TRANSMISSION_OVERHEAT = { TEMPERATURE_THRESHOLD = 95 },
+        HYDRAULIC_OVERHEAT = {
+          SHARED = { TEMPERATURE_THRESHOLD = 95 },
+          SEPARATE = { TEMPERATURE_THRESHOLD = 80 },
+          INDICATOR_CRITICAL_TEMPERATURE = 100,
+        },
       },
+      CONSUMABLES = {
+        RADIATOR_FAN_REVERSAL = { INDICATOR = { ENABLED = over.fanLampOff ~= true } },
+      },
+    },
+    -- 0.12's hydraulics module, over the readings table the stub machine carries -- the accessors are
+    -- ADS's own, and only the shape they hand back matters here.
+    ADS_Hydraulic = over.noHydraulics and {}
+      or {
+        getReadings = function(vehicle)
+          local spec = vehicle.spec_AdvancedDamageSystem
+          local readings = spec.hydraulicReadings
+          if readings == nil then
+            return nil
+          end
+          local temperature = spec.hydraulicOilTemperature or spec.transmissionTemperature
+          return temperature,
+            readings.flow / 10,
+            readings.pressure,
+            false,
+            readings.flowWarning,
+            readings.pressureWarning
+        end,
+        getDemandReading = function(vehicle)
+          local readings = vehicle.spec_AdvancedDamageSystem.hydraulicReadings
+          return readings ~= nil and readings.demand / 10 or nil
+        end,
+        hasSeparateCircuit = function(vehicle)
+          return vehicle.separateCircuit == true
+        end,
+        resolvePump = function(vehicle)
+          vehicle.pumpResolves = (vehicle.pumpResolves or 0) + 1
+          return { maxFlow = 120, relief = 210 }
+        end,
+      },
+    ADS_Consumables = {
+      hasReversibleFan = function(vehicle)
+        return vehicle.reversibleFan == true
+      end,
+      getRadiatorFanIndicatorElapsed = function(vehicle)
+        return vehicle.fanCycle
+      end,
     },
     -- 0.12's engine-control-unit question, which gates the engine lamp; the stub machine carries the
     -- answer (see makeVehicle's `ecu`).
@@ -135,13 +181,24 @@ local function makeVehicle(over)
     airIntakeClogging = over.airIntakeClogging,
     lubricationLevel = over.lubricationLevel,
     dynamicMotorLoad = over.dynamicMotorLoad,
+    hydraulicReadings = over.hydraulicReadings,
+    hydraulicOilTemperature = over.hydraulicOilTemperature,
+    fuelReadings = over.fuelReadings,
     activeIndicators = over.activeIndicators or {},
   }
   local ecu = over.ecu
   if ecu == nil then
     ecu = true
   end
-  local vehicle = { spec_AdvancedDamageSystem = spec, electric = over.electric, ecu = ecu, ecuThrows = over.ecuThrows }
+  local vehicle = {
+    spec_AdvancedDamageSystem = spec,
+    electric = over.electric,
+    ecu = ecu,
+    ecuThrows = over.ecuThrows,
+    separateCircuit = over.separateCircuit,
+    reversibleFan = over.reversibleFan,
+    fanCycle = over.fanCycle,
+  }
   if not over.noGearbox then
     function vehicle:getTransmissionType()
       return over.gearbox or (over.cvt and "variable" or "manual")
@@ -727,6 +784,129 @@ describe("AdvancedDamageSystem integration", function()
       local electrical = contribute(makeVehicle({ systemVoltageV = 13.84 })).ads.electrical
       assert.equals(13.8, electrical.systemVoltage)
       assert.equals(12, electrical.lowBelow)
+    end)
+  end)
+
+  describe("hydraulics", function()
+    -- ADS's readings table as it syncs it: tenths of l/min, whole bar.
+    local function readings(over)
+      over = over or {}
+      return {
+        flow = over.flow or 124,
+        demand = over.demand or 150,
+        pressure = over.pressure or 25,
+        flowWarning = over.flowWarning or false,
+        pressureWarning = over.pressureWarning or false,
+      }
+    end
+
+    it("reports flow against demand and the pump's maximum, and pressure against relief", function()
+      local hydraulics = contribute(makeVehicle({ hydraulicReadings = readings() })).ads.hydraulics
+      assert.same({ value = 12.4, demand = 15, max = 120, warning = false, unit = "l/min" }, hydraulics.flow)
+      assert.same({ value = 25, max = 210, warning = false, unit = "bar" }, hydraulics.pressure)
+    end)
+
+    it("carries ADS's own warning flags rather than working them out again", function()
+      local hydraulics = contribute(makeVehicle({
+        hydraulicReadings = readings({ flowWarning = true, pressureWarning = true }),
+      })).ads.hydraulics
+      assert.is_true(hydraulics.flow.warning)
+      assert.is_true(hydraulics.pressure.warning)
+    end)
+
+    it("reports the oil temperature with the points ADS warns and goes critical at", function()
+      -- Shared with the transmission: the same oil, and the shared circuit's warning point.
+      local shared = contribute(makeVehicle({ hydraulicReadings = readings(), transmissionTemperature = 64.6 }))
+      assert.same({
+        temperatur = { value = 64, min = 20, max = 120, unit = "°C" },
+        warnAt = 95,
+        critAt = 100,
+      }, shared.ads.hydraulics.oil)
+      -- A circuit of its own runs cooler and warns earlier.
+      local separate = contribute(makeVehicle({
+        hydraulicReadings = readings(),
+        separateCircuit = true,
+        hydraulicOilTemperature = 52,
+        transmissionTemperature = 70,
+      }))
+      assert.equals(52, separate.ads.hydraulics.oil.temperatur.value)
+      assert.equals(80, separate.ads.hydraulics.oil.warnAt)
+    end)
+
+    it("leaves out an oil temperature ADS has no reading for", function()
+      local hydraulics = contribute(makeVehicle({ hydraulicReadings = readings(), transmissionTemperature = -99 }))
+      assert.is_nil(hydraulics.ads.hydraulics.oil)
+      assert.is_not_nil(hydraulics.ads.hydraulics.flow)
+    end)
+
+    it("says nothing on a machine ADS simulates no work hydraulics for", function()
+      assert.is_nil(contribute(makeVehicle({})).ads.hydraulics)
+    end)
+
+    it("says nothing on an ADS without a hydraulics module", function()
+      stubMod({ noHydraulics = true })
+      VDT.AdvancedDamageSystem.reset()
+      assert.is_nil(contribute(makeVehicle({ hydraulicReadings = readings() })).ads.hydraulics)
+    end)
+
+    it("resolves the pump once per sample, not on every write", function()
+      local vehicle = makeVehicle({ hydraulicReadings = readings() })
+      contribute(vehicle)
+      contribute(vehicle)
+      assert.equals(1, vehicle.pumpResolves)
+      vehicle.spec_AdvancedDamageSystem.hydraulicReadings = readings({ flow = 300 })
+      contribute(vehicle)
+      assert.equals(2, vehicle.pumpResolves)
+    end)
+
+    it("keeps the readings when ADS's pump resolver throws, without the ratings", function()
+      _G.FS25_AdvancedDamageSystem.ADS_Hydraulic.resolvePump = function()
+        error("boom")
+      end
+      local hydraulics = contribute(makeVehicle({ hydraulicReadings = readings() })).ads.hydraulics
+      assert.equals(12.4, hydraulics.flow.value)
+      assert.is_nil(hydraulics.flow.max)
+      assert.is_nil(hydraulics.pressure.max)
+    end)
+  end)
+
+  describe("fuel", function()
+    it("reports the three readings in litres", function()
+      local fuel = contribute(makeVehicle({
+        fuelReadings = { current = 43.44, average = 41.02, perHectare = 12.37 },
+      })).ads.fuel
+      assert.same({ current = 43.4, average = 41, perHectare = 12.4, unit = "l/h", areaUnit = "l/ha" }, fuel)
+    end)
+
+    it("leaves out a reading ADS has no figure for yet", function()
+      -- Off the field there is no per-hectare figure, and before the first sample no average.
+      local fuel = contribute(makeVehicle({ fuelReadings = { current = 0 } })).ads.fuel
+      assert.equals(0, fuel.current)
+      assert.is_nil(fuel.average)
+      assert.is_nil(fuel.perHectare)
+    end)
+
+    it("says nothing when ADS has no fuel figure at all", function()
+      -- An electric machine: ADS clears all three.
+      assert.is_nil(contribute(makeVehicle({ fuelReadings = {} })).ads.fuel)
+      assert.is_nil(contribute(makeVehicle({})).ads.fuel)
+    end)
+  end)
+
+  describe("fan reversal", function()
+    it("is absent on a machine without a reversible fan", function()
+      assert.is_nil(contribute(makeVehicle({})).ads.fanReversal)
+    end)
+
+    it("is off between cycles and lit while one runs", function()
+      assert.is_false(contribute(makeVehicle({ reversibleFan = true })).ads.fanReversal)
+      assert.is_true(contribute(makeVehicle({ reversibleFan = true, fanCycle = 1200 })).ads.fanReversal)
+    end)
+
+    it("is absent when the player has switched ADS's lamp for it off", function()
+      stubMod({ fanLampOff = true })
+      VDT.AdvancedDamageSystem.reset()
+      assert.is_nil(contribute(makeVehicle({ reversibleFan = true, fanCycle = 1200 })).ads.fanReversal)
     end)
   end)
 

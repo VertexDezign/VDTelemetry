@@ -591,11 +591,15 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   engine lamp and the load reading come with an engine control unit rather than a year, the service lamp sits
   out the bulb check (in the band too, `Telltale.bulbChecked`), and an unknown production year hides nothing.
   Worth one drive: a hot CVT lighting the transmission lamp and not the coolant one, and a pre-1995 tractor
-  losing its engine lamp. Not followed, pending a look at how ADS draws them: its hydraulic gauges
-  (temperature, flow, pressure), the fan-reversal lamp, and the shared status cell the oil, brake, general and
-  service lamps now take turns in. The service hours are reported on ADS's display scale (its
+  losing its engine lamp. Not followed, by choice: the shared status cell the oil, brake, general and
+  service lamps take turns in on ADS's dashboard — the band keeps them as separate lamps. The service hours are reported on ADS's display scale (its
   `getServiceIntervalDisplayHours`, time-scaled with FS25_ingameTimeOperatingHours installed); nobody here
   runs that mod, so the scaled case will not be seen working.
+- **ADS's fan lamp and the v37 instruments on an MP client are unchecked.** The hydraulic rings (with ADS's
+  500 ms display lag), the fuel readout and the hydraulic oil bar match ADS's HUD in singleplayer (2026-12-06).
+  Still open: a reversible fan cycling (the fan-reversal lamp), and all of it once on an MP client. ADS drives its
+  fuel readout per peer and syncs the hydraulic readings, so a client should have both. Not followed: ADS's
+  mpg / km/l units (a HUD preference; litres here) and its cold-oil state, which no bar shows.
 - **The fleet carries only ADS's state and service interval** (fleet v3, `contributeFleetVehicle`). It reads the
   per-vehicle spec rather than `ADS_Main.vehicles` (keyed by `uniqueId`, nil on an MP client). The ADS machines have no
   condition in the fleet list at all, since vanilla damage is pinned to 0 under ADS and the inspection is no longer read.
@@ -716,9 +720,10 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   MP client** (does the history really stop at five?), and **one with notifications in the log** — the hook itself is
   confirmed working in singleplayer, so this is now wanted as a fixture rather than as proof. `FinanceModelTest` covers
   those three shapes with inline JSON meanwhile.
-- **A capture with Advanced Damage System 0.9.9.3 installed**, for the `ads` block — ideally a CVT machine (so
+- **A capture with Advanced Damage System 0.12 installed**, for the `ads` block — ideally a CVT machine (so
   `transmissionTemperatur` is present) that is a little overdue for service and carrying a breakdown or two, so the
-  lamps, the interval and the load are all non-trivial in the one file.
+  lamps, the interval and the load are all non-trivial in the one file — and working a field with an implement
+  lifted, so `hydraulics` and all three `fuel` figures are there too (export v37).
   `AdsModelTest` covers the shape with inline JSON meanwhile.
 - **A fleet capture with a machine actually in trouble**, on fleet v3 and ADS 0.9.9.3 — wanted, but nothing to chase:
   the playthrough these came from has not produced one yet, so it waits on the game rather than on anyone.

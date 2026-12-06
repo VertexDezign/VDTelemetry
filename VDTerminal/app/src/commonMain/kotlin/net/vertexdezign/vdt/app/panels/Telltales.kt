@@ -105,6 +105,11 @@ enum class Telltale(
   TransmissionWarning("transmissionWarning", ClusterIcons.TransmissionWarning, ClusterColors.Warn),
   EngineOil("engineOil", ClusterIcons.EngineOil, ClusterColors.Warn),
   GeneralWarning("generalWarning", ClusterIcons.GeneralWarning, ClusterColors.Set),
+
+  // ADS's reversing-fan lamp (0.12): not a fault but the fan doing what the driver asked, so it lights
+  // green like the other functions engaged. Steady, although ADS flashes it in time with its beep: on
+  // this band a flash means a signal or a critical fault, and a fan clearing its radiator is neither.
+  FanReversal("fanReversal", ClusterIcons.FanReversal, ClusterColors.Go),
   ;
 
   /** What the lamp says, for a screen reader and for the band's config dialog. */
@@ -128,6 +133,7 @@ enum class Telltale(
       TransmissionWarning -> transmissionWarning
       EngineOil -> engineOil
       GeneralWarning -> attention
+      FanReversal -> fanReversal
     }
   }
 
@@ -150,9 +156,10 @@ enum class Telltale(
    * Whether this lamp lights in the band's bulb check (see [lampCheck]). Every lamp does but the
    * service one, which Advanced Damage System keeps out of its own check since 0.12: it reports
    * maintenance that is actually due, so lighting it on every start would cry wolf. It still comes on
-   * during the check when the service *is* overdue, because the mod sends it lit then.
+   * during the check when the service *is* overdue, because the mod sends it lit then. The fan-reversal
+   * lamp sits it out too, as on ADS's dashboard: it reports a cycle, not a bulb.
    */
-  internal val bulbChecked: Boolean get() = this != Service
+  internal val bulbChecked: Boolean get() = this != Service && this != FanReversal
 }
 
 /**
@@ -189,6 +196,9 @@ fun Telltale.stateIn(vehicle: Vehicle): Boolean? = when (this) {
   Telltale.DiffLock -> diffLockEngaged(vehicle)
 
   Telltale.Awd -> vehicle.motor?.awd
+
+  // Null on a machine without a reversible fan, which is no lamp rather than an unlit one.
+  Telltale.FanReversal -> vehicle.ads?.fanReversal
 
   // ADS's answer wherever ADS is there at all — *including its silences*, which is why this turns on
   // the mod rather than on the lamp: a machine ADS manages and reports no coolant lamp for is a

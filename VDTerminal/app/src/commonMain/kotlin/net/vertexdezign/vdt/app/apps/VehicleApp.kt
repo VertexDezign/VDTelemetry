@@ -15,6 +15,8 @@ import net.vertexdezign.vdt.app.alerts.AlertSeverity
 import net.vertexdezign.vdt.app.alerts.ThresholdAlertRule
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.panels.RigSlot
+import net.vertexdezign.vdt.app.widgets.ClusterConsumptionWidget
+import net.vertexdezign.vdt.app.widgets.ClusterHydraulicsWidget
 import net.vertexdezign.vdt.app.widgets.ClusterLevelsWidget
 import net.vertexdezign.vdt.app.widgets.ClusterReadoutWidget
 import net.vertexdezign.vdt.app.widgets.ClusterServiceWidget
@@ -56,6 +58,9 @@ object VehicleApp : VdtApp {
       ClusterReadoutWidget,
       ClusterLevelsWidget,
       ClusterServiceWidget,
+      // Advanced Damage System's hydraulic rings and fuel readout; without the mod, they say so.
+      ClusterHydraulicsWidget,
+      ClusterConsumptionWidget,
     )
 
   override val alerts: List<AlertRule> =
