@@ -87,6 +87,7 @@ Then open <http://localhost:8080>. Editing `vdTelemetry.json` updates the dashbo
 | Variable            | Default                                                             | Meaning                                                                                                                                    |
 |---------------------|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
 | `VDT_PORT`          | `3001`                                                              | server port                                                                                                                                |
+| `VDT_UPDATE_CHECK`  | `on`                                                                | `off` stops the daily look at GitHub for a newer release (see "Update check" below)                                                        |
 | `VDT_HTTPS_PORT`    | `3443`                                                              | HTTPS listener beside `VDT_PORT`, for a tablet's wake lock (self-signed; see display mode below); `0` switches it off                      |
 | `VDT_DATA_DIR`      | `%APPDATA%\VDTerminal` (Windows), `~/.config/VDTerminal`            | where the terminal keeps what it makes for itself — the HTTPS certificate; honours `XDG_CONFIG_HOME`                                       |
 | `VDT_GAME_DIR`      | OS-specific FS25 profile dir (Windows / Linux+Proton)               | game directory                                                                                                                             |
@@ -149,7 +150,21 @@ Two things the release path pins that a dev build otherwise wouldn't:
 - **The version**, via `-PvdtVersion=…`, which the workflow derives from the git tag — the only
   place a version is authored. A tag like `v1.0.0-beta.1` names the archives; jpackage's own
   metadata gets the numeric head, since that is all it accepts. The number in `build.gradle.kts` is
-  a placeholder for local builds, and cutting a release never touches it.
+  a placeholder for local builds, and cutting a release never touches it. The jar's manifest carries
+  it as `Implementation-Version`, which is where the update check reads it back.
+
+### Update check
+
+A release build asks GitHub's API for the repository's releases at startup and once a day
+(`UpdateChecker.kt`; public repo, so no token, and well inside the anonymous 60 requests an hour). A
+newer one is logged with its link and reaches the app as `ServerMessage.Update`, which raises an
+Info-level **UPDATE AVAILABLE** shell alert beside MOD/TERMINAL OUTDATED — not chimed, and keyed by
+the release, so the next one raises again. A beta is told of newer betas and releases, a release only
+of releases. A dev build (`0.0.0-dev`, `…-dev.N`, or no manifest at all under `:server:run`) never
+checks, and any failure is a debug line: no network must not mean a complaint in the console. Only
+the terminal is checked — the mod updates through ModHub, and a mismatch between the two is the
+format alerts' business. `VDT_UPDATE_CHECK=off` switches it off, since the request shows GitHub the
+PC's address.
 
 ## Display mode (a second device as a fixed screen)
 

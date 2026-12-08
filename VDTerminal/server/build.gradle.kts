@@ -85,6 +85,12 @@ private val builtWebBundle =
     .dir("app/build/dist/wasmJs/productionExecutable")
     .asFile
 
+// The version the release tag gave this build, where the running server can read it back
+// (`TerminalVersion`): the update check needs to know what it is comparing against.
+tasks.jar {
+  manifest { attributes("Implementation-Version" to project.version.toString()) }
+}
+
 tasks.named<ProcessResources>("processResources") {
   // Only when this build is the one producing it; with a prebuilt bundle there is nothing to build.
   if (prebuiltWebBundle == null) {
