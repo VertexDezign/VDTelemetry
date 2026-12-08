@@ -3,15 +3,25 @@ package net.vertexdezign.vdt.app
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import com.russhwolf.settings.StorageSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.app.alerts.AlertEngine
 import net.vertexdezign.vdt.app.alerts.AlertInputs
 import net.vertexdezign.vdt.app.alerts.AlertSeverity
@@ -29,6 +39,10 @@ import net.vertexdezign.vdt.app.state.VdtStore
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+  // Before anything reads storage: a hand-over from the plain-HTTP address has to be in place before
+  // the stores load, or they load their defaults and the user's pages land behind them.
+  SecureOrigin.importHandover()
+
   val scope = MainScope()
 
   // Build URLs from the page location, same as the old socket.ts / API proxy.
@@ -61,12 +75,24 @@ fun main() {
   // is where that shows.
   if (display.target.value != null) WakeLock.enable()
   val wakeLock = MutableStateFlow(currentWakeStatus())
+  // The same poll tells the server which route this page took and whether it held, for its console
+  // (see WakeLockReport) — once each time that settles into something new.
+  val wakeReports = SettledChange<WakeLockReport>()
+  val wakeReportUrl = "${location.protocol}//${location.host}/api/wake-lock"
   scope.launch {
     while (isActive && WakeLock.supported) {
       wakeLock.value = currentWakeStatus()
+      wakeReports.offer(WakeLock.report())?.let { report ->
+        println("VDT: wake lock $report")
+        launch { postWakeLockReport(wakeReportUrl, report) }
+      }
       delay(500)
     }
   }
+
+  // The HTTPS address, offered when this page can't keep the screen on properly (see SecureOrigin).
+  val httpsPort = MutableStateFlow<Int?>(null)
+  scope.launch { httpsPort.value = SecureOrigin.httpsPort() }
 
   // Every app's alert rules run shell-wide over the raw data streams, whatever is on screen. A
   // tick of any channel re-evaluates all rules against the latest snapshot of every channel.
@@ -141,6 +167,7 @@ fun main() {
       autoDrive = repository.autoDrive,
       channelStats = repository.channelStats,
       wakeLock = wakeLock.asStateFlow(),
+      secureAddressOffered = httpsPort.map { it != null }.stateIn(scope, SharingStarted.Eagerly, false),
       mapUrl = mapUrl,
       mapLayerUrl = mapLayerUrl,
       brandImageUrl = brandImageUrl,
@@ -157,6 +184,7 @@ fun main() {
         WakeLock.toggle()
         wakeLock.value = currentWakeStatus()
       },
+      onOpenSecureAddress = { httpsPort.value?.let(SecureOrigin::open) },
       onCommand = repository::send,
     )
 
@@ -167,4 +195,23 @@ private fun currentWakeStatus(): WakeLockStatus = when {
   !WakeLock.supported -> WakeLockStatus.Unsupported
   WakeLock.active -> WakeLockStatus.On
   else -> WakeLockStatus.Off
+}
+
+private val reportJson = Json { encodeDefaults = false }
+
+/**
+ * Best-effort: a report that doesn't arrive costs a line in the console, and the next change sends
+ * its own state whole rather than a difference, so nothing has to be resent.
+ */
+private suspend fun postWakeLockReport(url: String, report: WakeLockReport) {
+  val client = HttpClient()
+  try {
+    client.post(url) {
+      contentType(ContentType.Application.Json)
+      setBody(reportJson.encodeToString(WakeLockReport.serializer(), report))
+    }
+  } catch (_: Exception) {
+  } finally {
+    client.close()
+  }
 }

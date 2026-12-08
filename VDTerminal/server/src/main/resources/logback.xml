@@ -1,6 +1,10 @@
 <configuration>
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <!-- In the console's own encoding rather than the JVM's default (UTF-8 since JDK 18): a
+             Windows console still runs a legacy code page, and UTF-8 bytes there turn every dash and
+             every block of the startup QR code (ConsoleQr.kt) into two or three wrong characters. -->
         <encoder>
+            <charset>${stdout.encoding:-UTF-8}</charset>
             <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{24} - %msg%n</pattern>
         </encoder>
     </appender>

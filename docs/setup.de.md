@@ -65,13 +65,19 @@ Game directory: /home/du/.steam/.../FarmingSimulator2025
 Server starting on port 3001
 Dashboard: http://localhost:3001
   from another device: http://192.168.1.42:3001
+  ... keeping its screen on: https://192.168.1.42:3443
+Scan with the tablet's camera to open https://192.168.1.42:3443/
+(hier folgt ein QR-Code)
 ```
 
 ## 3. Das Dashboard öffnen
 
 - **Auf dem Spiele-PC:** <http://localhost:3001>
-- **Auf Tablet oder Handy:** die Adresse hinter `from another device`, also z. B.
-  `http://192.168.1.42:3001`. Das Gerät muss im selben Netzwerk (WLAN) sein wie der PC.
+- **Auf Tablet oder Handy:** den QR-Code, den die Konsole unter den Adressen ausgibt, mit der Kamera
+  des Geräts scannen, oder die Adresse hinter `from another device` eintippen, also z. B.
+  `http://192.168.1.42:3001`. Der Code öffnet die sichere Adresse (siehe *Die sichere Adresse* unten),
+  beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
+  der PC.
 
 Auf dem Tablet lohnt sich **Zum Startbildschirm hinzufügen**: das gibt ein eigenes Symbol und ein
 Vollbild ohne Browserleisten.
@@ -84,13 +90,34 @@ Anzeigemodus (siehe unten) gibt es keine Kopfzeile, dort genügt eine Berührung
 
 Drei Dinge, die du wissen solltest:
 
-- Auf Handy und Tablet läuft dafür ein **stummer** Videoclip, den das Gerät als Wiedergabe zählt —
-  das kann Musik oder einen Podcast unterbrechen, der gerade lief. Wenn dich das stört, lass die
-  Kaffeetasse aus und nimm stattdessen die Einstellung unten.
-- Auf dem iPad ist dieser Weg bestätigt, unter **Android** ist er noch auf keinem Gerät geprüft.
-  Zeigt die Kopfzeile **AWAKE** und der Bildschirm wird trotzdem dunkel, nimm die Einstellung unten.
+- Über die normale `http://`-Adresse läuft dafür auf Handy und Tablet ein **stummer** Videoclip, den
+  das Gerät als Wiedergabe zählt — das kann Musik oder einen Podcast unterbrechen, der gerade lief. Auf
+  dem iPad funktioniert das; **Android-Tablets ignorieren es**, die Kopfzeile zeigt **AWAKE** und der
+  Bildschirm wird trotzdem dunkel. Die sichere Adresse unten behebt beides.
 - Es gilt nur, solange du das Dashboard auch ansiehst. Wechselst du die App oder den Tab, gilt wieder
   der normale Bildschirm-Timeout des Geräts.
+- Auf dem Spiele-PC betrifft dich das alles nicht: `localhost` kann den Bildschirm immer richtig
+  wachhalten.
+
+**Die sichere Adresse.** Der Browser lässt eine Seite den Bildschirm nur dann richtig wachhalten, wenn
+sie über `https://` geöffnet wurde. VDTerminal bietet das ebenfalls an — die Zeile `keeping its screen
+on` in der Konsole, z. B. `https://192.168.1.42:3443`. Auf einem Tablet, das sie braucht, zeigt das
+Dashboard unter der Kopfzeile einen Balken mit dem Knopf **SICHERE ADRESSE**, der dich mitsamt deinen
+Seiten und Einstellungen dorthin bringt.
+
+Unterwegs zeigt der Browser eine ganzseitige Warnung, die Verbindung sei nicht privat. Das ist so
+gewollt: Das Zertifikat hat VDTerminal sich selbst ausgestellt, und kein Browser kennt es. Wähle
+**Erweitert** und dann **Weiter zu 192.168.1.42 (unsicher)** in Chrome bzw. **Risiko akzeptieren und
+fortfahren** in Firefox. Der Browser merkt sich das; die Warnung kommt erst wieder, wenn sich die
+Adresse des PCs ändert oder der Browser es nach einiger Zeit vergisst. In der Adressleiste steht
+weiterhin „Nicht sicher“ — das bezieht sich auf das Zertifikat, die Verbindung selbst ist verschlüsselt.
+
+Hast du das Dashboard schon zum Startbildschirm hinzugefügt, füge es von der sicheren Adresse aus neu
+hinzu: Das alte Symbol öffnet weiterhin die normale Adresse.
+
+Die Konsole zeigt, wie jedes Gerät seinen Bildschirm wachhält — das gehört in jede Fehlermeldung:
+`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* ist der Weg
+über die normale Adresse, *screen API* der richtige.
 
 Die Einstellung, die immer funktioniert und sich für ein Tablet in der Kabine lohnt: *Einstellungen →
 Anzeige & Helligkeit → Automatische Sperre → Nie* unter iOS, *Einstellungen → Display →
@@ -181,8 +208,9 @@ Alles Weitere stellst du im Terminal selbst ein oder in
 
 - **Die Programme sind nicht signiert.** Windows SmartScreen und manche Virenscanner melden sich bei
   jeder neuen unsignierten Anwendung. Genau das bedeutet die Warnung — nicht mehr.
-- **Gib Port 3001 nicht ins Internet frei.** Das Dashboard hat kein Passwort und ist nur für dein
-  eigenes Netzwerk gedacht. Richte im Router keine Portweiterleitung darauf ein.
+- **Gib die Ports 3001 und 3443 nicht ins Internet frei.** Das Dashboard hat kein Passwort und ist
+  nur für dein eigenes Netzwerk gedacht. Richte im Router für keinen der beiden eine
+  Portweiterleitung ein.
 - **Das Dashboard gibt es nur auf Englisch.** Die Einstellungen der Mod im Spiel sind übersetzt, die
   Texte des Terminals bisher nicht.
 - **„MOD OUTDATED" oder „TERMINAL OUTDATED"?** Das Terminal prüft, ob die Mod das Datenformat

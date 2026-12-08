@@ -100,6 +100,12 @@ class VdtStore(
   /** Server-measured observed cadence of each channel file (diagnostics app); null until first frame. */
   val channelStats: StateFlow<ChannelStatsData?>,
   val wakeLock: StateFlow<WakeLockStatus>,
+  /**
+   * Whether the server's HTTPS address is offered: this page is on plain HTTP from another device,
+   * where the browser has no Screen Wake Lock API, and the server has a listener that would give it
+   * one. [onOpenSecureAddress] goes there, taking this device's pages and settings along.
+   */
+  val secureAddressOffered: StateFlow<Boolean>,
   val mapUrl: String,
   /** Base URL for ground-layer raster PNGs; the map widget appends `/{layerId}` (see [mapLayers]). */
   val mapLayerUrl: String,
@@ -127,6 +133,7 @@ class VdtStore(
   /** Which language this device draws in; see [LanguageStore]. */
   val language: LanguageStore,
   val onToggleWakeLock: () -> Unit,
+  val onOpenSecureAddress: () -> Unit,
   val onCommand: (ClientMessage) -> Unit,
 )
 

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.Icon
@@ -161,6 +162,7 @@ fun DisplayShell(
 private fun DisplayControls(onExit: () -> Unit, onEdit: (() -> Unit)?, modifier: Modifier = Modifier) {
   val store = LocalVdtStore.current
   val wakeLock by store.wakeLock.collectAsState()
+  val secureOffered by store.secureAddressOffered.collectAsState()
   val strings = LocalStrings.current.display
   val (wakeIcon, wakeLabel) =
     when (wakeLock) {
@@ -201,6 +203,9 @@ private fun DisplayControls(onExit: () -> Unit, onEdit: (() -> Unit)?, modifier:
       Text(wakeLabel, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
     }
 
+    // Not dismissable here, unlike the full shell's notice: this bar only appears when asked for, and a
+    // display is exactly the device that most needs the screen kept on.
+    if (secureOffered) ShellButton(Icons.Filled.Lock, strings.secureAddress, store.onOpenSecureAddress)
     if (onEdit != null) ShellButton(Icons.Filled.Edit, strings.editLayout, onEdit)
     ShellButton(Icons.Filled.Close, strings.exit, onExit)
   }

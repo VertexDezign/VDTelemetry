@@ -10,6 +10,7 @@ internal object EnDisplay : DisplayStrings {
 
   override fun wakeLockDescription(state: String) = "screen wake lock: $state"
 
+  override val secureAddress = "SECURE ADDRESS"
   override val editLayout = "EDIT LAYOUT"
   override val exit = "EXIT DISPLAY"
   override val editing = "EDITING LAYOUT"

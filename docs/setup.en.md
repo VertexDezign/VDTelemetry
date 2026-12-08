@@ -62,13 +62,18 @@ Game directory: /home/you/.steam/.../FarmingSimulator2025
 Server starting on port 3001
 Dashboard: http://localhost:3001
   from another device: http://192.168.1.42:3001
+  ... keeping its screen on: https://192.168.1.42:3443
+Scan with the tablet's camera to open https://192.168.1.42:3443/
+(a QR code follows here)
 ```
 
 ## 3. Open the dashboard
 
 - **On the gaming PC:** <http://localhost:3001>
-- **On a tablet or phone:** the `from another device` address from the console, e.g.
-  `http://192.168.1.42:3001`. The device has to be on the same network (same Wi-Fi) as the PC.
+- **On a tablet or phone:** scan the QR code the console prints below the addresses with the
+  device's camera, or type the `from another device` address, e.g. `http://192.168.1.42:3001`. The
+  code opens the secure address (see *The secure address* below), so expect the certificate warning
+  the first time. The device has to be on the same network (same Wi-Fi) as the PC.
 
 On the tablet, use your browser's **Add to Home Screen** to get an icon and a full screen without
 browser chrome.
@@ -80,13 +85,32 @@ look at will dim. On a display (see below) there's no header, so one touch anywh
 
 Three things worth knowing:
 
-- On a phone or tablet this works by playing a **silent** clip, which the device counts as playback —
-  so it can pause music or a podcast you had running. If that bothers you, leave the coffee cup off
-  and use the setting below instead.
-- That route is confirmed on an iPad; on **Android** it hasn't been checked on a device yet. If the
-  header says **AWAKE** and the screen dims anyway, use the setting below.
+- Over the plain `http://` address a phone or tablet does this by playing a **silent** clip, which the
+  device counts as playback — so it can pause music or a podcast you had running. That works on an
+  iPad; **Android tablets ignore it**, so the header says **AWAKE** and the screen dims anyway. The
+  secure address below fixes both.
 - It only holds while the dashboard is the app you're looking at. Switch apps or tabs and the screen
   goes back to its normal timeout.
+- On the gaming PC none of this applies: `localhost` always has the proper wake lock.
+
+**The secure address.** The browser only lets a page keep the screen on properly when it is opened over
+`https://`. VDTerminal offers that too — the `keeping its screen on` line in the console, e.g.
+`https://192.168.1.42:3443`. On a tablet that needs it, the dashboard shows a bar under the header with
+a **SECURE ADDRESS** button that takes you there, along with your pages and settings.
+
+On the way the browser shows a full-page warning that the connection is not private. That is expected:
+the certificate is one VDTerminal made for itself, and no browser knows it. Choose **Advanced**, then
+**Proceed to 192.168.1.42 (unsafe)** in Chrome or **Accept the Risk and Continue** in Firefox. The
+browser remembers that, so you see the warning again only when the PC's address changes or the browser
+forgets after a while. The address bar keeps saying "Not secure" — that is about the certificate, and
+the connection itself is encrypted.
+
+If you added the dashboard to the home screen before, add it again from the secure address: the old
+icon still opens the plain one.
+
+The console says how each device keeps its screen on, which is worth pasting into a bug report:
+`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* is the
+plain-address route; *screen API* is the proper one.
 
 The setting that always works, and is worth doing on a tablet that lives in the cab: *Settings →
 Display & Brightness → Auto-Lock → Never* on iOS, *Settings → Display → Screen timeout* on Android.
@@ -173,8 +197,8 @@ Everything else is tuned from the terminal itself or from
 
 - **The programs are unsigned.** Windows SmartScreen and some antivirus tools will complain about
   any new unsigned executable. That's what the warning means; nothing more.
-- **Don't expose port 3001 to the internet.** The dashboard has no password and is meant for your
-  own network only. Do not forward the port on your router.
+- **Don't expose ports 3001 and 3443 to the internet.** The dashboard has no password and is meant
+  for your own network only. Do not forward either port on your router.
 - **The dashboard is in English only.** The mod's in-game settings are translated; the terminal's
   own text isn't yet.
 - **"MOD OUTDATED" or "TERMINAL OUTDATED"?** The terminal checks that the mod writes the data

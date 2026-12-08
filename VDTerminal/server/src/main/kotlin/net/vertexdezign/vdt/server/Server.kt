@@ -6,7 +6,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
+import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.engine.sslConnector
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
@@ -43,6 +45,8 @@ import net.vertexdezign.vdt.model.MapLayersInfo
 import org.slf4j.LoggerFactory
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.security.KeyStore
 import java.util.Collections
 import kotlin.io.path.isDirectory
 
@@ -99,15 +103,38 @@ private const val COURSE_PROGRESS_PUBLISH_INTERVAL_MS = 250L
  * printed beside these. Best-effort: an interface enumeration that throws costs us the hint, not
  * the startup.
  */
-private fun lanUrls(port: Int): List<String> = runCatching {
+private fun lanAddresses(): List<Inet4Address> = runCatching {
   Collections
     .list(NetworkInterface.getNetworkInterfaces())
     .filter { it.isUp && !it.isLoopback }
     .flatMap { Collections.list(it.inetAddresses) }
     .filterIsInstance<Inet4Address>()
     .filter { it.isSiteLocalAddress }
-    .map { "http://${it.hostAddress}:$port" }
 }.getOrDefault(emptyList())
+
+/**
+ * The HTTPS listener's certificate, or null to run without one: switched off, no certificate to be
+ * had, or the port already taken. Any of those costs the tablet its wake lock and nothing else, so
+ * none of them may stop the server — and a port clash would, since Netty binds every connector or
+ * none. Hence the trial bind; it can still lose a race, but only to something started in the same
+ * instant.
+ */
+private fun httpsKeyStore(port: Int?, addresses: List<Inet4Address>): KeyStore? {
+  val log = LoggerFactory.getLogger("VDTerminal")
+  if (port == null) return null
+  // The trial bind below would pass — the plain listener isn't up yet — and then Netty would fail to
+  // bind the same port twice and take the whole server down with it.
+  if (port == Config.port) {
+    log.warn("VDT_HTTPS_PORT is the same as VDT_PORT ({}), so there is no HTTPS address for tablets", port)
+    return null
+  }
+  val free = runCatching { ServerSocket(port).close() }.isSuccess
+  if (!free) {
+    log.warn("Port {} is taken, so there is no HTTPS address for tablets this time (VDT_HTTPS_PORT moves it)", port)
+    return null
+  }
+  return TlsCertificate.loadOrCreate(Config.dataDir(), addresses)
+}
 
 fun main() {
   val log = LoggerFactory.getLogger("VDTerminal")
@@ -306,10 +333,46 @@ fun main() {
     java.util.concurrent.atomic
       .AtomicLong()
 
+  val lan = lanAddresses()
+  val httpsKeys = httpsKeyStore(Config.httpsPort, lan)
+  // Null whenever there is no listener, which is what the app's /api/https-port is told.
+  val httpsPort = Config.httpsPort.takeIf { httpsKeys != null }
+
   log.info("Server starting on port {}", Config.port)
   log.info("Dashboard: http://localhost:{}", Config.port)
-  lanUrls(Config.port).forEach { log.info("  from another device: {}", it) }
-  embeddedServer(Netty, port = Config.port) {
+  lan.forEach { log.info("  from another device: http://{}:{}", it.hostAddress, Config.port) }
+  if (httpsPort != null) {
+    // The address to give a tablet that dims: the browser warns about the certificate once, and from
+    // then on the page may keep the screen on.
+    lan.forEach { log.info("  ... keeping its screen on: https://{}:{}", it.hostAddress, httpsPort) }
+  }
+  // The same address as a code for the tablet's camera, which beats typing an IP on a touch keyboard.
+  // The HTTPS one when there is one: that is the address a tablet wants, the one that can keep its
+  // screen on. One log call per code, so no other thread's line can land in the middle of it.
+  lan.forEach { address ->
+    val url = if (httpsPort !=
+      null
+    ) {
+      "https://${address.hostAddress}:$httpsPort/"
+    } else {
+      "http://${address.hostAddress}:${Config.port}/"
+    }
+    runCatching { consoleQr(url) }.onSuccess { log.info("Scan with the tablet's camera to open {}\n{}", url, it) }
+  }
+  embeddedServer(
+    Netty,
+    configure = {
+      connector { port = Config.port }
+      if (httpsKeys != null && httpsPort != null) {
+        sslConnector(
+          keyStore = httpsKeys,
+          keyAlias = TlsCertificate.ALIAS,
+          keyStorePassword = { TlsCertificate.password },
+          privateKeyPassword = { TlsCertificate.password },
+        ) { port = httpsPort }
+      }
+    },
+  ) {
     install(WebSockets)
     install(ContentNegotiation) { json(json) }
     install(CORS) {
@@ -322,6 +385,16 @@ fun main() {
 
     routing {
       get("/health") { call.respondText("OK") }
+
+      // Where the secure listener is, for a page loaded over plain HTTP that has no wake lock: the
+      // app offers to move there (see the app's SecureOrigin.kt). 404 when there is none.
+      get("/api/https-port") {
+        if (httpsPort == null) {
+          call.respondText("No HTTPS listener", status = HttpStatusCode.NotFound)
+        } else {
+          call.respondText(httpsPort.toString())
+        }
+      }
 
       webSocket("/ws") {
         // Identifies this session for as long as its socket lives -- see mapLayerSubscriptions, the one
@@ -619,6 +692,8 @@ fun main() {
           )
         }
       }
+
+      wakeLockLogRoute()
 
       // The built wasm dashboard. Declared last so /health, /ws and /api take precedence.
       dashboardRoute()

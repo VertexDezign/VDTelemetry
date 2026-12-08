@@ -87,6 +87,8 @@ Then open <http://localhost:8080>. Editing `vdTelemetry.json` updates the dashbo
 | Variable            | Default                                                             | Meaning                                                                                                                                    |
 |---------------------|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
 | `VDT_PORT`          | `3001`                                                              | server port                                                                                                                                |
+| `VDT_HTTPS_PORT`    | `3443`                                                              | HTTPS listener beside `VDT_PORT`, for a tablet's wake lock (self-signed; see display mode below); `0` switches it off                      |
+| `VDT_DATA_DIR`      | `%APPDATA%\VDTerminal` (Windows), `~/.config/VDTerminal`            | where the terminal keeps what it makes for itself — the HTTPS certificate; honours `XDG_CONFIG_HOME`                                       |
 | `VDT_GAME_DIR`      | OS-specific FS25 profile dir (Windows / Linux+Proton)               | game directory                                                                                                                             |
 | `VDT_FILE`          | `<gameDir>/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json` | telemetry file to watch; its folder is where every other channel file is read from, and where the command file is derived from — see below |
 | `VDT_COMMAND_FILE`  | `<the same mod folder>/commands/commands.xml`                       | command file the server writes; derived from `VDT_FILE` unless set                                                                         |
@@ -185,8 +187,29 @@ secure-context clause. Both routes install the same `window.__vdtWake*` pair, so
 visibility re-acquire and the first-gesture retry don't know which is running, and `AWAKE` in the
 header means the mechanism is running, not that a request was sent. What that is worth differs by
 route: on the real API it is the spec's guarantee, while on the fallback it says the clip is playing
-and leaves the idle timer to the platform — which held on an iPad, and is unverified on Android (`FUTURE.md`). The
+and leaves the idle timer to the platform — which held on an iPad, and **does not on Android**: a
+Honor Pad 10 on Android 16 dims in Chrome and Firefox alike with the header saying AWAKE. The
 fallback needs the tab in the foreground, exactly as the real API does.
+
+**Hence a third route, which gives the tablet the first one after all.** A trusted certificate is out
+of reach, but an *accepted* one is not: a page served over `https` whose certificate the user has
+waved through is still a secure context, since what makes it one is the scheme, not the chain. So the
+server also listens on HTTPS (`VDT_HTTPS_PORT`, 3443) with a self-signed certificate it makes once and
+keeps in `VDT_DATA_DIR` — kept, because browsers remember the user's "proceed" against that exact
+certificate, and not reissued when the PC's address changes, for the same reason (`TlsCertificate.kt`
+has the full argument). Plain HTTP stays on 3001: `localhost` needs nothing more, and nobody is pushed
+through a certificate warning they didn't ask for. A page on the weak route — an insecure context,
+which leaves out `localhost` — asks `/api/https-port`, and if the server has a listener shows a
+dismissable notice under the header (and a SECURE ADDRESS button in display mode's reveal bar) that
+goes there. The crossing carries the page's whole `localStorage` along in the URL fragment, because
+storage is per origin and the secure page would otherwise open as a fresh install; the secure page
+imports it before any store loads, and only if it has no saved pages of its own (`SecureOrigin.kt`).
+Each page reports its route and whether it held to `POST /api/wake-lock` whenever that settles into
+something new, and the server logs it (`Wake lock on <ip> (<browser> on <platform>): screen API,
+held`) — the console being the one log a player can paste into an issue (`WakeLockLog.kt`).
+On iOS this is confirmed on a device: the HTTPS address takes the screen API, and the screen stays on
+(and with no clip, the driver's music is left alone). Android, the reason for it, is still open in
+`FUTURE.md`.
 
 **The clip must not stay muted, and that is the whole subtlety.** iOS yields the idle timer to media
 playback that holds an audio session; a *muted* video plays perfectly and the screen dims on
