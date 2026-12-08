@@ -593,29 +593,29 @@ end
 ---`getMaintenanceInterval` still exist, but ADS keeps them only as compatibility wrappers.)
 ---
 ---Reported on ADS's display scale (see displayHours) when it can give one, so the figures match what
----the player reads in game; the raw getters are the fallback. Both scale alike, so whether the
----machine is overdue does not depend on which was used. The getters are still asked first: a machine
----that cannot answer them has no interval, and ADS's display helper would quietly substitute its
----configured default for one.
+---the player reads in game; the raw getters are the fallback. The getters are still asked first: a
+---machine that cannot answer them has no interval, and ADS's display helper would quietly substitute
+---its configured default for one.
+---
+---Whether the machine is overdue is decided on the raw, unrounded getters, as ADS decides it. The
+---scale cancels out of the ratio, but the rounding to one decimal does not: 5.06 h of 5.04 is overdue
+---at scale 1 (5.1 / 5.0) and not at scale 2 (10.1 / 10.1).
 ---@param vehicle table
----@return AdsServiceModel|nil nil when either getter is missing or the interval is degenerate
+---@return AdsServiceModel|nil service nil when either getter is missing or the interval is degenerate
+---@return boolean overdue past the interval the manufacturer recommends, i.e. the service lamp is due
 local function collectService(vehicle)
   -- Parenthesised: `call` returns two values, and tonumber's second argument is a *base*.
   local hours = tonumber((call(vehicle, "getServiceIntervalElapsedHours")))
   local interval = tonumber((call(vehicle, "getServiceInterval")))
   if hours == nil or interval == nil or interval <= 0 then
-    return nil
+    return nil, false
   end
+  local overdue = (hours / interval) > SERVICE_OVERDUE_RATIO
   local shownHours, shownInterval = displayHours(vehicle)
   if shownHours ~= nil then
     hours, interval = shownHours, shownInterval
   end
-  return { hours = round1(hours), interval = round1(interval) }
-end
-
--- Whether the service lamp is due to come on: past the interval the manufacturer recommends.
-local function serviceOverdue(service)
-  return service ~= nil and (service.hours / service.interval) > SERVICE_OVERDUE_RATIO
+  return { hours = round1(hours), interval = round1(interval) }, overdue
 end
 
 ---The dashboard lamps, exactly as ADS drives its own: dark with the key out, every lamp but the
@@ -625,11 +625,11 @@ end
 ---as in ADS's HUD.
 ---@param vehicle table
 ---@param spec table ADS's spec
----@param service AdsServiceModel|nil
+---@param serviceOverdue boolean whether the service interval has run out (see collectService)
 ---@param gearboxLamp boolean whether the gearbox has a transmission lamp at all (see gearboxHasLamp)
 ---@param engineLamp boolean whether the machine has the engine lamp (see engineLampFitted)
 ---@return AdsLampsModel|nil
-local function collectLamps(vehicle, spec, service, gearboxLamp, engineLamp)
+local function collectLamps(vehicle, spec, serviceOverdue, gearboxLamp, engineLamp)
   local motorState = call(vehicle, "getMotorState")
   local years = lampYears()
   if motorState == nil or years == nil then
@@ -675,7 +675,7 @@ local function collectLamps(vehicle, spec, service, gearboxLamp, engineLamp)
           severity = coolantSeverity(spec, severity)
         elseif id == "transmission" then
           severity = transmissionSeverity(spec, severity)
-        elseif id == "service" and severity == nil and serviceOverdue(service) then
+        elseif id == "service" and severity == nil and serviceOverdue then
           severity = "WARN"
         end
         -- Since 0.12 the service lamp sits the check out: it reports maintenance that is actually
@@ -925,9 +925,9 @@ function VDT.AdvancedDamageSystem.contributeObject(object, model)
   local gearboxLamp = gearboxHasLamp(object)
   local engineLamp = engineLampFitted(object, spec, years)
 
-  local service = collectService(object)
+  local service, serviceOverdue = collectService(object)
   ads.service = service
-  ads.lamps = collectLamps(object, spec, service, gearboxLamp, engineLamp)
+  ads.lamps = collectLamps(object, spec, serviceOverdue, gearboxLamp, engineLamp)
   -- Where ADS's HUD prints it: beside the engine lamp, so only on a machine with an engine control
   -- unit. (ADS also lets a player hide the readout on their own HUD; that is a display preference,
   -- not a fact about the machine, so it does not reach the wire.)
@@ -1025,7 +1025,7 @@ function VDT.AdvancedDamageSystem.contributeFleetVehicle(vehicle, row)
   ---@type FleetAdsModel
   row.ads = {
     state = state,
-    service = collectService(vehicle),
+    service = (collectService(vehicle)),
   }
 end
 

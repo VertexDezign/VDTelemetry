@@ -55,6 +55,33 @@ class ClusterAdsInstrumentsTest {
   }
 
   @Test
+  fun theStripsRedBandDoesNotSwallowAWarningAdsGaveAboveIt() {
+    // Warning at 115 and no critical point: the strip's own red band (from 110) would turn the bar
+    // red before ADS's warning was ever reached.
+    assertEquals(LevelState.Fine, levelsOf(English, oil(112, warnAt = 115f, critAt = null)).last().state)
+    assertEquals(LevelState.Watch, levelsOf(English, oil(116, warnAt = 115f, critAt = null)).last().state)
+    // A warning below the strip's red band keeps it.
+    assertEquals(LevelState.Trouble, levelsOf(English, oil(112, warnAt = 80f, critAt = null)).last().state)
+  }
+
+  @Test
+  fun onlyABarThatBringsItsOwnWarningPointMarksIt() {
+    // Nothing else on the strip says where ADS's warning starts: the amber is a hue.
+    assertTrue(levelsOf(English, oil(60)).last().watchMarked)
+    assertFalse(levelsOf(English, oil(60, warnAt = null, critAt = null)).last().watchMarked)
+    assertFalse(levelsOf(English, Vehicle(motor = coolant)).single().watchMarked)
+  }
+
+  @Test
+  fun aGaugePastItsWarningSaysSoToTheScreenReader() {
+    assertEquals("HYD, warning", English.spoken("HYD", levelsOf(English, oil(85)).last().state))
+    val flagged = pressureGauge(English, AdsHydraulicPressure(190, 210, true))
+    assertTrue(flagged.description.endsWith(", warning"), flagged.description)
+    val fine = pressureGauge(English, AdsHydraulicPressure(25, 210, false, "bar"))
+    assertEquals("Hydraulic pressure 25 of 210 bar", fine.description)
+  }
+
+  @Test
   fun aFlowFallingShortIsATickBeyondTheFill() {
     val gauge = flowGauge(English, AdsHydraulicFlow(value = 30f, demand = 60f, max = 120f, unit = "l/min"))
     assertEquals(0.25f, gauge.fraction)

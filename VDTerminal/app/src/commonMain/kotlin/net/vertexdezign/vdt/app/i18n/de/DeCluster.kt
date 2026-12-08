@@ -33,6 +33,8 @@ internal object DeCluster : ClusterStrings {
 
   override fun pressureDescription(pressure: Int, max: Int?, unit: String): String =
     if (max != null) "Hydraulikdruck $pressure von $max $unit" else "Hydraulikdruck $pressure $unit"
+  override val watchSpoken = "Warnung"
+  override val troubleSpoken = "kritisch"
   override val overdueBy = "ÜBERFÄLLIG"
   override val serviceIn = "SERVICE IN"
   override val hours = "H"

@@ -289,7 +289,9 @@ tractor puts between the windscreen and the right-hand window:
   what the pump delivers against its maximum, with a tick at what the functions in use ask of it, and
   pressure against the relief pressure. Every state is a shape before it is a colour: a pump falling
   short is the tick standing beyond the fill, one asked for more than it can ever give is the tick
-  pinned past the end and drawn longer, and a circuit at its relief is the ring full. Says so on a
+  pinned past the end and drawn longer, and a circuit at its relief is the ring full. Any of those,
+  or ADS's own warning flag alone, lights the warning mark at 85 % of the scale — brighter and longer
+  than the dim mark of a ring that is fine, since the flag can fire before the fill gets there. Says so on a
   game without the mod or a machine ADS gives no work hydraulics.
 - **Consumption** — Advanced Damage System's fuel readout: litres an hour now, averaged over ADS's
   window, and litres a hectare while working a field. Always three lines, so the per-hectare figure

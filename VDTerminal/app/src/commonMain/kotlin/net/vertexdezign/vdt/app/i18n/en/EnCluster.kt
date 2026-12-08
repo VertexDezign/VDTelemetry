@@ -33,6 +33,8 @@ internal object EnCluster : ClusterStrings {
 
   override fun pressureDescription(pressure: Int, max: Int?, unit: String): String =
     if (max != null) "Hydraulic pressure $pressure of $max $unit" else "Hydraulic pressure $pressure $unit"
+  override val watchSpoken = "warning"
+  override val troubleSpoken = "critical"
   override val overdueBy = "OVERDUE BY"
   override val serviceIn = "SERVICE IN"
   override val hours = "H"

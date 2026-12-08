@@ -45,6 +45,11 @@ import kotlin.math.sin
  * Where ADS's dashboard turns a hydraulic ring orange: this share of its scale. ADS's own
  * `READINGS_WARNING_RATIO`, which its flags are computed against — the ring's colour comes from those
  * flags, so this only places the mark on the scale that says where that happens.
+ *
+ * The mark is also the ring's warning light: dim on a ring that is fine, lit and longer once it is
+ * not. ADS's flag can turn the ring before the lagged fill has reached the mark, and a load-sensing
+ * pump can be flagged with the fill nowhere near it, so the fill's position alone does not say
+ * "warning" — and the orange must not say it alone either.
  */
 private const val WARNING_SHARE = 0.85f
 
@@ -77,7 +82,9 @@ internal data class RingGauge(
  * The states are ADS's: red when the demand is beyond what the pump can ever give, orange when it is
  * delivering less than is asked or when ADS flags a load-sensing pump close to its limit. Each one is
  * also a shape on the ring — a tick standing beyond the fill is a pump falling short, one pinned past
- * the end is a pump that never could — so the colour only repeats what the geometry already says.
+ * the end is a pump that never could, and either state lights the warning mark (see [WARNING_SHARE]),
+ * which is all ADS's flag on its own has to show — so the colour only repeats what the geometry
+ * already says.
  */
 internal fun flowGauge(strings: Strings, flow: AdsHydraulicFlow): RingGauge {
   val n = strings.numbers
@@ -97,22 +104,25 @@ internal fun flowGauge(strings: Strings, flow: AdsHydraulicFlow): RingGauge {
     state = state,
     caption = strings.cluster.flow,
     scale = max?.let { "/${n.integer(it.toInt())} ${flow.unit}" } ?: flow.unit,
-    description = strings.cluster.flowDescription(
-      digits,
-      flow.demand?.let {
-        n.fixed(it, 1)
-      },
-      max?.let { n.integer(it.toInt()) },
-      flow.unit,
+    description = strings.spoken(
+      strings.cluster.flowDescription(
+        digits,
+        flow.demand?.let {
+          n.fixed(it, 1)
+        },
+        max?.let { n.integer(it.toInt()) },
+        flow.unit,
+      ),
+      state,
     ),
   )
 }
 
 /**
  * Pressure as ADS draws it: filled to the outlet pressure against the relief pressure it is capped
- * at. Red at the relief (the ring full — the circuit blowing off), orange past ADS's warning share
- * (the ring nearly full). Both states are where the fill has got to, so again the colour is a second
- * telling.
+ * at. Red at the relief (the ring full — the circuit blowing off), orange on ADS's warning flag (the
+ * ring nearly full). Both light the warning mark (see [WARNING_SHARE]) — the flag can fire before the
+ * lagged fill has got there — so again the colour is a second telling.
  */
 internal fun pressureGauge(strings: Strings, pressure: AdsHydraulicPressure): RingGauge {
   val n = strings.numbers
@@ -131,7 +141,7 @@ internal fun pressureGauge(strings: Strings, pressure: AdsHydraulicPressure): Ri
     state = state,
     caption = strings.cluster.pressure,
     scale = max?.let { "/${n.integer(it)} ${pressure.unit}" } ?: pressure.unit,
-    description = strings.cluster.pressureDescription(pressure.value, max, pressure.unit),
+    description = strings.spoken(strings.cluster.pressureDescription(pressure.value, max, pressure.unit), state),
   )
 }
 
@@ -149,6 +159,9 @@ fun ClusterHydraulics(vehicle: Vehicle, modifier: Modifier = Modifier) {
   val strings = LocalStrings.current
   val hydraulics = vehicle.ads?.hydraulics
   // A new machine starts from its own figures rather than sweeping from the last one's, as ADS does.
+  // Keyed on the name because the telemetry carries no per-machine id: switching between two machines
+  // of the same model sweeps once from the previous one's figures, for about a second. Accepted — an
+  // id on the wire for that alone is not worth an export version.
   val (flow, pressure) = key(vehicle.name) { lagged(hydraulics?.flow) to lagged(hydraulics?.pressure) }
   val gauges = listOfNotNull(
     flow?.let { flowGauge(strings, it) },
@@ -243,7 +256,8 @@ private fun Ring(gauge: RingGauge, dark: Boolean, modifier: Modifier = Modifier)
     else -> ClusterColors.Fill
   }
   Column(
-    modifier.semantics { contentDescription = gauge.description },
+    // A dark ring reads nothing, so it says nothing either: only what it is, not the last figure.
+    modifier.semantics { contentDescription = if (dark) gauge.caption else gauge.description },
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -289,8 +303,13 @@ private fun DrawScope.drawRing(gauge: RingGauge, colour: Color, dark: Boolean) {
   if (dark) return
 
   // The warning mark on the scale, where ADS turns the ring orange — so "nearly full" has a place to
-  // be read against rather than being a judgement about how full the ring looks.
-  mark(WARNING_SHARE, ClusterColors.Label, inset, stroke, length = 0.6f)
+  // be read against rather than being a judgement about how full the ring looks. Lit once the ring
+  // is past fine (see WARNING_SHARE): brighter and longer, so the state is a shape and not a hue.
+  if (gauge.state == LevelState.Fine) {
+    mark(WARNING_SHARE, ClusterColors.Label, inset, stroke, length = 0.6f)
+  } else {
+    mark(WARNING_SHARE, ClusterColors.Digits, inset, stroke, length = 1.5f)
+  }
   gauge.fraction?.let { fraction ->
     if (fraction > 0f) {
       drawArc(

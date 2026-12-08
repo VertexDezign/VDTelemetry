@@ -665,6 +665,18 @@ describe("AdvancedDamageSystem integration", function()
       assert.equals(25, service.interval)
     end)
 
+    it("decides overdue on the raw hours, whatever ADS's display scale rounds them to", function()
+      -- 5.06 of 5.04 is overdue; on a ×2 scale both round to 10.1, which on its own would not be.
+      FS25_AdvancedDamageSystem.ADS_Utils = {
+        getServiceIntervalDisplayHours = function(vehicle)
+          return vehicle:getServiceIntervalElapsedHours() * 2, vehicle:getServiceInterval() * 2
+        end,
+      }
+      local ads = contribute(makeVehicle({ serviceHours = 5.06, serviceInterval = 5.04 })).ads
+      assert.equals(ads.service.hours, ads.service.interval)
+      assert.equals("WARN", ads.lamps.service)
+    end)
+
     it("falls back to the raw getters when ADS's display helper throws or answers nonsense", function()
       FS25_AdvancedDamageSystem.ADS_Utils = {
         getServiceIntervalDisplayHours = function()

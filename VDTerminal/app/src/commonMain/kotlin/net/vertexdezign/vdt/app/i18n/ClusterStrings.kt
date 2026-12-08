@@ -32,6 +32,10 @@ interface ClusterStrings {
   /** Screen-reader descriptions of the two hydraulic rings. */
   fun flowDescription(flow: String, demand: String?, max: String?, unit: String): String
   fun pressureDescription(pressure: Int, max: Int?, unit: String): String
+
+  /** Said after a gauge's own description once it is past its warning point, and past its critical one. */
+  val watchSpoken: String
+  val troubleSpoken: String
   val overdueBy: String
   val serviceIn: String
   val hours: String
