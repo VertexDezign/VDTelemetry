@@ -1,0 +1,32 @@
+{{- /*
+  The setup guide, one page per language at /setup/ and /de/setup/, made from docs/setup.<lang>.md
+  (mounted into assets/docs by hugo.toml). The guide stays a plain Markdown file without front matter,
+  because the release archive ships it and GitHub renders it as it is; this adapter takes its title
+  from the file's `#` heading, drops that heading (the page template prints the title) and the line
+  linking the other language (the header's language switch does that), and uses the opening paragraph
+  as the page description.
+*/ -}}
+{{- .EnableAllLanguages }}
+{{- $lang := .Site.Language.Lang }}
+{{- $file := printf "docs/setup.%s.md" $lang }}
+{{- with resources.Get $file }}
+  {{- $md := .Content }}
+  {{- $title := "" }}
+  {{- with findRESubmatch `(?m)^# (.+)$` $md 1 }}{{ $title = index . 0 1 }}{{ end }}
+  {{- if not $title }}{{ errorf "site: %s has no # heading to title the page with" $file }}{{ end }}
+  {{- $md = replaceRE `\A# [^\n]*\n+` "" $md 1 }}
+  {{- $md = replaceRE `\A\*\[[^\]]*\]\(setup\.[a-z]+\.md\)\*\n+` "" $md 1 }}
+  {{- /* The opening paragraph's first sentence, its Markdown marks stripped (markdownify cannot run
+         this early in the build). */}}
+  {{- $intro := index (split $md "\n\n") 0 | replaceRE `\s+` " " | replaceRE `\[([^\]]*)\]\([^)]*\)` "$1" | replaceRE "[*_`]" "" }}
+  {{- with findRESubmatch `^.+?\.(?:\s|$)` $intro 1 }}{{ $intro = trim (index . 0 0) " " }}{{ end }}
+  {{- $.AddPage (dict
+    "kind" "page"
+    "path" "setup"
+    "title" $title
+    "params" (dict "description" $intro)
+    "content" (dict "mediaType" "text/markdown" "value" $md)
+  ) }}
+{{- else }}
+  {{- errorf "site: %s not found; every language needs its setup guide" $file }}
+{{- end }}

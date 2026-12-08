@@ -1,0 +1,11 @@
+{{- /*
+  The guides show screenshots by their raw GitHub URL, so they work on GitHub and in the release
+  archive alike. On the site such an image is the local screenshot instead, resized and linked to
+  the original like every other screenshot here. Any other image is left as written.
+*/ -}}
+{{- $prefix := "https://raw.githubusercontent.com/VertexDezign/VDTelemetry/main/screenshots/" }}
+{{- if strings.HasPrefix .Destination $prefix -}}
+  {{ partial "shot.html" (dict "path" (strings.TrimPrefix $prefix .Destination) "alt" .PlainText "lazy" true) }}
+{{- else -}}
+  <img src="{{ .Destination }}" alt="{{ .PlainText }}"{{ with .Title }} title="{{ . }}"{{ end }}>
+{{- end -}}

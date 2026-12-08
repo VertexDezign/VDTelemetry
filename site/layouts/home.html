@@ -1,57 +1,18 @@
 {{- /*
-  The one page, once per language. Its text comes from content/_index.<lang>.md, its lists from
+  The home page, once per language. Its text comes from content/_index.<lang>.md, its lists from
   data/ (where each text is a map keyed by language), its screenshots from screenshots/ through the
-  `shot` partial. See site/hugo.toml for the layout of the whole site.
+  `shot` partial; head, header and footer from baseof.html.
 */ -}}
+{{- define "main" }}
 {{- $lang := site.Language.Lang -}}
-{{- $p := .Params -}}
-{{- $icon := (resources.Get "icon/icon_vdTelemetry.png").Resize "192x192 png" -}}
-{{- $css := resources.Get "style.css" | minify | fingerprint -}}
-<!doctype html>
-<html lang="{{ $lang }}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ .Title }}</title>
-  <meta name="description" content="{{ .Description }}">
-  <meta property="og:title" content="{{ .Title }}">
-  <meta property="og:description" content="{{ .Description }}">
-  {{- with resources.Get (printf "screenshots/%s" $p.hero.image) }}
-  <meta property="og:image" content="{{ (.Resize "1400x jpg").Permalink }}">
-  {{- end }}
-  <link rel="icon" href="{{ $icon.RelPermalink }}">
-  {{- range .AllTranslations }}
-  <link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">
-  {{- end }}
-  <link rel="stylesheet" href="{{ $css.RelPermalink }}">
-</head>
-<body>
-  <header class="bar">
-    <div class="wrap">
-      <a class="name" href="{{ .RelPermalink }}"><img src="{{ $icon.RelPermalink }}" alt="" width="32" height="32">VDTelemetry</a>
-      <nav>
-        {{- range slice "features" "apps" "setup" "build" -}}
-          <a class="optional" href="#{{ . }}">{{ (index $p .).nav }}</a>
-        {{- end -}}
-        {{- /* The language switch: a globe and the other language's name in its own language, outlined
-               so it reads as a control. No flags: a flag is a country, and German is not one country's. */ -}}
-        {{- range .Translations -}}
-          <a class="lang" href="{{ .RelPermalink }}" hreflang="{{ .Language.Lang }}" lang="{{ .Language.Lang }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>{{ .Language.Label }}</a>
-        {{- end -}}
-        <a class="with-icon" href="https://github.com/VertexDezign/VDTelemetry"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span class="label">GitHub</span></a>
-      </nav>
-    </div>
-  </header>
-
+{{- $p := .Params }}
   <main>
     <div class="hero">
       <div class="wrap">
         <h1>{{ $p.hero.heading }}</h1>
         <p class="lead">{{ .RenderString $p.hero.lead }}</p>
         <div class="buttons">
-          {{- range $p.hero.buttons }}
-          <a class="btn {{ if .primary }}primary{{ else }}secondary{{ end }}" href="{{ .url }}">{{ .label }}</a>
-          {{- end }}
+          {{- partial "buttons.html" $p.hero.buttons }}
         </div>
         <p class="facts">{{ $p.hero.facts }}</p>
         {{ partial "shot.html" (dict "path" $p.hero.image "alt" $p.hero.alt) }}
@@ -164,20 +125,9 @@
           <p>{{ .RenderString $p.cta.text }}</p>
         </div>
         <div class="buttons">
-          {{- range $p.hero.buttons }}
-          <a class="btn {{ if .primary }}primary{{ else }}secondary{{ end }}" href="{{ .url }}">{{ .label }}</a>
-          {{- end }}
+          {{- partial "buttons.html" $p.hero.buttons }}
         </div>
       </div>
     </section>
   </main>
-
-  <footer>
-    <div class="wrap">
-      {{- range $p.footer }}
-      <p>{{ $.RenderString . }}</p>
-      {{- end }}
-    </div>
-  </footer>
-</body>
-</html>
+{{- end }}

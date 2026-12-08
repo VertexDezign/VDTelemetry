@@ -14,7 +14,7 @@ hero:
       url: https://github.com/VertexDezign/VDTelemetry/releases
       primary: true
     - label: Anleitung
-      url: https://github.com/VertexDezign/VDTelemetry/blob/main/docs/setup.de.md
+      page: /setup
   facts: Kostenlos und Open Source · Windows und Linux · Einzel- und Mehrspieler
   image: combine.png
   alt: "VDTerminal auf einem Tablet im Mähdrescher: Karte, Ernteansicht und AutoDrive"
@@ -38,7 +38,7 @@ setup:
       text: Lade VDTerminal für Windows oder Linux herunter und starte es auf dem PC, auf dem das Spiel läuft. Keine Installation - Java ist dabei.
     - heading: Dashboard öffnen
       text: "Öffne die angezeigte Adresse in einem Browser: auf diesem PC oder auf einem Tablet oder Handy im selben Netzwerk."
-  outro: Die [Anleitung](https://github.com/VertexDezign/VDTelemetry/blob/main/docs/setup.de.md) geht jeden Schritt durch, mit dem, was du prüfen kannst, wenn etwas nicht erscheint.
+  outro: Die [Anleitung](setup.de.md) geht jeden Schritt durch, mit dem, was du prüfen kannst, wenn etwas nicht erscheint.
 
 mods:
   heading: Läuft mit deinen Mods
@@ -53,6 +53,10 @@ build:
 cta:
   heading: Hol deinen Hof auf den zweiten Bildschirm
   text: Kostenlos, für Windows und Linux. Drei Schritte, und das Dashboard läuft.
+
+# The setup guide page (made from docs/setup.de.md).
+guide:
+  toc: Auf dieser Seite
 
 footer:
   - Einen Fehler gefunden oder eine Idee? [Erstell ein Issue auf GitHub](https://github.com/VertexDezign/VDTelemetry/issues).
