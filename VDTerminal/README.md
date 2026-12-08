@@ -207,7 +207,9 @@ imports it before any store loads, and only if it has no saved pages of its own 
 Each page reports its route and whether it held to `POST /api/wake-lock` whenever that settles into
 something new, and the server logs it (`Wake lock on <ip> (<browser> on <platform>): screen API,
 held`) — the console being the one log a player can paste into an issue (`WakeLockLog.kt`).
-What is still unconfirmed on a device is in `FUTURE.md`.
+On iOS this is confirmed on a device: the HTTPS address takes the screen API, and the screen stays on
+(and with no clip, the driver's music is left alone). Android, the reason for it, is still open in
+`FUTURE.md`.
 
 **The clip must not stay muted, and that is the whole subtlety.** iOS yields the idle timer to media
 playback that holds an audio session; a *muted* video plays perfectly and the screen dims on

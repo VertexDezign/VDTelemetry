@@ -474,9 +474,10 @@ Each one is cheap to do while playing and settles something above.
   harvester's pass-through output carry `showOnHud="true"`? This gates the filter switch above.
 - **Does the HTTPS address give an Android tablet its wake lock?** The video fallback does not (a Honor Pad 10 on
   Android 16 dims in Chrome and Firefox alike), so the server now offers a self-signed HTTPS listener instead (see
-  `VDTerminal/README.md` → display mode). It rests on a claim nobody has checked on a device: that a page whose
-  certificate the user waved through still counts as a secure context, so `navigator.wakeLock` exists there. On the
-  tablet, open `http://<lan-ip>:3001`, tap **SECURE ADDRESS** under the header, get past the warning, tap the coffee
+  `VDTerminal/README.md` → display mode). It rests on a page whose certificate the user waved through still counting
+  as a secure context, so that `navigator.wakeLock` exists there — which holds on iOS (confirmed on a device
+  2026-12-08: the HTTPS address takes the screen API, and the screen stays on) and in desktop Chromium, but not yet
+  seen on Android, where it is the whole point. On the tablet, open `http://<lan-ip>:3001`, tap **SECURE ADDRESS** under the header, get past the warning, tap the coffee
   cup and leave it past the screen timeout — in Chrome and in Firefox. Two more things to watch on the way: whether the
   pages came along (the hand-over rides in the URL fragment, and nothing has confirmed that the certificate warning
   keeps it — if not, a second tap after accepting does), and how long the browser remembers the exception before it
