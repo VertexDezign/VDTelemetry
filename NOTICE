@@ -50,6 +50,7 @@ against the woozymasta/bcn decoder as a reference implementation. They contain
 no third-party code.
 
 Runtime and build dependencies (Kotlin, Ktor, Compose Multiplatform,
-kotlinx.*, Netty, Logback, SLF4J and their transitive dependencies) are not
-vendored in this repository; each is obtained from its own distribution and
-remains under its own licence, predominantly Apache-2.0.
+kotlinx.*, Netty, Logback, SLF4J, Project Nayuki's QR Code generator and their
+transitive dependencies) are not vendored in this repository; each is obtained
+from its own distribution and remains under its own licence, predominantly
+Apache-2.0 (the QR Code generator: MIT).

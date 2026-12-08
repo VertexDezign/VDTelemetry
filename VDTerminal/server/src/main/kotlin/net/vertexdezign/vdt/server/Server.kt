@@ -340,6 +340,19 @@ fun main() {
     // then on the page may keep the screen on.
     lan.forEach { log.info("  ... keeping its screen on: https://{}:{}", it.hostAddress, httpsPort) }
   }
+  // The same address as a code for the tablet's camera, which beats typing an IP on a touch keyboard.
+  // The HTTPS one when there is one: that is the address a tablet wants, the one that can keep its
+  // screen on. One log call per code, so no other thread's line can land in the middle of it.
+  lan.forEach { address ->
+    val url = if (httpsPort !=
+      null
+    ) {
+      "https://${address.hostAddress}:$httpsPort/"
+    } else {
+      "http://${address.hostAddress}:${Config.port}/"
+    }
+    runCatching { consoleQr(url) }.onSuccess { log.info("Scan with the tablet's camera to open {}\n{}", url, it) }
+  }
   embeddedServer(
     Netty,
     configure = {

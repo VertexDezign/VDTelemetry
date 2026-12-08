@@ -18,6 +18,7 @@ dependencies {
   implementation(libs.ktor.network.tls.certificates)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logback.classic)
+  implementation(libs.qrcodegen)
 
   testImplementation(kotlin("test"))
   testImplementation(libs.ktor.server.test.host)

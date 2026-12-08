@@ -63,13 +63,17 @@ Server starting on port 3001
 Dashboard: http://localhost:3001
   from another device: http://192.168.1.42:3001
   ... keeping its screen on: https://192.168.1.42:3443
+Scan with the tablet's camera to open https://192.168.1.42:3443/
+(a QR code follows here)
 ```
 
 ## 3. Open the dashboard
 
 - **On the gaming PC:** <http://localhost:3001>
-- **On a tablet or phone:** the `from another device` address from the console, e.g.
-  `http://192.168.1.42:3001`. The device has to be on the same network (same Wi-Fi) as the PC.
+- **On a tablet or phone:** scan the QR code the console prints below the addresses with the
+  device's camera, or type the `from another device` address, e.g. `http://192.168.1.42:3001`. The
+  code opens the secure address (see *The secure address* below), so expect the certificate warning
+  the first time. The device has to be on the same network (same Wi-Fi) as the PC.
 
 On the tablet, use your browser's **Add to Home Screen** to get an icon and a full screen without
 browser chrome.

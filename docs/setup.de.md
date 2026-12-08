@@ -66,13 +66,18 @@ Server starting on port 3001
 Dashboard: http://localhost:3001
   from another device: http://192.168.1.42:3001
   ... keeping its screen on: https://192.168.1.42:3443
+Scan with the tablet's camera to open https://192.168.1.42:3443/
+(hier folgt ein QR-Code)
 ```
 
 ## 3. Das Dashboard öffnen
 
 - **Auf dem Spiele-PC:** <http://localhost:3001>
-- **Auf Tablet oder Handy:** die Adresse hinter `from another device`, also z. B.
-  `http://192.168.1.42:3001`. Das Gerät muss im selben Netzwerk (WLAN) sein wie der PC.
+- **Auf Tablet oder Handy:** den QR-Code, den die Konsole unter den Adressen ausgibt, mit der Kamera
+  des Geräts scannen, oder die Adresse hinter `from another device` eintippen, also z. B.
+  `http://192.168.1.42:3001`. Der Code öffnet die sichere Adresse (siehe *Die sichere Adresse* unten),
+  beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
+  der PC.
 
 Auf dem Tablet lohnt sich **Zum Startbildschirm hinzufügen**: das gibt ein eigenes Symbol und ein
 Vollbild ohne Browserleisten.
