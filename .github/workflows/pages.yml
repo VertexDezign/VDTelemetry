@@ -3,9 +3,21 @@ name: Pages
 # The project page at https://vertexdezign.github.io/VDTelemetry/ -- what the ModHub description links
 # to. A Hugo site (site/hugo.toml says how it is laid out and how to preview it locally), redeployed
 # whenever something it is made of changes on main.
+#
+# A pull request touching the same files gets the build only: it fails on what would break the deploy
+# (a template error, a screenshot the page names but screenshots/ lacks), and its built site is
+# attached to the run as the `site-preview` artifact -- unzip it and serve the folder, e.g.
+# `python3 -m http.server -d site-preview`, then open http://localhost:8000/.
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'site/**'
+      - 'screenshots/**'
+      - 'vdTelemetry/icon_vdTelemetry.png'
+      - 'examples/json/combine.json'
+      - '.github/workflows/pages.yml'
+  pull_request:
     paths:
       - 'site/**'
       - 'screenshots/**'
@@ -17,10 +29,12 @@ on:
 permissions:
   contents: read
 
-# One deployment at a time, and never cancelled halfway: a newer push queues behind it.
+# Deployments: one at a time, and never cancelled halfway; a newer push queues behind it. A pull
+# request's builds are grouped per PR instead, a newer push cancelling the build it supersedes, so they
+# never queue behind a deployment.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -44,17 +58,30 @@ jobs:
           tar -xzf "$tarball" -C "$RUNNER_TEMP/hugo" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
 
-      # Into _site/ at the repo root (publishDir in site/hugo.toml).
+      # Into _site/ at the repo root (publishDir in site/hugo.toml). A preview is built for the root of
+      # whatever serves it, since it is opened locally rather than under /VDTelemetry/.
       - name: Build site
-        run: hugo --source site --minify
+        env:
+          BASE_URL: ${{ github.event_name == 'pull_request' && '/' || '' }}
+        run: hugo --source site --minify ${BASE_URL:+--baseURL "$BASE_URL"}
 
-      - uses: actions/upload-pages-artifact@v5
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-preview
+          path: _site
+          retention-days: 14
 
   deploy:
     name: Deploy
     needs: build
+    # A pull request is built, never deployed.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # The only job that writes anything, and the only one granted it.
     permissions:
