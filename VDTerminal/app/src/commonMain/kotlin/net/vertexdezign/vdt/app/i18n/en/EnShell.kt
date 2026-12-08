@@ -15,4 +15,9 @@ internal object EnShell : ShellStrings {
   override val wakeOff = "SLEEP"
   override val wakeUnsupported = "N/A"
   override val wakeLockDescription = "screen wake lock"
+  override val secureNotice = "Over this address the screen may still turn off."
+  override val secureNoticeHint =
+    "The secure address keeps it on. Your browser warns about the certificate once: choose Advanced, then Proceed."
+  override val secureOpen = "SECURE ADDRESS"
+  override val secureDismiss = "dismiss"
 }

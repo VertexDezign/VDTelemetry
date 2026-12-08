@@ -10,6 +10,7 @@ internal object DeDisplay : DisplayStrings {
 
   override fun wakeLockDescription(state: String) = "Bildschirm wach halten: $state"
 
+  override val secureAddress = "SICHERE ADRESSE"
   override val editLayout = "LAYOUT BEARBEITEN"
   override val exit = "ANZEIGE BEENDEN"
   override val editing = "LAYOUT WIRD BEARBEITET"

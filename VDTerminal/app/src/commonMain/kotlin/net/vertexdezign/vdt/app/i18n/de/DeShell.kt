@@ -15,4 +15,9 @@ internal object DeShell : ShellStrings {
   override val wakeOff = "SCHLAF"
   override val wakeUnsupported = "N/V"
   override val wakeLockDescription = "Bildschirm wach halten"
+  override val secureNotice = "Über diese Adresse kann der Bildschirm trotzdem ausgehen."
+  override val secureNoticeHint =
+    "Die sichere Adresse hält ihn wach. Der Browser warnt einmal vor dem Zertifikat: Erweitert wählen, dann Weiter."
+  override val secureOpen = "SICHERE ADRESSE"
+  override val secureDismiss = "ausblenden"
 }

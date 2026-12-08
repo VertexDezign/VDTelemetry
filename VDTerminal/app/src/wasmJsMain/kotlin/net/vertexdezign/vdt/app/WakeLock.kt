@@ -2,6 +2,8 @@
 
 package net.vertexdezign.vdt.app
 
+import net.vertexdezign.vdt.WakeLockReport
+import net.vertexdezign.vdt.WakeLockRoute
 import kotlin.js.ExperimentalWasmJsInterop
 
 // Keeping the screen on, by whichever of two routes the page is allowed to take.
@@ -12,7 +14,9 @@ import kotlin.js.ExperimentalWasmJsInterop
 // merely refused — it is undefined. A LAN address cannot be given a certificate anyone trusts
 // without installing a CA on every device, so the tablet gets the older trick instead: a muted
 // one-frame video, looping out of sight. Browsers keep the screen lit for playing video, and that
-// rule has no secure-context clause.
+// rule has no secure-context clause. iOS honours it; Android does not, which is why the server also
+// offers an HTTPS address with a self-signed certificate — once accepted, that page is a secure
+// context and takes the first branch here (see SecureOrigin.kt).
 //
 // One switch over both: `request`/`release` are installed as `window.__vdtWake*` by whichever branch
 // applies, so the toggle, the visibility re-acquire and the gesture retry below don't know which is
@@ -38,16 +42,24 @@ private fun jsInstall(webm: String, mp4: String) {
             if (!window.__vdtWakeInstalled) {
                 window.__vdtWakeInstalled = true;
 
+                // What went wrong last, as the browser said it, for the report the server logs.
+                window.__vdtWakeFail = function(e) {
+                    window.__vdtWakeActive = false;
+                    window.__vdtWakeError = e ? ((e.name || 'Error') + ': ' + (e.message || '')) : 'refused';
+                };
+
                 if (navigator.wakeLock && navigator.wakeLock.request) {
+                    window.__vdtWakeRoute = 'screenApi';
                     window.__vdtWakeRequest = function() {
                         try {
                             navigator.wakeLock.request('screen').then(function(s){
                                 window.__vdtWakeLock = s;
                                 window.__vdtWakeActive = true;
+                                window.__vdtWakeError = null;
                                 s.addEventListener('release', function(){ window.__vdtWakeActive = false; });
-                            }).catch(function(){ window.__vdtWakeActive = false; });
+                            }).catch(window.__vdtWakeFail);
                         } catch (e) {
-                            window.__vdtWakeActive = false;
+                            window.__vdtWakeFail(e);
                         }
                     };
                     window.__vdtWakeRelease = function() {
@@ -57,6 +69,7 @@ private fun jsInstall(webm: String, mp4: String) {
                         window.__vdtWakeActive = false;
                     };
                 } else {
+                    window.__vdtWakeRoute = 'video';
                     var v = document.createElement('video');
                     // playsinline or iOS takes the video fullscreen over the dashboard. Muted only
                     // to start with: the autoplay policy refuses a play() nobody asked for unless it
@@ -108,13 +121,13 @@ private fun jsInstall(webm: String, mp4: String) {
                             }
                             var p = v.play();
                             if (p && p.then) {
-                                p.then(function(){ window.__vdtWakeActive = true; })
-                                 .catch(function(){ window.__vdtWakeActive = false; });
+                                p.then(function(){ window.__vdtWakeActive = true; window.__vdtWakeError = null; })
+                                 .catch(window.__vdtWakeFail);
                             } else {
                                 window.__vdtWakeActive = true;
                             }
                         } catch (e) {
-                            window.__vdtWakeActive = false;
+                            window.__vdtWakeFail(e);
                         }
                     };
                     window.__vdtWakeRelease = function() {
@@ -195,6 +208,15 @@ private fun jsSupported(): Boolean =
 
 private fun jsActive(): Boolean = js("(!!window.__vdtWakeActive)")
 
+/** `screenApi` or `video` once [jsInstall] has picked, else null. */
+private fun jsRoute(): String? = js("(window.__vdtWakeRoute || null)")
+
+private fun jsWanted(): Boolean = js("(!!window.__vdtWantWake)")
+
+private fun jsMuted(): Boolean = js("(!!window.__vdtWakeMuted)")
+
+private fun jsError(): String? = js("(window.__vdtWakeError || null)")
+
 /** Toggles the screen wake lock on/off. */
 object WakeLock {
   /**
@@ -216,6 +238,26 @@ object WakeLock {
 
   /** Whether the screen is actually being held awake (reflects async success, not just intent). */
   val active: Boolean get() = jsActive()
+
+  /**
+   * What the server is told (see [WakeLockReport]): null until something asked for the lock, since
+   * which route a page *would* take says nothing anyone needs to read.
+   */
+  fun report(): WakeLockReport? {
+    val route =
+      when (jsRoute()) {
+        "screenApi" -> WakeLockRoute.ScreenApi
+        "video" -> WakeLockRoute.Video
+        else -> return null
+      }
+    return WakeLockReport(
+      route = route,
+      wanted = jsWanted(),
+      held = jsActive(),
+      muted = route == WakeLockRoute.Video && jsMuted(),
+      error = jsError(),
+    )
+  }
 
   private fun install() {
     if (!installed) {

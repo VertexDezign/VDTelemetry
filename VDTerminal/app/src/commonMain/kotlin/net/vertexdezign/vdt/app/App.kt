@@ -266,6 +266,8 @@ private fun Shell(
   val uiScale by store.uiScale.percent.collectAsState()
   val language by store.language.choice.collectAsState()
   val numberStyle by store.language.numberChoice.collectAsState()
+  val secureOffered by store.secureAddressOffered.collectAsState()
+  var secureDismissed by remember { mutableStateOf(SecureNoticeDismissal.isDismissed(store.settings)) }
 
   Column(Modifier.fillMaxSize()) {
     Header(
@@ -287,6 +289,16 @@ private fun Shell(
       onNumberStyleChange = store.language::setNumbers,
       brandLogo = rememberBrandLogo(store.brandImageUrl, data.vehicle?.brand),
     )
+
+    if (secureOffered && !secureDismissed) {
+      SecureAddressNotice(
+        onOpen = store.onOpenSecureAddress,
+        onDismiss = {
+          SecureNoticeDismissal.dismiss(store.settings)
+          secureDismissed = true
+        },
+      )
+    }
 
     when (screen) {
       is Screen.OpenPage ->

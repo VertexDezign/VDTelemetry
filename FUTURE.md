@@ -472,11 +472,19 @@ Each one is cheap to do while playing and settles something above.
   This is the highest-value single check of the work aspects.
 - Do any fill units in normal use differ between `showOnHud` and `showOnInfoHud` — in particular, does a forage/carrot
   harvester's pass-through output carry `showOnHud="true"`? This gates the filter switch above.
-- Does the wake-lock fallback hold an **Android** tablet awake? iPadOS is answered — an unmuted clip holds the screen,
-  a muted one doesn't (see `VDTerminal/README.md` → display mode) — and Android is the other half of the same question,
-  where the autoplay policy and the idle timer are a different pair of rules. Open `http://<lan-ip>:3001`, tap the
-  coffee cup, confirm **AWAKE**, leave it past the screen timeout. If Android turns out not to need the audio session,
-  the unmute could be made conditional and the driver's music left alone there.
+- **Does the HTTPS address give an Android tablet its wake lock?** The video fallback does not (a Honor Pad 10 on
+  Android 16 dims in Chrome and Firefox alike), so the server now offers a self-signed HTTPS listener instead (see
+  `VDTerminal/README.md` → display mode). It rests on a claim nobody has checked on a device: that a page whose
+  certificate the user waved through still counts as a secure context, so `navigator.wakeLock` exists there. On the
+  tablet, open `http://<lan-ip>:3001`, tap **SECURE ADDRESS** under the header, get past the warning, tap the coffee
+  cup and leave it past the screen timeout — in Chrome and in Firefox. Two more things to watch on the way: whether the
+  pages came along (the hand-over rides in the URL fragment, and nothing has confirmed that the certificate warning
+  keeps it — if not, a second tap after accepting does), and how long the browser remembers the exception before it
+  warns again.
+- **Firefox on iOS over HTTPS.** It exposes `navigator.wakeLock` but throws from `request()`, which over plain HTTP
+  never mattered: the API is undefined there and the video fallback runs. On the HTTPS address the real branch is
+  taken and nothing falls back. If an iPad user on Firefox takes the secure address, `WakeLock.kt` should drop to the
+  video when the request throws.
 - **Does a multi-bay bunker placeable really hand over one silo per bay (#117)?** The collector reads
   `spec_multiBunkerSilo.bunkerSilos` and appends the bay number to the id and the name; nothing has
   confirmed that the bay order matches what you see left-to-right, or that base-game maps even ship

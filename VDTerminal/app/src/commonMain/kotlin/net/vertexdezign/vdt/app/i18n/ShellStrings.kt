@@ -16,4 +16,14 @@ interface ShellStrings {
   val wakeOff: String
   val wakeUnsupported: String
   val wakeLockDescription: String
+
+  /**
+   * The notice offering the HTTPS address, for a tablet whose screen still turns off: what is wrong,
+   * what the browser will show on the way (a certificate warning, and how to get past it), the button,
+   * and the dismiss button's description.
+   */
+  val secureNotice: String
+  val secureNoticeHint: String
+  val secureOpen: String
+  val secureDismiss: String
 }

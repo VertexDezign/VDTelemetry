@@ -33,6 +33,33 @@ object Config {
     get() = System.getenv("VDT_PORT")?.toIntOrNull() ?: 3001
 
   /**
+   * The HTTPS listener's port, or null for none (`VDT_HTTPS_PORT=0`). It exists for the tablet's
+   * wake lock — see [TlsCertificate] — and runs beside [port], which stays plain HTTP: the PC opens
+   * the dashboard at `localhost`, which is already a secure context, and a certificate warning there
+   * would buy nothing.
+   */
+  val httpsPort: Int?
+    get() = (System.getenv("VDT_HTTPS_PORT")?.toIntOrNull() ?: 3443).takeIf { it > 0 }
+
+  /**
+   * Where the terminal keeps what it makes for itself — so far only the HTTPS certificate. The
+   * user's own application-data folder rather than anything near the game: the certificate belongs to
+   * this terminal, and has to survive a game reinstall or a mod folder being cleared, or every
+   * tablet would be shown the warning again. `VDT_DATA_DIR` overrides it.
+   */
+  fun dataDir(): Path {
+    System.getenv("VDT_DATA_DIR")?.takeIf { it.isNotBlank() }?.let { return Path(it).toAbsolutePath().normalize() }
+    val home = System.getProperty("user.home")
+    val os = System.getProperty("os.name").lowercase()
+    if (os.contains("win")) {
+      System.getenv("APPDATA")?.takeIf { it.isNotBlank() }?.let { return Path(it, "VDTerminal") }
+      return Path(home, "AppData", "Roaming", "VDTerminal")
+    }
+    System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }?.let { return Path(it, "VDTerminal") }
+    return Path(home, ".config", "VDTerminal")
+  }
+
+  /**
    * Where the game profile might be, best guess first.
    *
    * There is more than one candidate per OS because the profile folder moves for reasons the user
