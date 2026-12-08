@@ -1,6 +1,7 @@
 package net.vertexdezign.vdt.app.alerts
 
 import net.vertexdezign.vdt.ModFormat
+import net.vertexdezign.vdt.UpdateCheck
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,5 +54,35 @@ class ModFormatAlertsTest {
     val message = engine.active.value.single().message
     assertTrue("finance" in message)
     assertFalse("storage" in message)
+  }
+
+  @Test
+  fun aNewerReleaseRaisesAnUnchimedNotice() {
+    val engine = AlertEngine(ModFormatAlerts.rules)
+    val raised = engine.process(AlertInputs(update = UpdateCheck("1.0.0", "1.0.1", "https://example/v1.0.1")))
+    assertEquals(listOf(ModFormatAlerts.UPDATE_AVAILABLE_ID), raised.map { it.rule.id })
+    assertEquals(AlertSeverity.Info, raised.single().rule.severity)
+    assertTrue("1.0.1" in raised.single().message)
+  }
+
+  /** "Unknown" — no check has answered — must not clear a notice the last answer raised. */
+  @Test
+  fun noAnswerFreezesAndUpToDateClears() {
+    val engine = AlertEngine(ModFormatAlerts.rules)
+    engine.process(AlertInputs(update = UpdateCheck("1.0.0", "1.0.1")))
+    engine.process(AlertInputs(update = null))
+    assertEquals(1, engine.active.value.size)
+    engine.process(AlertInputs(update = UpdateCheck("1.0.1")))
+    assertTrue(engine.active.value.isEmpty())
+  }
+
+  /** Keyed by the release: the next one is news again, even while the last is still unread. */
+  @Test
+  fun eachNewReleaseRaisesAgain() {
+    val engine = AlertEngine(ModFormatAlerts.rules)
+    engine.process(AlertInputs(update = UpdateCheck("1.0.0", "1.0.1")))
+    val again = engine.process(AlertInputs(update = UpdateCheck("1.0.0", "1.0.2")))
+    assertEquals(1, again.size)
+    assertTrue("1.0.2" in again.single().message)
   }
 }

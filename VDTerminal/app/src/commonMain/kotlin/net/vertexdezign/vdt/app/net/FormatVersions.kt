@@ -49,6 +49,6 @@ internal fun formatVersionOf(msg: ServerMessage): Pair<String, String?>? = when 
   is ServerMessage.Weather -> "weather" to msg.data?.version
 
   is ServerMessage.GpsCourseProgress, is ServerMessage.FieldStatus, is ServerMessage.ChannelStats,
-  is ServerMessage.Error,
+  is ServerMessage.Update, is ServerMessage.Error,
   -> null
 }

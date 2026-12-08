@@ -14,6 +14,7 @@ import net.vertexdezign.vdt.ModFormat
 object ModFormatAlerts {
   const val MOD_OUTDATED_ID = "shell.modOutdated"
   const val TERMINAL_OUTDATED_ID = "shell.terminalOutdated"
+  const val UPDATE_AVAILABLE_ID = "shell.updateAvailable"
 
   val rules: List<AlertRule> =
     listOf(
@@ -33,7 +34,22 @@ object ModFormatAlerts {
         message = { strings, channels -> strings.alerts.terminalOutdatedMessage(channels.joinToString()) },
         restatesWholeSet = true,
       ),
+      // A newer release on GitHub. Info, so it is not chimed: nothing is wrong, and the driver can
+      // update whenever suits. Keyed by the release, so the next one raises again even if this one
+      // was never acted on; the server checks daily, so a long session hears of it without a restart.
+      KeyedAlertRule(
+        id = UPDATE_AVAILABLE_ID,
+        severity = AlertSeverity.Info,
+        title = { it.alerts.updateAvailable },
+        activeEntities = { _, inputs -> updates(inputs) },
+        message = { strings, latest -> strings.alerts.updateAvailableMessage(latest.first()) },
+        restatesWholeSet = true,
+      ),
     )
+
+  /** The release to move to, keyed by itself; empty when up to date, null while nothing is known. */
+  private fun updates(inputs: AlertInputs): Map<String, String>? =
+    inputs.update?.let { check -> check.latest?.let { mapOf(it to it) } ?: emptyMap() }
 
   private fun channels(inputs: AlertInputs, mismatch: ModFormat.Mismatch): Map<String, String>? =
     inputs.formatVersions?.filter { (channel, version) -> ModFormat.check(channel, version) == mismatch }

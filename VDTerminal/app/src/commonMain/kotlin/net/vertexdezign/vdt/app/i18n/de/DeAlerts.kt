@@ -9,6 +9,9 @@ internal object DeAlerts : AlertsStrings {
     "VDTelemetry-Mod aktualisieren. Älteres Format, als dieses Terminal liest: $channels"
   override fun terminalOutdatedMessage(channels: String): String =
     "VDTerminal aktualisieren. Neueres Format, als dieses Terminal liest: $channels"
+  override val updateAvailable = "UPDATE VERFÜGBAR"
+  override fun updateAvailableMessage(version: String): String =
+    "VDTerminal $version ist erschienen. Download unter github.com/VertexDezign/VDTelemetry/releases (der Link steht auch in der Serverkonsole)."
   override val notifications = "BENACHRICHTIGUNGEN"
   override val clear = "LEEREN"
   override val nothingYet = "Bisher nichts"

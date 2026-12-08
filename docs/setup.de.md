@@ -217,6 +217,11 @@ Alles Weitere stellst du im Terminal selbst ein oder in
   schreibt, das es erwartet, und sagt dir bei einem Unterschied, welches von beiden du aktualisieren
   musst. Updates der Mod erscheinen auf dem ModHub etwas nach dem Terminal, ein neues Terminal kann
   deiner Mod also ein paar Tage voraus sein.
+- **„UPDATE VERFÜGBAR"?** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer
+  neueren Version und gibt in der Konsole den Download-Link aus, wenn es eine gibt. Eine Beta erfährt
+  auch von neuen Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
+  Adresse deines PCs; abschalten lässt sich das, indem du VDTerminal mit `VDT_UPDATE_CHECK=off`
+  startest (genauso wie `VDT_GAME_DIR` oben).
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - Einen Fehler gefunden, oder passt etwas in dieser Anleitung nicht zu dem, was du siehst? Dann

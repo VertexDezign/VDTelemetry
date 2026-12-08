@@ -34,6 +34,7 @@ import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.ChannelStatsData
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ServerMessage
+import net.vertexdezign.vdt.UpdateCheck
 import net.vertexdezign.vdt.VdtParser
 import net.vertexdezign.vdt.model.COVERAGE_LAYER_ID
 import net.vertexdezign.vdt.model.CourseProgress
@@ -303,6 +304,10 @@ fun main() {
     }
   }
 
+  // Whether GitHub has a newer release; null until a check has answered (see launchUpdateChecks).
+  val updateState = MutableStateFlow<UpdateCheck?>(null)
+  appScope.launchUpdateChecks(updateState)
+
   val commandPath = Config.commandPath()
   val commandWriter = CommandWriter(commandPath)
   log.info("Command file: {}", commandPath)
@@ -547,6 +552,16 @@ fun main() {
               send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
             }
           }
+        // Only an answered check is sent: the app reads silence as "unknown", never as "up to date".
+        val updateJob =
+          launch {
+            updateState.collect { data ->
+              if (data != null) {
+                val message: ServerMessage = ServerMessage.Update(data)
+                send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
+              }
+            }
+          }
         val fieldStatusJob =
           launch {
             fieldStatusState.collect { data ->
@@ -616,6 +631,7 @@ fun main() {
           cropCalendarJob.cancel()
           weatherJob.cancel()
           channelStatsJob.cancel()
+          updateJob.cancel()
           fieldStatusJob.cancel()
           mapLayersJob.cancel()
         }

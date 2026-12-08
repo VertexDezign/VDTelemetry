@@ -291,10 +291,27 @@ sealed interface ServerMessage {
   @SerialName("fieldStatus")
   data class FieldStatus(val data: FieldStatuses? = null) : ServerMessage
 
+  /**
+   * The outcome of the server's last look at GitHub for a newer VDTerminal — see [UpdateCheck]. Sent
+   * only once a check has *completed*: a dev build, a switched-off check, or one that has not
+   * answered yet sends nothing, which the app reads as "unknown" rather than "up to date".
+   */
+  @Serializable
+  @SerialName("update")
+  data class Update(val data: UpdateCheck) : ServerMessage
+
   @Serializable
   @SerialName("error")
   data class Error(val message: String) : ServerMessage
 }
+
+/**
+ * What the update check found: this terminal's [current] version and, when GitHub has a newer
+ * release this terminal should move to, that one's [latest] tag and the [url] of its release page.
+ * [latest] null means up to date.
+ */
+@Serializable
+data class UpdateCheck(val current: String, val latest: String? = null, val url: String? = null)
 
 /** A snapshot of every channel's observed cadence, plus the server clock it was taken at. */
 @Serializable

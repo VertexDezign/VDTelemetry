@@ -33,6 +33,14 @@ object Config {
     get() = System.getenv("VDT_PORT")?.toIntOrNull() ?: 3001
 
   /**
+   * Whether to ask GitHub for a newer release (see [UpdateChecker]). On unless `VDT_UPDATE_CHECK` says
+   * otherwise (`off`, `false`, `0`, `no`): the check tells GitHub this PC's address once a day, which
+   * someone may reasonably not want.
+   */
+  val updateCheck: Boolean
+    get() = System.getenv("VDT_UPDATE_CHECK")?.trim()?.lowercase() !in setOf("off", "false", "0", "no")
+
+  /**
    * The HTTPS listener's port, or null for none (`VDT_HTTPS_PORT=0`). It exists for the tablet's
    * wake lock — see [TlsCertificate] — and runs beside [port], which stays plain HTTP: the PC opens
    * the dashboard at `localhost`, which is already a secure context, and a certificate warning there

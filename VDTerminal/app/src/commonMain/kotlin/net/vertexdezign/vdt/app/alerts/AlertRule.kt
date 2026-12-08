@@ -1,5 +1,6 @@
 package net.vertexdezign.vdt.app.alerts
 
+import net.vertexdezign.vdt.UpdateCheck
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.model.FieldInfoData
 import net.vertexdezign.vdt.model.FieldStatuses
@@ -25,6 +26,8 @@ data class AlertInputs(
   val fieldStatus: FieldStatuses? = null,
   /** Channel → the format version its file is written in, for [ModFormatAlerts]; only present channels. */
   val formatVersions: Map<String, String>? = null,
+  /** The server's update check, for [ModFormatAlerts]' update rule; null until one has answered. */
+  val update: UpdateCheck? = null,
 )
 
 /**
