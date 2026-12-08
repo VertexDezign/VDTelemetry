@@ -1,0 +1,16 @@
+{{- /*
+  One screenshot: the page shows a JPEG of it at most 1400px wide (the originals are iPad-sized and
+  12 MB together), and a tap opens the original PNG.
+
+  Takes a dict: path (under screenshots/), alt, lazy (bool). Returns the <a class="shot"> markup.
+  A path screenshots/ lacks fails the build, so a renamed screenshot cannot become a silently broken
+  picture on the live site. A portrait screenshot gets the `portrait` class, which draws it narrower.
+*/ -}}
+{{- $img := resources.Get (printf "screenshots/%s" .path) -}}
+{{- if not $img -}}
+  {{- errorf "site: screenshot %q not found in screenshots/" .path -}}
+{{- else -}}
+  {{- /* Shrink only: the portrait cluster shot is already narrower than this. */ -}}
+  {{- $shown := $img.Process (cond (gt $img.Width 1400) "resize 1400x jpg" "jpg") -}}
+<a class="shot{{ if gt $img.Height $img.Width }} portrait{{ end }}" href="{{ $img.RelPermalink }}"><img src="{{ $shown.RelPermalink }}" width="{{ $shown.Width }}" height="{{ $shown.Height }}" alt="{{ .alt }}"{{ if .lazy }} loading="lazy"{{ end }}></a>
+{{- end -}}

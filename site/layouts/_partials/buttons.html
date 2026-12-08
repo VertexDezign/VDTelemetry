@@ -1,0 +1,11 @@
+{{- /*
+  The download and guide buttons (the hero's, repeated in the closing band). A button names either
+  an outside `url` or a site `page` by its path, e.g. /setup, resolved in the current language.
+*/ -}}
+{{- range . }}
+  {{- $href := .url }}
+  {{- with .page }}
+    {{- with site.GetPage . }}{{ $href = .RelPermalink }}{{ else }}{{ errorf "site: button page %q not found" . }}{{ end }}
+  {{- end }}
+          <a class="btn {{ if .primary }}primary{{ else }}secondary{{ end }}" href="{{ $href }}">{{ .label }}</a>
+{{- end }}

@@ -86,10 +86,15 @@ Run from `VDTerminal/`.
 `packageRelease` is what `.github/workflows/release.yml` runs on a Windows and a Linux runner when a `v*` tag is
 pushed; it also builds the mod zip and publishes both as a GitHub prerelease. jpackage cannot cross-compile, which is
 why the workflow is a matrix. User-facing setup instructions live in `docs/setup.en.md` and `docs/setup.de.md` — they
-ship inside the release archive, so keep the two languages in step.
+ship inside the release archive and are rendered on the project page as `/setup/` and `/de/setup/`, so keep the two
+languages in step, and keep them plain Markdown without front matter.
 
 Run a single test class: `./gradlew :shared:jvmTest --tests "net.vertexdezign.vdt.VdtModelTest"`.
 
 Config is via env vars: `VDT_PORT` (3001), `VDT_HTTPS_PORT` (3443, a self-signed HTTPS listener so a LAN tablet gets the Screen Wake Lock API; `0` = off), `VDT_DATA_DIR` (where its certificate is kept), `VDT_GAME_DIR`, `VDT_FILE` (the telemetry file, default `<gameDir>/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json`; its folder is where the other channel files are read from), `VDT_COMMAND_FILE` (derived from `VDT_FILE` by stepping out of its `telemetry/` folder; off that layout it lands beside `VDT_FILE` with a warning, since the mod polls only its own folder), `VDT_DEBOUNCE_MS` (file-watch debounce, default 40). Requires JDK 25+.
 
 The DDS golden fixtures in `server/src/test/resources/dds/` are reference outputs originally generated from the Go `bcn` library — treat them as golden data, don't hand-edit.
+
+## The project page (`site/`)
+
+A Hugo site (English at `/`, German at `/de/`), deployed to GitHub Pages by `.github/workflows/pages.yml`. Text is in `content/_index.<lang>.md`, the lists (features, apps, supported mods) in `data/*.yaml` with both languages side by side; screenshots are mounted from `screenshots/`, never copied. The setup guide pages are made from `docs/setup.<lang>.md` by `content/_content.gotmpl`. `site/hugo.toml` documents the layout; preview with `hugo server -s site`.

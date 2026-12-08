@@ -1,0 +1,103 @@
+# The apps gallery, in order: one entry per app, one shot per screenshot of it. `image` is a path
+# under screenshots/; each figure reads "<app> - <caption>", and so does its alt text.
+- app: { en: Fields, de: Felder }
+  shots:
+    - image: apps/fields/fieldOverview.png
+      caption:
+        en: every field's crop, state and next job
+        de: Frucht, Zustand und nächste Arbeit jedes Felds
+
+- app: { en: Calendar, de: Kalender }
+  shots:
+    - image: apps/calendar/overview.png
+      caption:
+        en: sowing and harvest windows, and the weather
+        de: Saat- und Erntezeiten, dazu das Wetter
+
+- app: { en: Map, de: Karte }
+  shots:
+    - image: apps/map/layer_pfYield.png
+      caption:
+        en: Precision Farming's yield map as a layer
+        de: die Ertragskarte von Precision Farming als Ebene
+    - image: apps/map/map_options.png
+      caption:
+        en: filters and ground layers
+        de: Filter und Bodenebenen
+
+- app: { en: Fleet, de: Fuhrpark }
+  shots:
+    - image: apps/fleet/overview.png
+      caption:
+        en: condition, hours and service of every machine
+        de: Zustand, Stunden und Wartung jeder Maschine
+    - image: apps/fleet/locate_on_map.png
+      caption:
+        en: find a machine on the map
+        de: eine Maschine auf der Karte finden
+
+- app: { en: Production, de: Produktion }
+  shots:
+    - image: apps/production/production.png
+      caption:
+        en: every production line and what it needs
+        de: jede Produktionslinie und was sie braucht
+    - image: apps/production/pnh_bga.png
+      caption:
+        en: a Pumps & Hoses biogas plant
+        de: eine Biogasanlage aus Pumps & Hoses
+
+- app: { en: Storage, de: Lager }
+  shots:
+    - image: apps/storage/silo.png
+      caption:
+        en: silos and storages
+        de: Silos und Lager
+    - image: apps/storage/bale_unloading.png
+      caption:
+        en: unload bales from an object storage
+        de: Ballen aus einem Objektlager entladen
+
+- app: { en: Animals, de: Tiere }
+  shots:
+    - image: apps/animals/overview.png
+      caption:
+        en: pens, food and productivity
+        de: Ställe, Futter und Produktivität
+
+- app: { en: Market, de: Markt }
+  shots:
+    - image: apps/market/prices.png
+      caption:
+        en: prices across the year
+        de: Preise übers Jahr
+    - image: apps/market/stock_overview.png
+      caption:
+        en: what your stock is worth
+        de: was dein Bestand wert ist
+    - image: apps/market/stock_details.png
+      caption:
+        en: where to sell, and when
+        de: wo und wann verkaufen
+
+- app: { en: Finance, de: Finanzen }
+  shots:
+    - image: apps/finance/overview_withLoanMod.png
+      caption:
+        en: the books, with Enhanced Loan System
+        de: die Bücher, mit Enhanced Loan System
+    - image: apps/finance/invoices.png
+      caption:
+        en: invoices between farms
+        de: Rechnungen zwischen Höfen
+    - image: apps/finance/create_invoice.png
+      caption:
+        en: raise an invoice
+        de: eine Rechnung stellen
+
+- app: { en: Light mode, de: Heller Modus }
+  shots:
+    - image: lightMode.png
+      caption:
+        en: for a bright cab
+        de: für eine helle Kabine

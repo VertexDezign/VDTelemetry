@@ -1,0 +1,20 @@
+{{- /*
+  A link to setup.<lang>.md - as the guides link each other, and as the home page's text names the
+  guide - goes to that language's guide page on the site. Every other link is left as written.
+*/ -}}
+{{- $href := .Destination }}
+{{- $u := urls.Parse .Destination }}
+{{- if not $u.IsAbs }}
+  {{- with findRESubmatch `^(?:.*/)?setup\.([a-z]+)\.md$` $u.Path 1 }}
+    {{- $lang := index . 0 1 }}
+    {{- $page := false }}
+    {{- range hugo.Sites }}
+      {{- if eq .Language.Lang $lang }}{{ $page = .GetPage "/setup" }}{{ end }}
+    {{- end }}
+    {{- if not $page }}{{ errorf "site: no setup guide page for a link to %q" $u.Path }}{{ end }}
+    {{- $href = $page.RelPermalink }}
+    {{- with $u.Fragment }}{{ $href = printf "%s#%s" $href . }}{{ end }}
+  {{- end }}
+{{- end -}}
+<a href="{{ $href }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- /* */ -}}

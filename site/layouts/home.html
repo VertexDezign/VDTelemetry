@@ -1,0 +1,133 @@
+{{- /*
+  The home page, once per language. Its text comes from content/_index.<lang>.md, its lists from
+  data/ (where each text is a map keyed by language), its screenshots from screenshots/ through the
+  `shot` partial; head, header and footer from baseof.html.
+*/ -}}
+{{- define "main" }}
+{{- $lang := site.Language.Lang -}}
+{{- $p := .Params }}
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <h1>{{ $p.hero.heading }}</h1>
+        <p class="lead">{{ .RenderString $p.hero.lead }}</p>
+        <div class="buttons">
+          {{- partial "buttons.html" $p.hero.buttons }}
+        </div>
+        <p class="facts">{{ $p.hero.facts }}</p>
+        {{ partial "shot.html" (dict "path" $p.hero.image "alt" $p.hero.alt) }}
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>{{ $p.features.heading }}</h2>
+        {{- range hugo.Data.features }}
+          {{- if .beside }}
+        {{- /* Two features sharing a row, text over screenshot: a landscape shot and a portrait one
+               end at about the same height, where a portrait shot in a row of its own leaves a hole. */}}
+        <div class="duo">
+            {{- range slice . .beside }}
+          <div class="duo-item">
+            <div class="text"><h3>{{ index .title $lang }}</h3><p>{{ $.RenderString (index .text $lang) }}</p></div>
+            {{ partial "shot.html" (dict "path" .image "alt" (index .title $lang) "lazy" true) }}
+          </div>
+            {{- end }}
+        </div>
+          {{- else }}
+        <div class="feature">
+          <div class="text"><h3>{{ index .title $lang }}</h3><p>{{ $.RenderString (index .text $lang) }}</p></div>
+          {{ partial "shot.html" (dict "path" .image "alt" (index .title $lang) "lazy" true) }}
+        </div>
+          {{- end }}
+        {{- end }}
+      </div>
+    </section>
+
+    <section id="apps">
+      <div class="wrap">
+        <h2>{{ $p.apps.heading }}</h2>
+        <p class="intro">{{ .RenderString $p.apps.intro }}</p>
+        <div class="gallery">
+          {{- range hugo.Data.apps }}
+            {{- $app := index .app $lang }}
+            {{- range .shots }}
+              {{- $caption := index .caption $lang }}
+          <figure>{{ partial "shot.html" (dict "path" .image "alt" (printf "%s: %s" $app $caption) "lazy" true) }}<figcaption><b>{{ $app }}</b> - {{ $.RenderString $caption }}</figcaption></figure>
+            {{- end }}
+          {{- end }}
+        </div>
+      </div>
+    </section>
+
+    <section id="setup">
+      <div class="wrap">
+        <h2>{{ $p.setup.heading }}</h2>
+        <div class="steps">
+          {{- range $p.setup.steps }}
+          <div class="panel"><h3>{{ .heading }}</h3><p>{{ $.RenderString .text }}</p></div>
+          {{- end }}
+        </div>
+        <p>{{ .RenderString $p.setup.outro }}</p>
+      </div>
+    </section>
+
+    <section id="mods">
+      <div class="wrap">
+        <h2>{{ $p.mods.heading }}</h2>
+        <p class="intro">{{ .RenderString $p.mods.intro }}</p>
+        {{- /* One panel whose groups flow through balanced columns: groups of 7, 5 and 2 mods as
+               cards of their own would end at three different heights. */}}
+        <div class="panel mods">
+          {{- range hugo.Data.mods }}
+          <h3>{{ index .group $lang }}</h3>
+          <ul>
+            {{- range .mods }}
+            <li>
+              {{- /* A linked mod name: the arrow, not only the colour, says it leads somewhere. */ -}}
+              <b>{{ with .url }}<a href="{{ . }}" target="_blank" rel="noopener">{{ end }}{{ .name }}{{ with .url }}<svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></a>{{ end }}</b>
+              {{- if .dlc }} <span class="tag">DLC</span>{{ end -}}
+              <span class="what">{{ $.RenderString (index .what $lang) }}</span>
+            </li>
+            {{- end }}
+          </ul>
+          {{- end }}
+        </div>
+      </div>
+    </section>
+
+    <section id="build">
+      <div class="wrap">
+        <h2>{{ $p.build.heading }}</h2>
+        <div class="build">
+          <div class="text">{{ .Content }}</div>
+          {{- /* A few fields of a real capture, read at build time, so the excerpt follows the fixture
+                 when the format changes. jsonify sorts the keys. */}}
+          {{- with resources.Get "examples/combine.json" }}
+            {{- $d := . | transform.Unmarshal }}
+            {{- $v := $d.vehicle }}
+            {{- $excerpt := dict "version" $d.version "vehicle" (dict "name" $v.name "speed" $v.speed "fillUnits" $v.fillUnits) }}
+          <figure class="excerpt">
+            <pre><code>{{ jsonify (dict "indent" "  ") $excerpt }}</code></pre>
+            <figcaption>{{ $.RenderString $p.build.excerpt }}</figcaption>
+          </figure>
+          {{- else }}
+            {{- errorf "site: examples/json/combine.json not found" }}
+          {{- end }}
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap">
+        <div class="text">
+          <h2>{{ $p.cta.heading }}</h2>
+          <p>{{ .RenderString $p.cta.text }}</p>
+        </div>
+        <div class="buttons">
+          {{- partial "buttons.html" $p.hero.buttons }}
+        </div>
+      </div>
+    </section>
+  </main>
+{{- end }}

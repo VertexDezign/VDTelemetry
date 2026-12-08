@@ -1,0 +1,20 @@
+{{- /*
+  The setup guide (content/_content.gotmpl makes it from docs/setup.<lang>.md): the guide's sections
+  listed beside the text on a laptop, above it on a phone.
+*/ -}}
+{{- define "main" }}
+  <main class="guide">
+    <div class="wrap">
+      <h1>{{ .Title }}</h1>
+      <div class="guide-grid">
+        <aside class="toc">
+          <p class="toc-title">{{ site.Home.Params.guide.toc }}</p>
+          {{ .TableOfContents }}
+        </aside>
+        <article class="prose">
+          {{ .Content }}
+        </article>
+      </div>
+    </div>
+  </main>
+{{- end }}

@@ -1,0 +1,72 @@
+# The project page at https://vertexdezign.github.io/VDTelemetry/ -- what the ModHub description links
+# to. A Hugo site, built by .github/workflows/pages.yml; preview it locally with live reload:
+#
+#   hugo server -s site        # http://localhost:1313/VDTelemetry/
+#   hugo -s site --minify      # the deployable site, into _site/ at the repo root (git-ignored)
+#
+# Where things live:
+#   content/_index.<lang>.md   all of one language's home page text (front matter, plus the body)
+#   content/_content.gotmpl    the setup guide pages, made from docs/setup.<lang>.md
+#   data/*.yaml                the lists - features, apps, supported mods - both languages side by side
+#   layouts/baseof.html        head, header and footer of every page
+#   layouts/home.html          the home page; layouts/page.html the setup guide
+#   layouts/_partials/         their pieces; layouts/_markup/ how Markdown links and images render
+#   assets/style.css           the stylesheet
+#
+# The screenshots are not copied in: they live once, in screenshots/ (where the README uses them too),
+# mounted below. The template resizes each for the page and links the original for a tap on it, and a
+# screenshot the page names but screenshots/ lacks fails the build.
+
+baseURL = 'https://vertexdezign.github.io/VDTelemetry/'
+title = 'VDTelemetry'
+publishDir = '../_site'
+
+# One page per language: English at the root, German under /de/.
+defaultContentLanguage = 'en'
+defaultContentLanguageInSubdir = false
+disableDefaultLanguageRedirect = true
+disableKinds = ['section', 'taxonomy', 'term', 'rss', 'sitemap', '404']
+
+[languages.en]
+  weight = 1
+  label = 'English'
+[languages.de]
+  weight = 2
+  label = 'Deutsch'
+
+# Text is shown as written: no curled quotes or dashes, so a caption and its screenshot's alt text
+# (which does not go through Markdown) read the same.
+[markup.goldmark.extensions.typographer]
+  disable = true
+
+# Code blocks are plain, in the site's own colours.
+[markup.highlight]
+  codeFences = false
+
+# The guide's sections, listed beside it.
+[markup.tableOfContents]
+  startLevel = 2
+  endLevel = 2
+
+[imaging.jpeg]
+  quality = 82
+
+[module]
+  [[module.mounts]]
+    source = 'assets'
+    target = 'assets'
+  [[module.mounts]]
+    source = '../screenshots'
+    target = 'assets/screenshots'
+  [[module.mounts]]
+    source = '../vdTelemetry'
+    target = 'assets/icon'
+    files = ['icon_vdTelemetry.png']
+  [[module.mounts]]
+    source = '../examples/json'
+    target = 'assets/examples'
+    files = ['combine.json']
+  [[module.mounts]]
+    source = '../docs'
+    target = 'assets/docs'
+    files = ['setup.*.md']

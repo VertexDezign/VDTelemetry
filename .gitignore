@@ -5,3 +5,5 @@
 .ai-sandbox.json
 .claude/settings.local.json
 _site/
+site/resources/
+site/.hugo_build.lock

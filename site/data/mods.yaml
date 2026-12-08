@@ -1,0 +1,80 @@
+# "Works with your mods": one card per area of the game, so the names read as short lists. A mod
+# without a `url` is shown unlinked; `dlc: true` adds the DLC tag. Mod names are not translated.
+- group: { en: In the cab, de: In der Kabine }
+  mods:
+    - name: AutoDrive
+      url: https://github.com/Stephan-S/FS25_AutoDrive
+      what:
+        en: start, stop, destinations and modes
+        de: Start, Stopp, Ziele und Modi
+    - name: Advanced Damage System
+      url: https://github.com/id577/FS25_AdvancedDamageSystem
+      what:
+        en: warning lamps and service
+        de: Warnleuchten und Wartung
+    - name: CombineXP
+      url: https://www.farming-simulator.com/mod.php?mod_id=322014&title=fs2025
+      what:
+        en: the combine's real capacity
+        de: die echte Leistung des Dreschers
+    - name: Enhanced Vehicle
+      url: https://github.com/ZhooL/FS25_EnhancedVehicle
+      what:
+        en: diff locks, AWD and parking brake
+        de: Differentialsperren, Allrad und Feststellbremse
+    - name: More Vehicle Controls
+      what:
+        en: diff locks, AWD and handbrake
+        de: Differentialsperren, Allrad und Handbremse
+    - name: Variable Tire Pressure
+      url: https://www.farming-simulator.com/mod.php?mod_id=347991&title=fs2025
+      what:
+        en: tyre pressure, road or field
+        de: Reifendruck, Straße oder Feld
+    - name: Vehicle Speed Sync
+      url: https://www.farming-simulator.com/mod.php?mod_id=307815&title=fs2025
+      what:
+        en: the sync lamp and toggle
+        de: die Sync-Leuchte und der Schalter
+
+- group: { en: On the farm, de: Auf dem Hof }
+  mods:
+    - name: Precision Farming
+      url: https://www.farming-simulator.com/mod.php?mod_id=318936&title=fs2025
+      dlc: true
+      what:
+        en: application rates, soil and yield maps
+        de: Ausbringmengen, Boden- und Ertragskarten
+    - name: Pumps & Hoses
+      url: https://www.farming-simulator.com/dlc-detail.php?dlc_id=fs25pumpsnhoses
+      dlc: true
+      what:
+        en: biogas plants
+        de: Biogasanlagen
+    - name: PnH BGA Control
+      what:
+        en: "biogas process: temperature, feed and biology"
+        de: "Biogasprozess: Temperatur, Zufuhr und Biologie"
+    - name: Crop Rotation
+      url: https://www.farming-simulator.com/mod.php?mod_id=347316&title=fs2025
+      what:
+        en: the rotation planner
+        de: der Fruchtfolgeplaner
+    - name: Task List
+      url: https://www.farming-simulator.com/mod.php?mod_id=312938&title=fs2025
+      what:
+        en: the farm's tasks
+        de: die Aufgaben des Hofs
+
+- group: { en: Money, de: Finanzen }
+  mods:
+    - name: Enhanced Loan System
+      url: https://www.farming-simulator.com/mod.php?mod_id=314906&title=fs2025
+      what:
+        en: take and repay loans
+        de: Kredite aufnehmen und tilgen
+    - name: Invoices
+      url: https://www.farming-simulator.com/mod.php?mod_id=353530&title=fs2025
+      what:
+        en: bill other farms
+        de: anderen Höfen Rechnungen stellen

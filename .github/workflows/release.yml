@@ -410,8 +410,8 @@ jobs:
 
           ### Setup
 
-          - 📖 [Setup guide (English)](https://github.com/VertexDezign/VDTelemetry/blob/main/docs/setup.en.md)
-          - 📖 [Anleitung (Deutsch)](https://github.com/VertexDezign/VDTelemetry/blob/main/docs/setup.de.md)
+          - 📖 [Setup guide (English)](https://vertexdezign.github.io/VDTelemetry/setup/)
+          - 📖 [Anleitung (Deutsch)](https://vertexdezign.github.io/VDTelemetry/de/setup/)
 
           You need **two** mods in your `mods` folder: `FS25_vdTelemetry.zip` from below, and
           [FS25_additionalInputs](https://github.com/VertexDezign/AdditionalInputs/releases) 1.2+,
