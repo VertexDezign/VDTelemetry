@@ -479,13 +479,10 @@ Each one is cheap to do while playing and settles something above.
   2026-12-08: the HTTPS address takes the screen API, and the screen stays on) and in desktop Chromium, but not yet
   seen on Android, where it is the whole point. On the tablet, open `http://<lan-ip>:3001`, tap **SECURE ADDRESS** under the header, get past the warning, tap the coffee
   cup and leave it past the screen timeout — in Chrome and in Firefox. Two more things to watch on the way: whether the
-  pages came along (the hand-over rides in the URL fragment, and nothing has confirmed that the certificate warning
-  keeps it — if not, a second tap after accepting does), and how long the browser remembers the exception before it
-  warns again.
-- **Firefox on iOS over HTTPS.** It exposes `navigator.wakeLock` but throws from `request()`, which over plain HTTP
-  never mattered: the API is undefined there and the video fallback runs. On the HTTPS address the real branch is
-  taken and nothing falls back. If an iPad user on Firefox takes the secure address, `WakeLock.kt` should drop to the
-  video when the request throws.
+  pages came along (the hand-over rides in the URL fragment; desktop Chromium keeps it through the certificate warning,
+  and if a browser doesn't, the retry is to go back to the `http://` page and tap **SECURE ADDRESS** again — the
+  secure page doesn't offer it — *before* saving any page there, since a secure page with pages of its own refuses the
+  hand-over), and how long the browser remembers the exception before it warns again.
 - **Does a multi-bay bunker placeable really hand over one silo per bay (#117)?** The collector reads
   `spec_multiBunkerSilo.bunkerSilos` and appends the bay number to the id and the name; nothing has
   confirmed that the bay order matches what you see left-to-right, or that base-game maps even ship

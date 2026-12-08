@@ -11,7 +11,9 @@ import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.WakeLockRoute
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WakeLockLogTest {
   private val androidChrome =
@@ -74,5 +76,27 @@ class WakeLockLogTest {
     assertEquals(HttpStatusCode.NoContent, ok.status)
     val bad = client.post("/api/wake-lock") { setBody("nonsense") }
     assertEquals(HttpStatusCode.BadRequest, bad.status)
+    val huge = client.post("/api/wake-lock") { setBody("x".repeat(100_000)) }
+    assertEquals(HttpStatusCode.PayloadTooLarge, huge.status)
+  }
+
+  /** The error is whatever the poster sent; a newline in it must not become a line of its own. */
+  @Test
+  fun anErrorCannotWriteItsOwnLogLine() {
+    val line =
+      wakeLockLogLine(
+        "192.168.1.50",
+        null,
+        WakeLockReport(
+          WakeLockRoute.ScreenApi,
+          wanted = true,
+          held = false,
+          error = "NotAllowedError: no\n12:00:00.000 [main] INFO  VDTerminal - forged",
+        ),
+      )
+    assertFalse('\n' in line, line)
+    val long =
+      wakeLockLogLine("x", null, WakeLockReport(WakeLockRoute.ScreenApi, true, false, error = "e".repeat(5000)))
+    assertTrue(long.length < 400, "a long error is cut: ${long.length}")
   }
 }

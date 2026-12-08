@@ -24,9 +24,11 @@ import kotlin.js.ExperimentalWasmJsInterop
 // real lock resolves asynchronously and the video's `play()` can be refused — so the UI reflects
 // state rather than intent.
 //
-// Everything is wrapped in try/catch: some browsers (e.g. Firefox on iOS) expose `navigator.wakeLock`
-// but throw synchronously from `request('screen')`, which a promise `.catch` can't handle — that
-// surfaced as an uncaught runtime error.
+// Everything is wrapped in try/catch. An early build had Firefox on iOS raise an uncaught error on
+// every touch, which left the dashboard unusable: the first-gesture retry calls the request, and a
+// throw from it — not a rejected promise, which `.catch` would have taken — went straight through.
+// What exactly threw was never pinned down; with the wrapping in place the current Firefox on iOS
+// runs cleanly over both the plain and the HTTPS address.
 
 /**
  * Defines the one request routine every path shares (toggle, visibility re-acquire, gesture retry)
@@ -48,27 +50,7 @@ private fun jsInstall(webm: String, mp4: String) {
                     window.__vdtWakeError = e ? ((e.name || 'Error') + ': ' + (e.message || '')) : 'refused';
                 };
 
-                if (navigator.wakeLock && navigator.wakeLock.request) {
-                    window.__vdtWakeRoute = 'screenApi';
-                    window.__vdtWakeRequest = function() {
-                        try {
-                            navigator.wakeLock.request('screen').then(function(s){
-                                window.__vdtWakeLock = s;
-                                window.__vdtWakeActive = true;
-                                window.__vdtWakeError = null;
-                                s.addEventListener('release', function(){ window.__vdtWakeActive = false; });
-                            }).catch(window.__vdtWakeFail);
-                        } catch (e) {
-                            window.__vdtWakeFail(e);
-                        }
-                    };
-                    window.__vdtWakeRelease = function() {
-                        try {
-                            if (window.__vdtWakeLock) { window.__vdtWakeLock.release(); window.__vdtWakeLock = null; }
-                        } catch (e) {}
-                        window.__vdtWakeActive = false;
-                    };
-                } else {
+                var installVideo = function() {
                     window.__vdtWakeRoute = 'video';
                     var v = document.createElement('video');
                     // playsinline or iOS takes the video fullscreen over the dashboard. Muted only
@@ -134,6 +116,39 @@ private fun jsInstall(webm: String, mp4: String) {
                         try { v.pause(); } catch (e) {}
                         window.__vdtWakeActive = false;
                     };
+                };
+
+                if (navigator.wakeLock && navigator.wakeLock.request) {
+                    window.__vdtWakeRoute = 'screenApi';
+                    window.__vdtWakeRequest = function(withSound) {
+                        try {
+                            navigator.wakeLock.request('screen').then(function(s){
+                                window.__vdtWakeLock = s;
+                                window.__vdtWakeActive = true;
+                                window.__vdtWakeError = null;
+                                s.addEventListener('release', function(){ window.__vdtWakeActive = false; });
+                            }).catch(window.__vdtWakeFail);
+                        } catch (e) {
+                            // An API that is there and throws rather than answering is never going to
+                            // answer, and without this the page would keep nothing awake at all. No
+                            // current browser is known to do it (see the top of the file for the one
+                            // that once seemed to); it is cheap insurance on the HTTPS address, which
+                            // is where a browser gets the API without having been tried with it.
+                            // So switch to the clip for good — installVideo replaces this function, so
+                            // it happens once — and ask again with the same gesture, if there was one.
+                            window.__vdtWakeFail(e);
+                            installVideo();
+                            window.__vdtWakeRequest(withSound);
+                        }
+                    };
+                    window.__vdtWakeRelease = function() {
+                        try {
+                            if (window.__vdtWakeLock) { window.__vdtWakeLock.release(); window.__vdtWakeLock = null; }
+                        } catch (e) {}
+                        window.__vdtWakeActive = false;
+                    };
+                } else {
+                    installVideo();
                 }
 
                 // Not `withSound`: coming back to a visible tab is not a gesture. A clip already

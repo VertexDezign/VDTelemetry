@@ -11,6 +11,7 @@ import java.net.ServerSocket
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
@@ -26,6 +27,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TlsCertificateTest {
@@ -64,6 +66,22 @@ class TlsCertificateTest {
     val later = Instant.now().plus(800, ChronoUnit.DAYS)
     val renewed = assertNotNull(TlsCertificate.loadOrCreate(dir, listOf(lanAddress), now = later)).cert()
     assertFalse(first.encoded.contentEquals(renewed.encoded))
+  }
+
+  /** Nothing about the certificate may stop the server: no HTTPS, and the plain listener carries on. */
+  @Test
+  fun anUnusableDataFolderMeansNoCertificateRatherThanAThrow() {
+    val notAFolder = dir.resolve("file").also { it.writeText("in the way") }
+    assertNull(TlsCertificate.loadOrCreate(notAFolder.resolve("sub"), listOf(lanAddress)))
+  }
+
+  @Test
+  fun theKeyIsReadableByItsOwnerAlone() {
+    assertNotNull(TlsCertificate.loadOrCreate(dir, listOf(lanAddress)))
+    val file = dir.resolve("vdterminal-https.p12")
+    if (file.fileSystem.supportedFileAttributeViews().contains("posix")) {
+      assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+    }
   }
 
   @Test

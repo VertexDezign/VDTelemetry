@@ -66,7 +66,15 @@ object TlsCertificate {
    * works — the caller then runs without HTTPS, which costs the tablet its wake lock and nobody
    * anything else. [addresses] goes into a new certificate only (see the class doc).
    */
-  fun loadOrCreate(dir: Path, addresses: List<InetAddress>, now: Instant = Instant.now()): KeyStore? {
+  fun loadOrCreate(dir: Path, addresses: List<InetAddress>, now: Instant = Instant.now()): KeyStore? = runCatching {
+    loadOrCreateUnguarded(dir, addresses, now)
+  }.onFailure {
+    // Anything at all — an unreadable data folder, a keystore that can't be deleted — must cost the
+    // HTTPS listener and nothing else: this runs before the plain-HTTP one is up.
+    log.warn("No HTTPS certificate this time ({}): {}", dir, it.toString())
+  }.getOrNull()
+
+  private fun loadOrCreateUnguarded(dir: Path, addresses: List<InetAddress>, now: Instant): KeyStore? {
     val file = dir.resolve(FILE_NAME)
     load(file)?.let { store ->
       val cert = store.getCertificate(ALIAS) as? X509Certificate
@@ -81,8 +89,8 @@ object TlsCertificate {
       // start would fail to read and then — since it exists — replace anyway.
       val tmp = dir.resolve("$FILE_NAME.tmp")
       dir.createDirectories()
+      createOwnerOnly(tmp)
       store.saveToFile(tmp.toFile(), PASSWORD)
-      ownerOnly(tmp)
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
       log.info("Made an HTTPS certificate: {}", file)
       store
@@ -92,11 +100,18 @@ object TlsCertificate {
   }
 
   /**
-   * Readable by this user alone where the filesystem has POSIX permissions (Linux); on Windows the
-   * profile folder is already private to its user, which is the protection the class doc leans on.
+   * An empty [file] readable by this user alone, made so *before* the key is written into it — set
+   * afterwards, the umask's usual world-readable default would hold for as long as the write takes.
+   * Where the filesystem has no POSIX permissions (Windows) a plain file: the profile folder is
+   * already private to its user, which is the protection the class doc leans on.
    */
-  private fun ownerOnly(file: Path) {
-    runCatching { Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------")) }
+  private fun createOwnerOnly(file: Path) {
+    file.deleteIfExists()
+    if (file.fileSystem.supportedFileAttributeViews().contains("posix")) {
+      Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+    } else {
+      Files.createFile(file)
+    }
   }
 
   /** The stored keystore, or null if there is none or it can't be read (then it is made anew). */

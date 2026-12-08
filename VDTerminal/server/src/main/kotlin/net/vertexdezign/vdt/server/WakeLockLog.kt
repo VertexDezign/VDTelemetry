@@ -3,10 +3,12 @@ package net.vertexdezign.vdt.server
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.plugins.origin
-import io.ktor.server.request.receiveText
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.WakeLockRoute
@@ -15,6 +17,21 @@ import org.slf4j.LoggerFactory
 private val log = LoggerFactory.getLogger("WakeLock")
 private val reportJson = Json { ignoreUnknownKeys = true }
 
+/** A real report is under 200 bytes; this leaves room for a long browser error and nothing more. */
+private const val MAX_REPORT_BYTES = 4096L
+
+/** The longest browser error that is logged whole. */
+private const val MAX_ERROR_CHARS = 200
+
+/**
+ * [text] as one harmless line: the error is the browser's words, but it reaches us from whoever
+ * posts, and a newline in it would let them write a line of their own into the console.
+ */
+private fun loggable(text: String): String {
+  val flat = text.map { if (it.isISOControl()) ' ' else it }.joinToString("")
+  return if (flat.length > MAX_ERROR_CHARS) flat.take(MAX_ERROR_CHARS) + "..." else flat
+}
+
 /**
  * Where a dashboard reports how it keeps its screen on (see [WakeLockReport]). Logged, nothing more:
  * the console is the one place a player can read which route a tablet took and whether it held, and
@@ -22,8 +39,15 @@ private val reportJson = Json { ignoreUnknownKeys = true }
  */
 fun Route.wakeLockLogRoute() {
   post("/api/wake-lock") {
+    // Read no further than a report can be long: the dashboard has no password, so anything on the
+    // LAN can post here, and an unbounded body would be read into memory whole.
+    val body = call.receiveChannel().readRemaining(MAX_REPORT_BYTES + 1).readByteArray()
+    if (body.size > MAX_REPORT_BYTES) {
+      call.respond(HttpStatusCode.PayloadTooLarge)
+      return@post
+    }
     val report = runCatching {
-      reportJson.decodeFromString(WakeLockReport.serializer(), call.receiveText())
+      reportJson.decodeFromString(WakeLockReport.serializer(), body.decodeToString())
     }.getOrNull()
     if (report == null) {
       call.respond(HttpStatusCode.BadRequest)
@@ -47,6 +71,7 @@ internal fun wakeLockLogLine(remote: String, userAgent: String?, report: WakeLoc
       WakeLockRoute.ScreenApi -> "screen API"
       WakeLockRoute.Video -> "video fallback"
     }
+  val error = report.error
   val state =
     when {
       !report.wanted -> "switched off"
@@ -58,7 +83,7 @@ internal fun wakeLockLogLine(remote: String, userAgent: String?, report: WakeLoc
 
       report.held -> "held"
 
-      report.error != null -> "not held: ${report.error}"
+      error != null -> "not held: ${loggable(error)}"
 
       else -> "not held"
     }

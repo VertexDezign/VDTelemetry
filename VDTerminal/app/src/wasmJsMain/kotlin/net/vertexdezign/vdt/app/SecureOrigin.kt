@@ -51,7 +51,25 @@ private fun jsImportHandover(prefix: String, pagesKey: String, legacyKey: String
       if (store.getItem(pagesKey) !== null || store.getItem(legacyKey) !== null) return false;
       var data = JSON.parse(decodeURIComponent(escape(atob(hash.substring(prefix.length)))));
       var keys = Object.keys(data);
-      for (var i = 0; i < keys.length; i++) store.setItem(keys[i], String(data[keys[i]]));
+      // What each key held before, so a write that fails half-way (storage full) can be undone: left
+      // in place, an imported pages key would make this origin look set up, and every retry would be
+      // refused with the user's pages only half across.
+      var before = {};
+      try {
+        for (var i = 0; i < keys.length; i++) {
+          before[keys[i]] = store.getItem(keys[i]);
+          store.setItem(keys[i], String(data[keys[i]]));
+        }
+      } catch (e) {
+        var written = Object.keys(before);
+        for (var j = 0; j < written.length; j++) {
+          try {
+            if (before[written[j]] === null) store.removeItem(written[j]);
+            else store.setItem(written[j], before[written[j]]);
+          } catch (ignored) {}
+        }
+        return false;
+      }
       return true;
     } catch (e) {
       return false;

@@ -122,6 +122,12 @@ private fun lanAddresses(): List<Inet4Address> = runCatching {
 private fun httpsKeyStore(port: Int?, addresses: List<Inet4Address>): KeyStore? {
   val log = LoggerFactory.getLogger("VDTerminal")
   if (port == null) return null
+  // The trial bind below would pass — the plain listener isn't up yet — and then Netty would fail to
+  // bind the same port twice and take the whole server down with it.
+  if (port == Config.port) {
+    log.warn("VDT_HTTPS_PORT is the same as VDT_PORT ({}), so there is no HTTPS address for tablets", port)
+    return null
+  }
   val free = runCatching { ServerSocket(port).close() }.isSuccess
   if (!free) {
     log.warn("Port {} is taken, so there is no HTTPS address for tablets this time (VDT_HTTPS_PORT moves it)", port)
