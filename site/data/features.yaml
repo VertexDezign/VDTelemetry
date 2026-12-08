@@ -1,0 +1,43 @@
+# The feature rows under the hero, text and screenshot alternating sides. `image` is a path under
+# screenshots/; the title doubles as the screenshot's alt text. A feature with `beside` shares its row
+# with that second feature, text over screenshot: the way to place a portrait screenshot, which on a
+# row of its own would leave a hole beside it.
+- image: tractor_withTrailers.png
+  title:
+    en: The machine you drive
+    de: Die Maschine, die du fährst
+  text:
+    en: Lights, implements, cruise control, steering assist and AutoDrive at your fingertips, with dedicated screens for sprayers, spreaders, combines, balers, mixer wagons and front loaders.
+    de: Licht, Geräte, Tempomat, Lenkhilfe und AutoDrive direkt zur Hand, mit eigenen Ansichten für Spritzen, Streuer, Mähdrescher, Pressen, Futtermischwagen und Frontlader.
+
+- image: map_withLayer.png
+  title:
+    en: A map that knows your fields
+    de: Eine Karte, die deine Felder kennt
+  text:
+    en: Fields, vehicles and points of interest, with the game's ground layers - crops, growth, soil and Precision Farming's maps - as overlays.
+    de: Felder, Fahrzeuge und Points of Interest, dazu die Bodenebenen des Spiels - Früchte, Wachstum, Boden und die Karten von Precision Farming - als Überlagerung.
+
+- image: onFoot_page.png
+  title:
+    en: On foot, too
+    de: Auch zu Fuß
+  text:
+    en: "Out of the vehicle, the farm takes over: tasks, crop rotation and the map at a glance."
+    de: "Außerhalb des Fahrzeugs übernimmt der Hof: Aufgaben, Fruchtfolge und die Karte auf einen Blick."
+
+- image: pageEdit.png
+  title:
+    en: Your own layout
+    de: Dein eigenes Layout
+  text:
+    en: Split a page into tiles and put any widget where you want it - one layout for the tablet in the cab, another for the phone.
+    de: Teile eine Seite in Kacheln und setz jedes Widget dorthin, wo du es haben willst - ein Layout für das Tablet in der Kabine, ein anderes fürs Handy.
+  beside:
+    image: pillar_display.png
+    title:
+      en: An instrument cluster from an old phone
+      de: Ein Kombiinstrument aus einem alten Handy
+    text:
+      en: "Display mode turns a spare phone into a cluster: rpm, speed, cruise, gear and the warning lamps."
+      de: "Der Anzeigemodus macht ein übriges Handy zum Kombiinstrument: Drehzahl, Geschwindigkeit, Tempomat, Gang und die Warnleuchten."

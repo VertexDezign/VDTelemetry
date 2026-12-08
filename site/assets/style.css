@@ -54,6 +54,12 @@ header.bar .name img { width: 32px; height: 32px; border-radius: 6px; }
 header.bar nav { margin-left: auto; display: flex; gap: 16px; font-size: 14px; font-weight: 600; }
 header.bar nav a { color: inherit; text-decoration: none; }
 header.bar nav a:hover { text-decoration: underline; }
+header.bar nav { align-items: center; }
+header.bar nav .icon { width: 18px; height: 18px; fill: currentColor; flex: none; }
+header.bar nav .with-icon, header.bar nav .lang { display: inline-flex; align-items: center; gap: 6px; }
+/* Outlined, so the language switch reads as a control and not as one more section link. */
+header.bar nav .lang { padding: 4px 12px 4px 10px; border: 1px solid var(--on-brand); border-radius: 100px; }
+header.bar nav .lang:hover { text-decoration: none; background: color-mix(in srgb, var(--on-brand) 15%, transparent); }
 
 .hero { padding: 56px 0 32px; text-align: center; }
 .hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.15; margin: 0 0 16px; }
@@ -69,7 +75,7 @@ header.bar nav a:hover { text-decoration: underline; }
 .btn.secondary { color: var(--text); border-color: var(--border); }
 .btn:hover { filter: brightness(1.12); }
 
-.shot { border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; background: var(--panel); }
+.shot { display: block; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; background: var(--panel); }
 .hero .shot { margin-top: 40px; }
 
 section { padding: 56px 0; }
@@ -77,16 +83,22 @@ section h2 { font-size: clamp(24px, 3.4vw, 32px); margin: 0 0 12px; }
 section > .wrap > p.intro { color: var(--text-2); max-width: 760px; margin: 0 0 32px; }
 
 /* Text beside a screenshot, alternating sides; stacked on a phone. */
-.feature { display: grid; grid-template-columns: 1fr 1.6fr; gap: 32px; align-items: center; margin-bottom: 48px; }
-.feature:nth-child(even) { grid-template-columns: 1.6fr 1fr; }
+.feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 48px; align-items: center; margin-bottom: 56px; }
+.feature:nth-child(even) { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
 .feature:nth-child(even) .text { order: 2; }
-.feature h3 { font-size: 22px; margin: 0 0 8px; }
-.feature p { color: var(--text-2); margin: 0; }
-.feature .shot.portrait { max-width: 280px; justify-self: center; }
+.feature h3, .duo h3 { font-size: clamp(22px, 2.4vw, 28px); line-height: 1.2; margin: 0 0 10px; }
+.feature p, .duo p { color: var(--text-2); margin: 0; font-size: 17px; }
 
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+/* Two features on one row, text over screenshot. The columns are sized so a landscape and a portrait
+   screenshot end at about the same height; subgrid lines up both texts and both screenshots. */
+.duo { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 20px 48px; }
+.duo-item { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 20px; }
+.duo-item .shot { align-self: end; }
+
+/* Two screenshots a row on a laptop: at three a row a tablet screenshot is too small to read. */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 36px 28px; }
 .gallery figure { margin: 0; }
-.gallery figcaption { font-size: 14px; color: var(--text-2); margin-top: 8px; }
+.gallery figcaption { font-size: 15px; color: var(--text-2); margin-top: 10px; }
 .gallery figcaption b { color: var(--text); }
 
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
@@ -100,17 +112,17 @@ section > .wrap > p.intro { color: var(--text-2); max-width: 760px; margin: 0 0 
 }
 .steps .panel p { margin: 0; color: var(--text-2); }
 
-/* Supported mods: one card per area of the game, so twelve names read as three short lists. */
-.mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; align-items: start; }
-.mod-group h3 {
-  margin: 0 0 4px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--green);
+/* Supported mods: one panel, its groups flowing through balanced columns. */
+.mods { columns: 3 240px; column-gap: 48px; }
+.mods h3 {
+  margin: 28px 0 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--green); break-after: avoid;
 }
-.mod-group ul { list-style: none; margin: 0; padding: 0; }
-.mod-group li { padding: 12px 0; border-top: 1px solid var(--border); }
-.mod-group li:first-child { border-top: 0; }
-.mod-group li b { font-weight: 700; }
-.mod-group .what { display: block; font-size: 14px; color: var(--text-2); }
+.mods h3:first-child { margin-top: 0; }
+.mods ul { list-style: none; margin: 0; padding: 0; }
+.mods li { padding: 8px 0; break-inside: avoid; }
+.mods li b { font-weight: 700; }
+.mods .what { display: block; font-size: 14px; color: var(--text-2); }
 .tag {
   display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 100px; vertical-align: 2px;
   font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: var(--text-2); border: 1px solid var(--border);
@@ -123,13 +135,43 @@ footer p { margin: 0 0 8px; }
 
 @media (max-width: 760px) {
   header.bar nav a.optional { display: none; }
+  /* GitHub keeps only its mark on a phone, so the name and the language switch fit beside it. */
+  header.bar nav .with-icon .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  header.bar nav .icon { width: 22px; height: 22px; }
   .feature, .feature:nth-child(even) { grid-template-columns: 1fr; gap: 16px; }
   .feature:nth-child(even) .text { order: 0; }
   section { padding: 40px 0; }
 }
 
 /* A linked mod name: the arrow, not only the colour, says it leads somewhere. */
-.mod-group li a { color: var(--text); text-decoration: none; }
-.mod-group li a:hover { text-decoration: underline; }
+.mods li a { color: var(--text); text-decoration: none; }
+.mods li a:hover { text-decoration: underline; }
 .ext { width: 0.8em; height: 0.8em; margin-left: 5px; vertical-align: -1px; fill: var(--text-2); }
-.mod-group li a:hover .ext { fill: var(--green); }
+.mods li a:hover .ext { fill: var(--green); }
+
+/* Build your own: the prose beside a few lines of a real capture. */
+.build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.build .text p:first-child { margin-top: 0; }
+.excerpt { margin: 0; }
+.excerpt pre {
+  margin: 0; padding: 18px 20px; overflow-x: auto; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); font-size: 13px; line-height: 1.5;
+}
+.excerpt pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.excerpt figcaption { font-size: 14px; color: var(--text-2); margin-top: 10px; }
+
+/* The closing band: the app's green, with the buttons inverted onto it. */
+.cta { background: var(--brand); color: var(--on-brand); padding: 48px 0; }
+.cta .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; }
+.cta h2 { margin: 0 0 6px; }
+.cta p { margin: 0; font-size: 17px; }
+.cta .btn.primary { background: var(--on-brand); color: var(--brand); border-color: var(--on-brand); }
+.cta .btn.secondary { color: var(--on-brand); border-color: var(--on-brand); }
+
+@media (max-width: 760px) {
+  .duo, .build { grid-template-columns: minmax(0, 1fr); }
+  .duo { grid-template-rows: none; gap: 40px; }
+  .duo-item { grid-row: auto; grid-template-rows: none; }
+  .duo .shot.portrait { max-width: 280px; justify-self: center; }
+  .cta .buttons { justify-content: flex-start; }
+}
