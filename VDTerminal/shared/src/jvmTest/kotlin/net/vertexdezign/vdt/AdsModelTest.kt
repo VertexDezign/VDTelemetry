@@ -1,6 +1,7 @@
 package net.vertexdezign.vdt
 
 import net.vertexdezign.vdt.model.AdsElectrical
+import net.vertexdezign.vdt.model.AdsHydraulicFlow
 import net.vertexdezign.vdt.model.AdsLamp
 import net.vertexdezign.vdt.model.AdsLoad
 import kotlin.test.Test
@@ -132,5 +133,75 @@ class AdsModelTest {
     // A severity we cannot read is a severity we say nothing about — the same answer as a lamp the
     // machine does not have, which is the honest one: we do not know how bad MELTDOWN is.
     assertNull(lamps.coolant, "an unknown severity must coerce to null, not throw")
+  }
+
+  @Test
+  fun decodesTheHydraulicsFuelAndFanReversal() {
+    // Mod version 37: ADS 0.12's hydraulic instruments, fuel readout and reversing-fan lamp.
+    val ads =
+      assertNotNull(
+        VdtParser
+          .parseJson(
+            """
+            {
+              "version": "37",
+              "vehicle": {
+                "ads": {
+                  "hydraulics": {
+                    "oil": { "temperatur": { "value": 64, "min": 20, "max": 120, "unit": "°C" },
+                             "warnAt": 95, "critAt": 100 },
+                    "flow": { "value": 12.4, "demand": 15, "max": 120, "warning": false, "unit": "l/min" },
+                    "pressure": { "value": 210, "max": 210, "warning": true, "unit": "bar" }
+                  },
+                  "fuel": { "current": 43.4, "average": 41, "unit": "l/h", "areaUnit": "l/ha" },
+                  "fanReversal": true
+                }
+              }
+            }
+            """.trimIndent(),
+          ).vehicle
+          ?.ads,
+      )
+    val hydraulics = assertNotNull(ads.hydraulics)
+    val oil = assertNotNull(hydraulics.oil)
+    assertEquals(64, oil.temperatur.value)
+    assertEquals(95f, oil.warnAt)
+    assertEquals(100f, oil.critAt)
+
+    val flow = assertNotNull(hydraulics.flow)
+    assertEquals(12.4f, flow.value)
+    assertTrue(flow.short, "12.4 against a demand of 15 is short")
+    assertFalse(flow.overMax)
+
+    val pressure = assertNotNull(hydraulics.pressure)
+    assertTrue(pressure.atRelief)
+    assertTrue(pressure.warning)
+
+    val fuel = assertNotNull(ads.fuel)
+    assertEquals(43.4f, fuel.current)
+    assertNull(fuel.perHectare, "off the field there is no per-hectare figure")
+    assertEquals(true, ads.fanReversal)
+  }
+
+  @Test
+  fun aFlowIsShortOnlyPastAdsMarginAndOverMaxOnlyPastThePump() {
+    val covered = AdsHydraulicFlow(value = 14.8f, demand = 15f, max = 120f)
+    assertFalse(covered.short, "within ADS's 2% margin")
+    val overMax = AdsHydraulicFlow(value = 118f, demand = 130f, max = 120f)
+    assertTrue(overMax.short)
+    assertTrue(overMax.overMax)
+    // No demand reported: nothing to be short of.
+    assertFalse(AdsHydraulicFlow(value = 0f).short)
+  }
+
+  @Test
+  fun aMachineWithoutTheNewInstrumentsDecodesToNulls() {
+    val ads =
+      assertNotNull(
+        VdtParser.parseJson("""{ "version": "37", "vehicle": { "ads": { "load": { "value": 10 } } } }""").vehicle?.ads,
+      )
+    assertNull(ads.hydraulics)
+    assertNull(ads.fuel)
+    assertNull(ads.fanReversal, "no reversible fan is no lamp, not an unlit one")
   }
 }

@@ -55,15 +55,47 @@ private val BAR_MIN_WIDTH = 10.dp
  */
 internal enum class Danger { Low, High }
 
-/** One bar: a level, which end of it is bad, what it is, and the icon that says so at a glance. */
+/** How a bar reads right now: fine, worth watching, or in trouble. */
+internal enum class LevelState { Fine, Watch, Trouble }
+
+/** [what], with the state it is in said after it — the spoken half of a state the eye reads off a mark. */
+internal fun Strings.spoken(what: String, state: LevelState): String = when (state) {
+  LevelState.Fine -> what
+  LevelState.Watch -> "$what, ${cluster.watchSpoken}"
+  LevelState.Trouble -> "$what, ${cluster.troubleSpoken}"
+}
+
+/**
+ * One bar: a level, which end of it is bad, what it is, and the icon that says so at a glance.
+ *
+ * [watchAt] and [troubleAt] are where it turns amber and red, as shares of the way to its bad end (so
+ * in [severity]'s terms, not the gauge's). Every bar uses the strip's own bands unless its source
+ * says otherwise — the hydraulic oil does, because Advanced Damage System moves its warning point
+ * with the circuit, and a bar that went red later than ADS's own dashboard would be a second opinion
+ * nobody asked for.
+ *
+ * [watchMarked] puts a notch on the frame at [watchAt]. A bar that brings its own warning point gets
+ * one, since nothing else on the strip says where that point is — the amber it turns on arrival is a
+ * hue, and the frame's red zone only marks the critical point.
+ */
 internal data class Level(
   val label: String,
   val fraction: Float,
   val icon: ImageVector,
   val danger: Danger = Danger.Low,
+  val watchAt: Float = 1f - LOW_FRACTION,
+  val troubleAt: Float = 1f - CRITICAL_FRACTION,
+  val watchMarked: Boolean = false,
 ) {
   /** How far into the bad end this level is, 0 at the safe end and 1 at the bad one. */
   val severity: Float get() = if (danger == Danger.Low) 1f - fraction else fraction
+
+  /** Both bands "at or above", as ADS draws its own instruments. */
+  val state: LevelState get() = when {
+    severity >= troubleAt -> LevelState.Trouble
+    severity >= watchAt -> LevelState.Watch
+    else -> LevelState.Fine
+  }
 }
 
 /**
@@ -82,7 +114,8 @@ internal data class Level(
  */
 @Composable
 fun ClusterLevels(vehicle: Vehicle, modifier: Modifier = Modifier) {
-  val levels = levelsOf(LocalStrings.current, vehicle)
+  val strings = LocalStrings.current
+  val levels = levelsOf(strings, vehicle)
   // Switched off: empty frames and ghosted icons, the same tile with its power off. Which bars the
   // machine has is still worked out, because a strip that changed shape as the key turned would be a
   // different gauge cluster rather than the same one lighting up. See [clusterDark].
@@ -102,7 +135,9 @@ fun ClusterLevels(vehicle: Vehicle, modifier: Modifier = Modifier) {
       ) {
         // An equal share of the width each, up to that cap: a bar's job is to be compared with its
         // neighbour, not to be big.
-        for (level in levels) LevelBar(level, dark, Modifier.weight(1f).widthIn(max = cap).fillMaxHeight())
+        for (level in levels) {
+          LevelBar(level, strings, dark, Modifier.weight(1f).widthIn(max = cap).fillMaxHeight())
+        }
       }
     }
   }
@@ -126,6 +161,14 @@ internal fun levelsOf(strings: Strings, vehicle: Vehicle): List<Level> = buildLi
   // which is most of the point of a bar being here at all. Its glyph is a thermometer over a gear rather than a second plain thermometer: this strip is
   // read by icon alone, so two identical marks would be two bars nobody could tell apart.
   vehicle.ads?.transmissionTemperatur?.level(s.trans, ClusterIcons.TemperatureTransmission)?.let { add(it) }
+  // The work hydraulics' oil, last of the three temperatures (ADS 0.12). Its own glyph again, and its
+  // own bands: ADS warns earlier on a circuit of its own than on one shared with the transmission, and
+  // puts the red zone lower than the coolant's, so the frame is drawn where ADS's dashboard turns.
+  vehicle.ads?.hydraulics?.oil?.let { oil ->
+    oil.temperatur.level(s.hydraulic, ClusterIcons.TemperatureHydraulic)?.let {
+      add(it.withBands(oil.temperatur, oil.warnAt, oil.critAt))
+    }
+  }
   val engine = vehicle.motor?.fillUnits ?: return@buildList
   engine.fuel?.let { add(it.level(ClusterIcons.Fuel, s.fuel)) }
   engine.def?.let { add(it.level(ClusterIcons.Def, s.def)) }
@@ -141,6 +184,22 @@ private fun Temperatur.level(label: String, icon: ImageVector): Level? {
   val span = (max - min).toFloat()
   if (span <= 0f) return null
   return Level(label, ((value - min) / span).coerceIn(0f, 1f), icon, Danger.High)
+}
+
+/**
+ * This temperature bar with its bands moved to [warnAt] and [critAt] on [gauge]'s scale. A threshold
+ * that is missing, or falls outside the gauge, keeps the strip's own band rather than drawing a zone
+ * off the end of the bar — except that the strip's red band never caps a warning ADS did give: with a
+ * warning above it and no critical point, the bar has no red zone below its top, rather than going
+ * red at the strip's band and never showing the warning at all.
+ */
+private fun Level.withBands(gauge: Temperatur, warnAt: Float?, critAt: Float?): Level {
+  val span = (gauge.max - gauge.min).toFloat()
+  fun share(at: Float?) = at?.let { (it - gauge.min) / span }?.takeIf { it > 0f && it < 1f }
+  val warn = share(warnAt)
+  val trouble = share(critAt) ?: troubleAt.takeIf { warn == null || warn < it } ?: 1f
+  val watch = (warn ?: watchAt).coerceAtMost(trouble)
+  return copy(watchAt = watch, troubleAt = trouble, watchMarked = warn != null && watch < trouble)
 }
 
 /** A named engine tank always shows, even full — a missing air bar reads as a fault, not as "fine". */
@@ -184,13 +243,13 @@ private val SEGMENT_GAP = 1.5.dp
  * ever was, and a machine that is switched off is not telling you about it.
  */
 @Composable
-private fun LevelBar(level: Level, unlit: Boolean, modifier: Modifier = Modifier) {
+private fun LevelBar(level: Level, strings: Strings, unlit: Boolean, modifier: Modifier = Modifier) {
   // No warning colour on a dark panel: a red frame on a tile that is reporting nothing would be a
   // fault nobody can act on until they have started the machine and read it again.
   val state = when {
     unlit -> null
-    level.severity >= 1f - CRITICAL_FRACTION -> ClusterColors.Warn
-    level.severity > 1f - LOW_FRACTION -> ClusterColors.Set
+    level.state == LevelState.Trouble -> ClusterColors.Warn
+    level.state == LevelState.Watch -> ClusterColors.Set
     else -> null
   }
   Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -200,7 +259,8 @@ private fun LevelBar(level: Level, unlit: Boolean, modifier: Modifier = Modifier
 
       // The frame first, and the level inside it, so the two never overlap and the level's own width
       // stays the same whatever the frame is doing.
-      drawFrame(level.danger, frame, unlit)
+      drawFrame(level.danger, frame, 1f - level.troubleAt, unlit)
+      if (level.watchMarked) drawNotch(level.danger, level.watchAt, frame, unlit)
       if (!unlit) {
         val inner = Offset(frame, 0f)
         val innerSize = Size(size.width - 2 * frame, size.height - frame)
@@ -210,9 +270,11 @@ private fun LevelBar(level: Level, unlit: Boolean, modifier: Modifier = Modifier
     // Icon only, as on the reference: a pump, a droplet and a thermometer need no caption, and the
     // bars are in a fixed order anyway. The label lives on for the screen reader — and it is the icon
     // that carries the state colour, since the frame's colours are about the scale, not the value.
+    // The screen reader hears the state as a word, which is what the colour is to the eye; a dark bar
+    // reports nothing, so it is only its name.
     Icon(
       level.icon,
-      contentDescription = level.label,
+      contentDescription = if (unlit) level.label else strings.spoken(level.label, level.state),
       tint = (state ?: ClusterColors.Fill).let { if (unlit) it.ghosted() else it },
       modifier = Modifier.padding(top = ICON_GAP).size(ICON_SIZE),
     )
@@ -221,15 +283,16 @@ private fun LevelBar(level: Level, unlit: Boolean, modifier: Modifier = Modifier
 
 /**
  * The frame: left, bottom and right, open at the top exactly as the reference draws it, green over
- * the working range and red across the tenth where the gauge is in trouble — the bottom for a tank,
+ * the working range and red across the part where the gauge is in trouble (the last tenth, unless the
+ * bar brings its own bands) — the bottom for a tank,
  * the top for a temperature.
  *
  * [unlit] draws the same frame at the ghost level, which is the printed scale on an unpowered
  * display: still visibly a gauge, telling you nothing.
  */
-private fun DrawScope.drawFrame(danger: Danger, frame: Float, unlit: Boolean = false) {
+private fun DrawScope.drawFrame(danger: Danger, frame: Float, troubleShare: Float, unlit: Boolean = false) {
   val height = size.height - frame
-  val bad = height * CRITICAL_FRACTION
+  val bad = height * troubleShare
   val badTop = if (danger == Danger.Low) height - bad else 0f
   val good = if (unlit) ClusterColors.Go.ghosted() else ClusterColors.Go
   val trouble = if (unlit) ClusterColors.Warn.ghosted() else ClusterColors.Warn
@@ -245,6 +308,24 @@ private fun DrawScope.drawFrame(danger: Danger, frame: Float, unlit: Boolean = f
     Size(size.width, frame),
   )
 }
+
+/**
+ * The warning notch: a short tick standing out from both sides of the frame at [watchAt] (a share of
+ * the way to the [danger] end), bright where the frame is coloured, so where the bar turns is a place
+ * on the scale and not only a change of hue. Outside the frame rather than across it, so it never
+ * hides the level. Ghosted with the rest of an unlit bar: still the printed scale.
+ */
+private fun DrawScope.drawNotch(danger: Danger, watchAt: Float, frame: Float, unlit: Boolean) {
+  val height = size.height - frame
+  val y = if (danger == Danger.Low) height * watchAt else height * (1f - watchAt)
+  val reach = frame * NOTCH_REACH
+  val colour = if (unlit) ClusterColors.Digits.ghosted() else ClusterColors.Digits
+  drawRect(colour, Offset(-reach, y - frame / 2), Size(reach + frame, frame))
+  drawRect(colour, Offset(size.width - frame, y - frame / 2), Size(reach + frame, frame))
+}
+
+/** How far the warning notch stands out from the frame, in frame widths. */
+private const val NOTCH_REACH = 1.5f
 
 /** The level standing in the frame, cut into [SEGMENTS] bands by gaps of the surface showing through. */
 private fun DrawScope.drawLevel(fraction: Float, colour: Color, origin: Offset, area: Size, gap: Float) {

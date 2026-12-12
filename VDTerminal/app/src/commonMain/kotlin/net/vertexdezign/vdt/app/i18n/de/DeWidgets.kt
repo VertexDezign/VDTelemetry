@@ -8,6 +8,8 @@ internal object DeWidgets : WidgetsStrings {
   override val clusterReadout = "Instrumentenanzeige"
   override val service = "Service"
   override val levelStrip = "Füllstandsleiste"
+  override val hydraulics = "Hydraulik"
+  override val consumption = "Verbrauch"
   override val rigPosition = "Gespannposition"
   override val actionButton = "Aktionstaste"
 

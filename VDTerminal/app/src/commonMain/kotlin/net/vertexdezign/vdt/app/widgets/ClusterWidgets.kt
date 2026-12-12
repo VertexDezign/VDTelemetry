@@ -2,6 +2,8 @@ package net.vertexdezign.vdt.app.widgets
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.WarningAmber
@@ -13,7 +15,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Strings
+import net.vertexdezign.vdt.app.panels.ClusterConsumption
 import net.vertexdezign.vdt.app.panels.ClusterEmpty
+import net.vertexdezign.vdt.app.panels.ClusterHydraulics
 import net.vertexdezign.vdt.app.panels.ClusterLevels
 import net.vertexdezign.vdt.app.panels.ClusterReadout
 import net.vertexdezign.vdt.app.panels.ClusterService
@@ -151,6 +155,55 @@ object ClusterLevelsWidget : Widget {
       ClusterEmpty(modifier)
     } else {
       ClusterLevels(vehicle, modifier)
+    }
+  }
+}
+
+/**
+ * Advanced Damage System's hydraulic flow and pressure rings. Renders its own "no data" state on a
+ * game without the mod or a machine with no work hydraulics, like the service tile.
+ */
+object ClusterHydraulicsWidget : Widget {
+  override val id = "clusterHydraulics"
+  override fun title(strings: Strings) = strings.widgets.hydraulics
+  override val icon: ImageVector = Icons.Filled.Opacity
+
+  // Two rings side by side: wider than tall, and each ring wants room for its figure inside it.
+  override val minWidth = 160.dp
+  override val minHeight = 100.dp
+
+  @Composable
+  override fun Content(modifier: Modifier, config: WidgetConfig) {
+    val store = LocalVdtStore.current
+    val telemetry by store.telemetry.collectAsState()
+    val vehicle = telemetry?.vehicle
+    if (vehicle == null) {
+      ClusterEmpty(modifier)
+    } else {
+      ClusterHydraulics(vehicle, modifier)
+    }
+  }
+}
+
+/** Advanced Damage System's fuel readout: now, averaged and per hectare. */
+object ClusterConsumptionWidget : Widget {
+  override val id = "clusterConsumption"
+  override fun title(strings: Strings) = strings.widgets.consumption
+  override val icon: ImageVector = Icons.Filled.LocalGasStation
+
+  // Three lines of small digits, like the service tile; each line still takes a 24dp line box.
+  override val minWidth = 120.dp
+  override val minHeight = 100.dp
+
+  @Composable
+  override fun Content(modifier: Modifier, config: WidgetConfig) {
+    val store = LocalVdtStore.current
+    val telemetry by store.telemetry.collectAsState()
+    val vehicle = telemetry?.vehicle
+    if (vehicle == null) {
+      ClusterEmpty(modifier)
+    } else {
+      ClusterConsumption(vehicle, modifier)
     }
   }
 }

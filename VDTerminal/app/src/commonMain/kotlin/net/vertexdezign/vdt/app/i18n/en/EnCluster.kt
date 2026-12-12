@@ -16,6 +16,25 @@ internal object EnCluster : ClusterStrings {
   override val air = "AIR"
   override val noService = "NO SERVICE DATA"
   override val volts = "VOLTS"
+  override val hydraulic = "HYD"
+  override val flow = "FLOW"
+  override val pressure = "PRESSURE"
+  override val noHydraulics = "NO HYDRAULICS DATA"
+  override val fuelNow = "NOW"
+  override val fuelAverage = "AVG"
+  override val fuelPerHectare = "PER HA"
+  override val noConsumption = "NO CONSUMPTION DATA"
+
+  override fun flowDescription(flow: String, demand: String?, max: String?, unit: String): String = buildString {
+    append("Hydraulic flow $flow $unit")
+    if (demand != null) append(", $demand asked for")
+    if (max != null) append(", pump maximum $max")
+  }
+
+  override fun pressureDescription(pressure: Int, max: Int?, unit: String): String =
+    if (max != null) "Hydraulic pressure $pressure of $max $unit" else "Hydraulic pressure $pressure $unit"
+  override val watchSpoken = "warning"
+  override val troubleSpoken = "critical"
   override val overdueBy = "OVERDUE BY"
   override val serviceIn = "SERVICE IN"
   override val hours = "H"
@@ -52,4 +71,5 @@ internal object EnCluster : ClusterStrings {
   override val transmissionWarning = "Transmission"
   override val engineOil = "Engine oil"
   override val attention = "Needs attention"
+  override val fanReversal = "Fan reversing"
 }

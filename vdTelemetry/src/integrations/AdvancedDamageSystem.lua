@@ -38,19 +38,24 @@
 -- functions ADS registers on the vehicle type are on the vehicle itself, so those are called
 -- directly.
 --
--- **Written against FS25_AdvancedDamageSystem 0.9.9.3, checked against 0.10.0.3** -- everything here
+-- **Written against FS25_AdvancedDamageSystem 0.9.9.3, checked against 0.12.2.2** -- everything here
 -- reads that mod's internals, which it is free to rename in any release, and it does: 0.9.2.7 turned
 -- the exclusion flag into the method `getIsADSExcluded()`, and 0.9.9.3 rewrote the mod (breakdowns
 -- became component conditions, `ADS_Breakdowns` was folded into `ADS_VehiclePerformance`, the config
 -- was regrouped under `ADS_Config.FACTORS`, and most workshop jobs became work orders). 0.10.0.3
 -- left everything read here as it was; only the service getters were moved onto their new names.
+-- 0.12.2.2 kept every name and rewrote the lamp rules instead: the coolant lamp follows the engine
+-- alone, the transmission lamp lights off its own oil temperature, the engine lamp comes with an
+-- engine control unit rather than a year, the service lamp sits out the bulb check, and an unknown
+-- production year no longer hides anything.
 -- One version is tracked rather than several, as with every other integration here; a player on an
 -- older ADS gets no `vehicle.ads` block rather than a plausible wrong one.
 --
 -- DELIBERATELY SMALL. After 0.9.9.3 we cut this integration down to the parts that read ADS's
 -- vehicle-facing surface, which survived the rewrite, rather than its internal model, which did
--- not: the dashboard (its eight lamps, engine temperature, load, voltage, transmission temperature),
--- the service interval, and for the fleet just the workshop state and the service interval. The
+-- not: the dashboard (its eight lamps, engine temperature, load, voltage, transmission temperature,
+-- and since 0.12 its hydraulic instruments, fuel readout and reversing-fan lamp), the service
+-- interval, and for the fleet just the workshop state and the service interval. The
 -- inspection result, the breakdown list, the workshop's times and price, the log dates and the
 -- maintenance cost are gone on purpose -- each sat on a structure 0.9.9.3 replaced, and nobody knows
 -- whether that rework was the last one. Not future work: bring one back only once ADS settles.
@@ -102,12 +107,54 @@ VDT.AdvancedDamageSystem = {}
 ---@field overloadAt number
 ---@field unit string
 
+-- The work hydraulics' three dashboard instruments (ADS 0.12). `warnAt` / `critAt` are where ADS's
+-- dashboard turns the oil temperature orange and red, both "at or above" and both depending on the
+-- circuit (a separate one runs cooler), so they travel with the value rather than being numbers the
+-- terminal knows. Each part is absent on its own when ADS has nothing for it.
+---@class AdsHydraulicTemperatureModel
+---@field temperatur TemperaturModel
+---@field warnAt number?
+---@field critAt number?
+
+-- Flow in l/min: what the pump delivers now, what the functions in use ask of it, and the most it can
+-- deliver. `warning` is ADS's own flag (a load-sensing pump near its maximum).
+---@class AdsHydraulicFlowModel
+---@field value number
+---@field demand number?
+---@field max number?
+---@field warning boolean
+---@field unit string
+
+-- Pump outlet pressure in bar, and the relief pressure it is capped at. `warning` is ADS's own flag.
+---@class AdsHydraulicPressureModel
+---@field value number
+---@field max number?
+---@field warning boolean
+---@field unit string
+
+---@class AdsHydraulicsModel
+---@field oil AdsHydraulicTemperatureModel?
+---@field flow AdsHydraulicFlowModel?
+---@field pressure AdsHydraulicPressureModel?
+
+-- ADS's fuel readout: now, the moving average over its window (5 minutes by default), and per hectare
+-- while working a field. Each is absent while ADS has no figure for it.
+---@class AdsFuelModel
+---@field current number?
+---@field average number?
+---@field perHectare number?
+---@field unit string
+---@field areaUnit string
+
 ---@class AdsModel
 ---@field lamps AdsLampsModel?
 ---@field service AdsServiceModel?
 ---@field electrical AdsElectricalModel?
 ---@field load AdsLoadModel?
 ---@field transmissionTemperatur TemperaturModel?
+---@field hydraulics AdsHydraulicsModel?
+---@field fuel AdsFuelModel?
+---@field fanReversal boolean? present on a machine with a reversible fan; true while a cycle runs
 
 ---@class VehicleModel
 ---@field ads AdsModel?
@@ -125,22 +172,21 @@ VDT.AdvancedDamageSystem.MOD_NAME = "FS25_AdvancedDamageSystem"
 -- The lamps we carry, as ids of ADS's HUD indicators (which is also how spec.activeIndicators is
 -- keyed), in the order they read on the band.
 --
--- All eight ADS's HUD draws. Two have a gate beyond the production year, both ADS's own: a plain
--- manual gearbox has no `transmission` lamp (see gearboxHasLamp), and an electric machine no
--- `coolant` one. `service` is not a breakdown lamp since 0.9.9.3 (it left ADS's DASHBOARD enum) --
--- only the overdue test below lights it, exactly as ADS's HUD does.
+-- All eight ADS's HUD draws. Three have a gate beyond the production year, all ADS's own: a plain
+-- manual gearbox has no `transmission` lamp (see gearboxHasLamp), an electric machine no `coolant`
+-- one, and the `engine` lamp comes with an engine control unit and only with it (see engineLampFitted).
+-- `service` is not a breakdown lamp since 0.9.9.3 (it left ADS's DASHBOARD enum) -- only the overdue
+-- test below lights it, exactly as ADS's HUD does.
+--
+-- Accepted limitation: with FS25_CVTaddon installed, ADS's HUD also promotes its general-warning lamp
+-- off that mod's own `spec_CVTaddon.forDBL_*` flags, which we do not read -- another mod's internals,
+-- behind a mod nobody here runs, so it would never be seen working.
 local LAMPS = { "engine", "warning", "brakes", "battery", "coolant", "service", "transmission", "oil" }
 
 -- ADS's gearbox token for a plain manual (AdvancedDamageSystem.TRANSMISSION_TYPES.MANUAL), the one
 -- gearbox its HUD gives no transmission lamp or temperature. Fallback for when that table is out of
 -- reach.
 local GEARBOX_MANUAL = "manual"
-
--- Cold-transmission threshold, in °C, ADS's HUD applies instead of its configured one when the CVT
--- comes from FS25_CVTaddon. A literal in the mod too. Accepted limitation: ADS's HUD also promotes
--- its general-warning lamp off that mod's own `spec_CVTaddon.forDBL_*` flags, which we do not read --
--- another mod's internals, behind a mod nobody here runs, so it would never be seen working.
-local COLD_CVT_ADDON_C = 55
 
 -- MotorState (the engine's own enum, values from vehicles/specializations/enums/MotorState.lua):
 -- OFF = 1, IGNITION = 2, STARTING = 3, ON = 4. Named locally because the enum is a base-game global
@@ -149,14 +195,19 @@ local MOTOR_OFF = 1
 local MOTOR_IGNITION = 2
 local MOTOR_STARTING = 3
 
--- Coolant-lamp temperatures, in °C, as ADS's own HUD applies them: warm-but-watch, then trouble.
--- Literals in the mod too — unlike the cold threshold, which is configurable and read from its config.
+-- Coolant-lamp temperatures, in °C, as ADS's own HUD applies them: warm-but-watch (above), then
+-- trouble (at or above). Literals in the mod too — unlike the cold threshold, which is configurable
+-- and read from its config.
 local COOLANT_WARN_C = 99
 local COOLANT_CRIT_C = 110
 
--- Fallbacks for the two cold thresholds when ADS's config is out of reach; its shipped defaults.
+-- Transmission-lamp temperatures, in °C, both "at or above". The critical one is a literal in ADS's
+-- HUD; the warning one is its configurable overheat threshold, and this is only its shipped default.
+local TRANSMISSION_WARN_C = 95
+local TRANSMISSION_CRIT_C = 110
+
+-- Fallback for the cold-engine threshold when ADS's config is out of reach; its shipped default.
 local COLD_ENGINE_C = 50
-local COLD_TRANSMISSION_C = 45
 
 -- ... and for the load above which ADS starts charging the engine wear for being overloaded.
 local MOTOR_OVERLOADED = 0.85
@@ -179,7 +230,8 @@ local TEMP_GAUGE_MAX_C = 120
 -- rather than the sentinel for exactly that reason, so this is its number, not one we picked.
 --
 -- It is only a sanity floor. Whether a machine HAS a transmission temperature is a question about the
--- machine (see hasCVT), never about the value: a sentinel that drifts cannot be a presence test.
+-- machine (see gearboxHasLamp), never about the value: a sentinel that drifts cannot be a presence
+-- test.
 local NO_TRANSMISSION_TEMP_C = -90
 
 -- Our own latch for the indicator lamps, per vehicle. ADS's `activeIndicators[id].isActive` is the
@@ -231,23 +283,6 @@ end
 ---@return boolean
 function VDT.AdvancedDamageSystem.isAvailable()
   return env() ~= nil
-end
-
----Whether this machine has a continuously variable transmission, and so a transmission oil
----temperature to report at all.
----
----ADS's own test, used where it decides whether the transmission counts towards the coolant lamp (its
----`detectHasCVTTransmission`, cached as the `hasCVTTransmission` capability): a CVT motor is the one that carries a `minForwardGearRatio`, because a
----geared transmission has discrete ratios instead. Asking the machine rather than reading a sentinel
----out of the temperature is the whole point -- see NO_TRANSMISSION_TEMP_C.
----@param vehicle table
----@return boolean
-local function hasCVT(vehicle)
-  if type(vehicle.getMotor) ~= "function" then
-    return false
-  end
-  local ok, motor = pcall(vehicle.getMotor, vehicle)
-  return ok and type(motor) == "table" and motor.minForwardGearRatio ~= nil
 end
 
 -- ADS's four indicator colours, as the table it compares against by identity. nil when unreachable,
@@ -307,13 +342,17 @@ local function factor(name)
   return type(data) == "table" and data or nil
 end
 
--- ADS's cold-engine / cold-transmission thresholds, which are user-configurable, with its shipped
--- defaults as the fallback.
-local function coldThresholds()
+-- ADS's cold-engine threshold, which is user-configurable, with its shipped default as the fallback.
+local function coldEngineThreshold()
   local engine = factor("COLD_ENGINE")
-  local transmission = factor("COLD_TRANSMISSION")
-  return tonumber(engine ~= nil and engine.TEMPERATURE_THRESHOLD or nil) or COLD_ENGINE_C,
-    tonumber(transmission ~= nil and transmission.TEMPERATURE_THRESHOLD or nil) or COLD_TRANSMISSION_C
+  return tonumber(engine ~= nil and engine.TEMPERATURE_THRESHOLD or nil) or COLD_ENGINE_C
+end
+
+-- ADS's transmission-overheat threshold, also user-configurable; it is where the transmission lamp
+-- goes orange.
+local function transmissionWarnThreshold()
+  local overheat = factor("TRANSMISSION_OVERHEAT")
+  return tonumber(overheat ~= nil and overheat.TEMPERATURE_THRESHOLD or nil) or TRANSMISSION_WARN_C
 end
 
 -- ADS's engine-overload threshold, also user-configurable, with its shipped default as the fallback.
@@ -390,6 +429,42 @@ local function gearboxHasLamp(vehicle)
   return gearbox ~= manual
 end
 
+---Whether a machine has a lamp introduced in `lampYear`: built after it, as ADS's HUD gates every
+---lamp and gauge (its `getIsIndicatorFitted`). A machine whose production year ADS does not know --
+---no store or catalog year, so `spec.year` is a placeholder 2000 -- has them all: since 0.12 ADS
+---treats the placeholder as no evidence either way. A lamp with no year at all is one ADS's HUD no
+---longer has, and stays absent.
+---@param spec table ADS's spec
+---@param lampYear number|nil
+---@return boolean
+local function fitted(spec, lampYear)
+  if lampYear == nil then
+    return false
+  end
+  return spec.isYearKnown == false or lampYear < (tonumber(spec.year) or 0)
+end
+
+---Whether this machine has ADS's engine lamp, and with it the engine-load reading: since 0.12 that is
+---a question of whether it has an engine control unit, which ADS answers off its catalog, the
+---player's vehicle setup or (failing both) a 1995 year heuristic -- `ADS_VehicleProfile`'s
+---`getHasElectronicEngineControl`. Only an ADS without that getter falls back to the year gate, which
+---is ADS's own HUD fallback too. A getter that answers nil or throws is a machine without one, as on
+---ADS's dashboard.
+---@param vehicle table
+---@param spec table ADS's spec
+---@param years table<string, number>|nil the HUD's year table (see lampYears)
+---@return boolean
+local function engineLampFitted(vehicle, spec, years)
+  local e = env()
+  local profile = e ~= nil and e.ADS_VehicleProfile or nil
+  local fn = type(profile) == "table" and profile.getHasElectronicEngineControl or nil
+  if type(fn) ~= "function" then
+    return years ~= nil and fitted(spec, years.engine)
+  end
+  local ok, result = pcall(fn, vehicle)
+  return ok and result == true
+end
+
 -- Evaluate one of ADS's switchOn/switchOff conditions, which the mod aggregates into a function but
 -- may leave as a plain boolean on an older stage definition. Contained for the same reason as [call].
 local function condition(fn, vehicle)
@@ -430,42 +505,42 @@ local function breakdownSeverity(vehicle, spec, latch, palette, id)
   return severityOf(indicator.color, palette)
 end
 
--- The coolant lamp's own rules, on top of any breakdown lighting it: blue while the engine (or, on a
--- CVT, the transmission) is still cold, then warm and then hot. Only applied while the lamp is
--- otherwise off, as in ADS's HUD — a breakdown's own colour outranks a temperature reading.
---
--- `cvt` is load-bearing rather than decorative: a machine without one carries a non-reading in that
--- field which drifts up out of the -90s, and taken at face value it is below every cold threshold
--- there is — so the lamp would sit blue for the whole session on most of the fleet.
---
--- A CVT that FS25_CVTaddon provides is cold below a fixed 55 °C rather than the configured threshold,
--- as in ADS's HUD; `cvtAddon` says which.
-local function coolantSeverity(spec, severity, cvt, cvtAddon)
-  if severity ~= nil then
+-- The coolant lamp's own rules, on top of any breakdown lighting it, as ADS's HUD applies them since
+-- 0.12: the engine temperature alone (a CVT's oil no longer counts towards it -- it has a lamp of its
+-- own now, see transmissionSeverity). Boiling is red whatever a breakdown said; warm and cold only
+-- show while no breakdown has the lamp lit, because a breakdown's own colour outranks them.
+local function coolantSeverity(spec, severity)
+  local engine = tonumber(spec.engineTemperature)
+  if engine == nil then
     return severity
   end
-  local engine = tonumber(spec.engineTemperature)
-  local transmission = cvt and tonumber(spec.transmissionTemperature) or nil
-  local coldEngine, coldTransmission = coldThresholds()
-  if cvtAddon then
-    coldTransmission = COLD_CVT_ADDON_C
-  end
-
-  if transmission ~= nil and transmission <= NO_TRANSMISSION_TEMP_C then
-    transmission = nil
-  end
-
-  if (engine ~= nil and engine < coldEngine) or (transmission ~= nil and transmission < coldTransmission) then
+  if engine >= COOLANT_CRIT_C then
+    return "CRIT"
+  elseif severity == nil and engine > COOLANT_WARN_C then
+    return "WARN"
+  elseif severity == nil and engine < coldEngineThreshold() then
     return "COLD"
   end
-  -- Either temperature can put the lamp up, and the hotter verdict wins.
-  local hottest = math.max(engine or -math.huge, transmission or -math.huge)
-  if hottest > COOLANT_CRIT_C then
+  return severity
+end
+
+-- The transmission lamp's own rules, the same shape as the coolant lamp's: red at its critical
+-- temperature whatever a breakdown said, orange from ADS's overheat threshold while nothing else has
+-- it lit. Only ever asked on a gearbox that has the lamp (never a plain manual), as in ADS's HUD.
+--
+-- No sentinel test needed here: ADS's non-reading (-99, drifting into the -80s, see
+-- NO_TRANSMISSION_TEMP_C) is below both thresholds, so it can only ever leave the lamp alone.
+local function transmissionSeverity(spec, severity)
+  local transmission = tonumber(spec.transmissionTemperature)
+  if transmission == nil then
+    return severity
+  end
+  if transmission >= TRANSMISSION_CRIT_C then
     return "CRIT"
-  elseif hottest > COOLANT_WARN_C then
+  elseif severity == nil and transmission >= transmissionWarnThreshold() then
     return "WARN"
   end
-  return nil
+  return severity
 end
 
 -- One decimal, without MathUtil: the specs stand up ValueMapper but not the engine's math globals,
@@ -491,38 +566,70 @@ local function voltageScale(vehicle)
   return (scale ~= nil and scale > 0) and scale or 1
 end
 
+---ADS's service hours as its dashboard and fleet menu print them (`ADS_Utils.getServiceIntervalDisplayHours`),
+---or nil when that is out of reach or answers nonsense. The two can differ from the getters' own: with
+---FS25_ingameTimeOperatingHours installed, ADS multiplies both by the game's time scale for display.
+---Asked of ADS rather than redone here, so the mod check and the arithmetic stay ADS's own.
+---@param vehicle table
+---@return number|nil, number|nil hours since, hours recommended
+local function displayHours(vehicle)
+  local e = env()
+  local utils = e ~= nil and e.ADS_Utils or nil
+  local fn = type(utils) == "table" and utils.getServiceIntervalDisplayHours or nil
+  if type(fn) ~= "function" then
+    return nil
+  end
+  local ok, hours, interval = pcall(fn, vehicle)
+  hours, interval = ok and tonumber(hours) or nil, ok and tonumber(interval) or nil
+  if hours == nil or interval == nil or interval <= 0 then
+    return nil
+  end
+  return hours, interval
+end
+
 ---How far into its service interval this machine is, as hours-since and hours-recommended. Both
 ---come from the getters ADS's own HUD draws its service fraction from, which fold in the maintenance
 ---it has actually had and the interval the player picked. (The older `getHoursSinceLastMaintenance` /
 ---`getMaintenanceInterval` still exist, but ADS keeps them only as compatibility wrappers.)
+---
+---Reported on ADS's display scale (see displayHours) when it can give one, so the figures match what
+---the player reads in game; the raw getters are the fallback. The getters are still asked first: a
+---machine that cannot answer them has no interval, and ADS's display helper would quietly substitute
+---its configured default for one.
+---
+---Whether the machine is overdue is decided on the raw, unrounded getters, as ADS decides it. The
+---scale cancels out of the ratio, but the rounding to one decimal does not: 5.06 h of 5.04 is overdue
+---at scale 1 (5.1 / 5.0) and not at scale 2 (10.1 / 10.1).
 ---@param vehicle table
----@return AdsServiceModel|nil nil when either getter is missing or the interval is degenerate
+---@return AdsServiceModel|nil service nil when either getter is missing or the interval is degenerate
+---@return boolean overdue past the interval the manufacturer recommends, i.e. the service lamp is due
 local function collectService(vehicle)
   -- Parenthesised: `call` returns two values, and tonumber's second argument is a *base*.
   local hours = tonumber((call(vehicle, "getServiceIntervalElapsedHours")))
   local interval = tonumber((call(vehicle, "getServiceInterval")))
   if hours == nil or interval == nil or interval <= 0 then
-    return nil
+    return nil, false
   end
-  return { hours = round1(hours), interval = round1(interval) }
+  local overdue = (hours / interval) > SERVICE_OVERDUE_RATIO
+  local shownHours, shownInterval = displayHours(vehicle)
+  if shownHours ~= nil then
+    hours, interval = shownHours, shownInterval
+  end
+  return { hours = round1(hours), interval = round1(interval) }, overdue
 end
 
--- Whether the service lamp is due to come on: past the interval the manufacturer recommends.
-local function serviceOverdue(service)
-  return service ~= nil and (service.hours / service.interval) > SERVICE_OVERDUE_RATIO
-end
-
----The dashboard lamps, exactly as ADS drives its own: dark with the key out, every lamp lit while
----the starter turns (a real bulb check), and otherwise whatever the machine's breakdowns and
----temperatures say. Only the lamps this machine actually has are reported: its production year, its
----gearbox and its fuel all decide that, as in ADS's HUD.
+---The dashboard lamps, exactly as ADS drives its own: dark with the key out, every lamp but the
+---service one lit while the starter turns (a real bulb check), and otherwise whatever the machine's
+---breakdowns, temperatures and service interval say. Only the lamps this machine actually has are
+---reported: its production year, its gearbox, its fuel and its engine control unit all decide that,
+---as in ADS's HUD.
 ---@param vehicle table
 ---@param spec table ADS's spec
----@param service AdsServiceModel|nil
----@param cvt boolean whether the transmission's temperature counts towards the coolant lamp
+---@param serviceOverdue boolean whether the service interval has run out (see collectService)
 ---@param gearboxLamp boolean whether the gearbox has a transmission lamp at all (see gearboxHasLamp)
+---@param engineLamp boolean whether the machine has the engine lamp (see engineLampFitted)
 ---@return AdsLampsModel|nil
-local function collectLamps(vehicle, spec, service, cvt, gearboxLamp)
+local function collectLamps(vehicle, spec, serviceOverdue, gearboxLamp, engineLamp)
   local motorState = call(vehicle, "getMotorState")
   local years = lampYears()
   if motorState == nil or years == nil then
@@ -534,7 +641,6 @@ local function collectLamps(vehicle, spec, service, cvt, gearboxLamp)
     latches[vehicle] = latch
   end
 
-  local year = tonumber(spec.year) or 0
   local palette = colours()
   -- With the key out ADS's dashboard is dark and its latches are released; ours follow, so a lamp
   -- does not come back lit from before the machine was shut down.
@@ -543,29 +649,38 @@ local function collectLamps(vehicle, spec, service, cvt, gearboxLamp)
   -- the starter turns and the one moment a driver can see that the lamps still work.
   local bulbCheck = motorState == MOTOR_IGNITION or motorState == MOTOR_STARTING
   local electric = capability("getIsElectricVehicle", vehicle)
-  local cvtAddon = cvt and capability("hasCVTAddon", vehicle)
 
   local lamps = {}
   local any = false
   for _, id in ipairs(LAMPS) do
-    -- A lamp ADS reports no year for is one it no longer has: absent, not off.
-    local fitted = (years[id] or math.huge) < year
-    if id == "transmission" then
-      fitted = fitted and gearboxLamp
+    local has
+    if id == "engine" then
+      has = engineLamp
+    elseif id == "transmission" then
+      has = gearboxLamp and fitted(spec, years.transmission)
     elseif id == "coolant" then
-      fitted = fitted and not electric
+      has = fitted(spec, years.coolant) and not electric
+    else
+      has = fitted(spec, years[id])
     end
-    if fitted then
+    if has then
       local severity
       if off then
         latch[id] = nil
-      elseif bulbCheck then
-        severity = "WARN"
       else
+        -- Worked out even under the bulb check, which only paints over it: ADS keeps driving its
+        -- latches while the starter turns, so a lamp latched on cranking is still lit once it catches.
         severity = breakdownSeverity(vehicle, spec, latch, palette, id)
         if id == "coolant" then
-          severity = coolantSeverity(spec, severity, cvt, cvtAddon)
-        elseif id == "service" and severity == nil and serviceOverdue(service) then
+          severity = coolantSeverity(spec, severity)
+        elseif id == "transmission" then
+          severity = transmissionSeverity(spec, severity)
+        elseif id == "service" and severity == nil and serviceOverdue then
+          severity = "WARN"
+        end
+        -- Since 0.12 the service lamp sits the check out: it reports maintenance that is actually
+        -- due, so lighting it on every start would cry wolf.
+        if bulbCheck and id ~= "service" then
           severity = "WARN"
         end
       end
@@ -604,6 +719,184 @@ local function collectLoad(spec)
   }
 end
 
+-- Pump ratings per vehicle, re-resolved only when ADS hands over a new instrument sample (its readings
+-- table is replaced whenever a value changes), exactly as its own HUD caches them: resolving walks the
+-- machine's catalog data and is not something to redo on every telemetry write.
+local pumps = setmetatable({}, { __mode = "k" })
+
+---The pump's maximum flow and relief pressure, from ADS's own resolver; nil, nil when out of reach.
+---@param hydraulic table ADS_Hydraulic
+---@param vehicle table
+---@param sample table ADS's current readings table
+---@return number|nil, number|nil
+local function pumpRatings(hydraulic, vehicle, sample)
+  local cached = pumps[vehicle]
+  if cached == nil or cached.sample ~= sample then
+    local pump
+    if type(hydraulic.resolvePump) == "function" then
+      local ok, result = pcall(hydraulic.resolvePump, vehicle)
+      pump = ok and type(result) == "table" and result or nil
+    end
+    cached = { sample = sample, pump = pump }
+    pumps[vehicle] = cached
+  end
+  local pump = cached.pump
+  if pump == nil then
+    return nil, nil
+  end
+  local maxFlow, relief = tonumber(pump.maxFlow), tonumber(pump.relief)
+  return (maxFlow ~= nil and maxFlow > 0) and maxFlow or nil, (relief ~= nil and relief > 0) and relief or nil
+end
+
+---Where ADS's dashboard turns the hydraulic oil temperature orange and red, for this circuit. A
+---circuit of its own has a lower warning point than one shared with the transmission; the red point
+---is one figure for both. Mirrors `ADS_Hydraulic.getReadings`, which works the state out but does not
+---hand the thresholds back.
+---@param hydraulic table ADS_Hydraulic
+---@param vehicle table
+---@param spec table ADS's spec
+---@return number|nil, number|nil warning, critical
+local function hydraulicThresholds(hydraulic, vehicle, spec)
+  local overheat = factor("HYDRAULIC_OVERHEAT")
+  if overheat == nil then
+    return nil, nil
+  end
+  local separate = false
+  if type(hydraulic.hasSeparateCircuit) == "function" then
+    local ok, result = pcall(hydraulic.hasSeparateCircuit, vehicle)
+    separate = ok and result == true and spec.hydraulicOilTemperature ~= nil
+  end
+  local limits = separate and overheat.SEPARATE or overheat.SHARED
+  local warn = type(limits) == "table" and tonumber(limits.TEMPERATURE_THRESHOLD) or nil
+  return warn, tonumber(overheat.INDICATOR_CRITICAL_TEMPERATURE)
+end
+
+---The work hydraulics as ADS's dashboard shows them (0.12): oil temperature, flow and pressure. Nil on
+---a machine ADS simulates no work hydraulics for -- its readings table is then absent, on the server
+---and on a client alike, since ADS syncs it -- and on an ADS that has no hydraulics module.
+---
+---Read through ADS's own accessors rather than its readings table, so the instrument precision (tenths
+---of l/min, whole bar) and the shared-or-separate choice of oil temperature stay ADS's.
+---@param vehicle table
+---@param spec table ADS's spec
+---@return AdsHydraulicsModel|nil
+local function collectHydraulics(vehicle, spec)
+  local e = env()
+  local hydraulic = e ~= nil and e.ADS_Hydraulic or nil
+  if type(hydraulic) ~= "table" or type(hydraulic.getReadings) ~= "function" then
+    return nil
+  end
+  local sample = spec.hydraulicReadings
+  if sample == nil then
+    return nil
+  end
+  local ok, temperature, flow, pressure, _, flowWarning, pressureWarning = pcall(hydraulic.getReadings, vehicle)
+  if not ok or flow == nil then
+    return nil
+  end
+
+  local maxFlow, relief = pumpRatings(hydraulic, vehicle, sample)
+  ---@type AdsHydraulicsModel
+  local model = {}
+
+  temperature = tonumber(temperature)
+  -- The same drifting "no reading" floor as the transmission's (see NO_TRANSMISSION_TEMP_C): on a
+  -- shared circuit this IS the transmission oil, and ADS's own getReadings tests `> -90` too.
+  if temperature ~= nil and temperature > NO_TRANSMISSION_TEMP_C then
+    local warn, crit = hydraulicThresholds(hydraulic, vehicle, spec)
+    model.oil = {
+      temperatur = { value = math.floor(temperature), min = TEMP_GAUGE_MIN_C, max = TEMP_GAUGE_MAX_C, unit = "°C" },
+      warnAt = warn,
+      critAt = crit,
+    }
+  end
+
+  flow = tonumber(flow)
+  if flow ~= nil then
+    local demand = nil
+    if type(hydraulic.getDemandReading) == "function" then
+      local okDemand, value = pcall(hydraulic.getDemandReading, vehicle)
+      demand = okDemand and tonumber(value) or nil
+    end
+    model.flow = {
+      value = round1(flow),
+      demand = demand ~= nil and round1(demand) or nil,
+      max = maxFlow ~= nil and round1(maxFlow) or nil,
+      warning = flowWarning == true,
+      unit = "l/min",
+    }
+  end
+
+  pressure = tonumber(pressure)
+  if pressure ~= nil then
+    model.pressure = {
+      value = math.floor(pressure + 0.5),
+      max = relief ~= nil and math.floor(relief + 0.5) or nil,
+      warning = pressureWarning == true,
+      unit = "bar",
+    }
+  end
+
+  if next(model) == nil then
+    return nil
+  end
+  return model
+end
+
+---ADS's fuel readout (0.12): litres an hour now, the same averaged over ADS's window, and litres a
+---hectare while the machine works a field. ADS keeps it on every peer that draws a HUD, so a
+---multiplayer client has its own. Nil when ADS has no figure at all -- an electric machine, or one
+---ADS has not sampled yet.
+---
+---Litres always: ADS offers mpg and km/l as a HUD setting, which is a display preference rather than a
+---fact about the machine.
+---@param spec table ADS's spec
+---@return AdsFuelModel|nil
+local function collectFuel(spec)
+  local readings = spec.fuelReadings
+  if type(readings) ~= "table" then
+    return nil
+  end
+  local function reading(field)
+    local value = tonumber(readings[field])
+    return value ~= nil and round1(math.max(value, 0)) or nil
+  end
+  local current, average, perHectare = reading("current"), reading("average"), reading("perHectare")
+  if current == nil and average == nil and perHectare == nil then
+    return nil
+  end
+  return { current = current, average = average, perHectare = perHectare, unit = "l/h", areaUnit = "l/ha" }
+end
+
+---ADS's reversing-fan lamp: nil on a machine without a reversible fan (or with ADS's lamp for it
+---switched off), otherwise whether a blow-out cycle is running right now. ADS keeps that window on
+---the client that draws the lamp, so it is read there, and lights the lamp for exactly its length.
+---@param vehicle table
+---@return boolean|nil
+local function collectFanReversal(vehicle)
+  local e = env()
+  local consumables = e ~= nil and e.ADS_Consumables or nil
+  if type(consumables) ~= "table" or type(consumables.hasReversibleFan) ~= "function" then
+    return nil
+  end
+  local config = e.ADS_Config
+  local consumablesConfig = type(config) == "table" and config.CONSUMABLES or nil
+  local reversal = type(consumablesConfig) == "table" and consumablesConfig.RADIATOR_FAN_REVERSAL or nil
+  local indicator = type(reversal) == "table" and reversal.INDICATOR or nil
+  if type(indicator) ~= "table" or indicator.ENABLED ~= true then
+    return nil
+  end
+  local ok, fitted = pcall(consumables.hasReversibleFan, vehicle)
+  if not ok or fitted ~= true then
+    return nil
+  end
+  if type(consumables.getRadiatorFanIndicatorElapsed) ~= "function" then
+    return false
+  end
+  local okElapsed, elapsed = pcall(consumables.getRadiatorFanIndicatorElapsed, vehicle)
+  return okElapsed and elapsed ~= nil
+end
+
 ---Object stage: runs per vehicle/implement during the walk (see registry.lua).
 ---
 ---Everything here is additive except the engine temperature, which is a *correction*: the vanilla
@@ -625,25 +918,28 @@ function VDT.AdvancedDamageSystem.contributeObject(object, model)
   ---@type AdsModel
   local ads = {}
 
-  -- Asked once and handed down. Neither may fall back to reading the answer out of the temperature
-  -- (see NO_TRANSMISSION_TEMP_C): `cvt` is whether the transmission counts towards the coolant lamp,
-  -- `gearboxLamp` whether the gearbox has a lamp and a temperature of its own at all.
-  local cvt = hasCVT(object)
+  -- Asked once and handed down. `gearboxLamp` must not fall back to reading the answer out of the
+  -- temperature (see NO_TRANSMISSION_TEMP_C): it is whether the gearbox has a lamp and a temperature
+  -- of its own at all. `engineLamp` is whether the machine has an engine control unit.
+  local years = lampYears()
   local gearboxLamp = gearboxHasLamp(object)
+  local engineLamp = engineLampFitted(object, spec, years)
 
-  local service = collectService(object)
+  local service, serviceOverdue = collectService(object)
   ads.service = service
-  ads.lamps = collectLamps(object, spec, service, cvt, gearboxLamp)
-  ads.load = collectLoad(spec)
+  ads.lamps = collectLamps(object, spec, serviceOverdue, gearboxLamp, engineLamp)
+  -- Where ADS's HUD prints it: beside the engine lamp, so only on a machine with an engine control
+  -- unit. (ADS also lets a player hide the readout on their own HUD; that is a display preference,
+  -- not a fact about the machine, so it does not reach the wire.)
+  if engineLamp then
+    ads.load = collectLoad(spec)
+  end
 
   -- Exactly where ADS's HUD prints it: under the transmission lamp, so on every gearbox but a plain
   -- manual, and only on a machine new enough to have that lamp. The terminal draws a second
   -- temperature bar off the field's presence, and a bar for oil the dashboard does not show is worse
   -- than no bar at all. A HUD that has not been built yet (no year table) means no lamp, so no field.
-  local years = lampYears()
-  local transmissionShown = gearboxLamp
-    and years ~= nil
-    and (years.transmission or math.huge) < (tonumber(spec.year) or 0)
+  local transmissionShown = gearboxLamp and years ~= nil and fitted(spec, years.transmission)
   local transmissionTemp = tonumber(spec.transmissionTemperature)
   if transmissionShown and transmissionTemp ~= nil and transmissionTemp > NO_TRANSMISSION_TEMP_C then
     ---@type TemperaturModel
@@ -666,6 +962,10 @@ function VDT.AdvancedDamageSystem.contributeObject(object, model)
     local scale = voltageScale(object)
     ads.electrical = { systemVoltage = round1(voltage * scale), lowBelow = LOW_VOLTAGE_V * scale, unit = "V" }
   end
+
+  ads.hydraulics = collectHydraulics(object, spec)
+  ads.fuel = collectFuel(spec)
+  ads.fanReversal = collectFanReversal(object)
 
   if next(ads) ~= nil then
     model.ads = ads
@@ -725,12 +1025,13 @@ function VDT.AdvancedDamageSystem.contributeFleetVehicle(vehicle, row)
   ---@type FleetAdsModel
   row.ads = {
     state = state,
-    service = collectService(vehicle),
+    service = (collectService(vehicle)),
   }
 end
 
 -- Test seam: drop the per-vehicle lamp latches and the resolved year table between spec cases.
 function VDT.AdvancedDamageSystem.reset()
   latches = setmetatable({}, { __mode = "k" })
+  pumps = setmetatable({}, { __mode = "k" })
   liveLampYears = nil
 end

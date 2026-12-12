@@ -260,7 +260,7 @@ Four widgets that stack into an A-pillar instrument cluster, after the small dis
 tractor puts between the windscreen and the right-hand window:
 
 - **Telltales** — a wrapping band of lamps (turn signals, beams, work lights, beacon, parking brake,
-  diff locks, AWD, and the eight maintenance lamps). Which lamps a band shows is per instance, since
+  diff locks, AWD, the eight maintenance lamps and the reversing fan). Which lamps a band shows is per instance, since
   what matters differs per rig. A lamp the vehicle reports *nothing* about is absent rather than
   unlit — the drivetrain trio comes from Enhanced Vehicle or More Vehicle Controls, and an unlit diff-lock
   lamp is a claim we can't make without one of them.
@@ -269,8 +269,11 @@ tractor puts between the windscreen and the right-hand window:
   attention, transmission, engine oil) come from **Advanced Damage System**, and follow the same rule
   twice over: without the mod there is nothing to say, and *with* it a lamp the machine does not have
   stays absent too — a plain manual gearbox has no transmission lamp, and
-  ADS gates each on the vehicle's production year, so a 1960s tractor's band doesn't grow lamps its
-  dashboard never had. Two of them keep a base-game fallback for a game without the mod: coolant
+  ADS gates each on the vehicle's production year (the engine lamp on whether it has an engine control
+  unit), so a 1960s tractor's band doesn't grow lamps its dashboard never had. The **reversing fan**
+  is ADS's too, on machines with a reversible fan: a steady green lamp while a blow-out cycle runs —
+  steady rather than flashing as ADS's does, because a flash on this band means a signal or a
+  critical fault. Two of them keep a base-game fallback for a game without the mod: coolant
   temperature off the gauge, and "needs attention" off vanilla damage.
 
   A lamp lights in the **severity ADS reports** — blue for a coolant lamp that hasn't warmed up,
@@ -282,6 +285,17 @@ tractor puts between the windscreen and the right-hand window:
   this machine out today. Nothing on it is a number ADS hides behind a workshop diagnostic — and the
   pre-shift walk-round (radiator, air intake, lubrication) is deliberately not here either, coarse
   bands or not: you learn that by getting out and walking round the machine.
+- **Hydraulics** — Advanced Damage System's two hydraulic rings, as on its dashboard: flow filled to
+  what the pump delivers against its maximum, with a tick at what the functions in use ask of it, and
+  pressure against the relief pressure. Every state is a shape before it is a colour: a pump falling
+  short is the tick standing beyond the fill, one asked for more than it can ever give is the tick
+  pinned past the end and drawn longer, and a circuit at its relief is the ring full. Any of those,
+  or ADS's own warning flag alone, lights the warning mark at 85 % of the scale — brighter and longer
+  than the dim mark of a ring that is fine, since the flag can fire before the fill gets there. Says so on a
+  game without the mod or a machine ADS gives no work hydraulics.
+- **Consumption** — Advanced Damage System's fuel readout: litres an hour now, averaged over ADS's
+  window, and litres a hectare while working a field. Always three lines, so the per-hectare figure
+  that comes and goes is a dash in a line the eye already knows.
 - **Cluster Readout** — engine speed over ground speed in the largest type that fits, then the cruise
   target and the gear under them in amber. Both numbers are tweened over one sample interval so they
   read continuously rather than stepping at the telemetry rate. The transmission's direction rides
@@ -302,11 +316,12 @@ tractor puts between the windscreen and the right-hand window:
   can genuinely have its beacon on or its hazards going (`Lights:onStopMotor` re-applies the light
   mask rather than clearing it) and the band is the only place that shows it.
 - **Level Strip** — the compact vertical form of the fill-unit bars: coolant temperature, the
-  transmission's own temperature where Advanced Damage System shows one (any gearbox but a plain manual), then the engine's fuel, DEF and
-  air. The two temperatures are told apart by their glyphs — a thermometer over water, and one over a
-  gear — because the strip is read by icon alone. Each is an open-topped frame — green over the working range, red
-  across
-  the tenth where the gauge is in trouble — with a light, ten-band level standing in it, so where the
+  transmission's own temperature where Advanced Damage System shows one (any gearbox but a plain manual),
+  the work hydraulics' oil where ADS simulates them, then the engine's fuel, DEF and air. The three
+  temperatures are told apart by their glyphs — a thermometer over water, over a gear, and over a drop
+  of oil — because the strip is read by icon alone. Each is an open-topped frame — green over the
+  working range, red across the tenth where the gauge is in trouble (the hydraulic oil's bands are
+  ADS's own, which move with the circuit) — with a light, ten-band level standing in it, so where the
   trouble *starts* is visible before you are in it. Engine gauges only; what's in the hopper changes
   shape as you hitch things up and belongs to the rig-slot tiles, which name it and give figures.
 

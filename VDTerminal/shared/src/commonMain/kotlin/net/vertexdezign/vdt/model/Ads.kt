@@ -33,6 +33,91 @@ data class Ads(
    * CVTs only). Null everywhere else — never a very cold reading.
    */
   val transmissionTemperatur: Temperatur? = null,
+  /** The work hydraulics' instruments (ADS 0.12, mod version 37); null on a machine ADS gives none. */
+  val hydraulics: AdsHydraulics? = null,
+  /** ADS's fuel readout (mod version 37); null on an electric machine or before ADS's first sample. */
+  val fuel: AdsFuel? = null,
+  /**
+   * ADS's reversing-fan lamp (mod version 37): null on a machine without a reversible fan, true while a
+   * blow-out cycle runs. A lamp of its own rather than one of [lamps], because it is not a fault and has
+   * no severity — it says the fan is doing something the driver asked for.
+   */
+  val fanReversal: Boolean? = null,
+)
+
+/**
+ * ADS's three hydraulic instruments, each null on its own when ADS has nothing for it.
+ *
+ * Every threshold travels with its value, as [AdsElectrical.lowBelow] does: ADS rates the pump per
+ * machine and moves the oil's warning point with the circuit, so none of them is a number the terminal
+ * could know.
+ */
+@Serializable
+data class AdsHydraulics(
+  val oil: AdsHydraulicOil? = null,
+  val flow: AdsHydraulicFlow? = null,
+  val pressure: AdsHydraulicPressure? = null,
+)
+
+/**
+ * The hydraulic oil temperature, on the same 20..120 gauge as the coolant, and where ADS's dashboard
+ * turns it orange ([warnAt]) and red ([critAt]) — both "at or above". On a circuit shared with the
+ * transmission this is the transmission oil.
+ */
+@Serializable
+data class AdsHydraulicOil(
+  val temperatur: Temperatur = Temperatur(),
+  val warnAt: Float? = null,
+  val critAt: Float? = null,
+)
+
+/**
+ * Pump flow in l/min: delivered now ([value]), asked for by the functions in use ([demand]) and the
+ * pump's maximum ([max]). [warning] is ADS's own flag, a load-sensing pump close to its maximum.
+ */
+@Serializable
+data class AdsHydraulicFlow(
+  val value: Float = 0f,
+  val demand: Float? = null,
+  val max: Float? = null,
+  val warning: Boolean = false,
+  val unit: String = "",
+) {
+  /** The pump is delivering less than is asked of it — ADS's own 2% margin, so rounding is not short. */
+  val short: Boolean get() = demand != null && value < demand * SHORT_RATIO
+
+  /** More is asked than the pump can ever deliver: something will move slowly however hard it runs. */
+  val overMax: Boolean get() = demand != null && max != null && demand > max
+
+  private companion object {
+    const val SHORT_RATIO = 0.98f
+  }
+}
+
+/** Pump outlet pressure in bar, and the relief pressure it is capped at ([max]). [warning] is ADS's flag. */
+@Serializable
+data class AdsHydraulicPressure(
+  val value: Int = 0,
+  val max: Int? = null,
+  val warning: Boolean = false,
+  val unit: String = "",
+) {
+  /** At the relief pressure: the circuit is blowing off, which is what ADS lights the cell red for. */
+  val atRelief: Boolean get() = max != null && max > 0 && value >= max
+}
+
+/**
+ * ADS's fuel readout: [current] use, its [average] over ADS's window (5 minutes by default), and
+ * [perHectare] while working a field. Each is null while ADS has no figure for it — off the field
+ * there is no per-hectare figure, and before the first sample no average.
+ */
+@Serializable
+data class AdsFuel(
+  val current: Float? = null,
+  val average: Float? = null,
+  val perHectare: Float? = null,
+  val unit: String = "",
+  val areaUnit: String = "",
 )
 
 /**

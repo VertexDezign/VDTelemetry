@@ -381,7 +381,12 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 --     the pressure now and where it is heading, road / field / mixed, the two setpoints, and each axle
 --     while a tractor runs them apart. Absent without the mod. Written to by the setTirePressure
 --     command (command/TirePressureControl.lua).
-VDTelemetry.VERSION = 36
+-- 37: three more of Advanced Damage System's dashboard instruments (0.12): `ads.hydraulics` -- the work
+--     hydraulics' oil temperature with the points ADS warns and goes critical at, flow against demand
+--     and the pump's maximum, pressure against the relief pressure --, `ads.fuel` (litres an hour now
+--     and averaged, litres a hectare while working) and `ads.fanReversal`, the reversing-fan lamp.
+--     Additive.
+VDTelemetry.VERSION = 37
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"
 VDTelemetry.SETTINGS_XML_VERSION = 3
 -- Everything lives under modSettings/<modName>/: the settings XML at its root and the telemetry
