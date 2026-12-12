@@ -695,13 +695,12 @@ on a multiplayer client (2026-12-06), where the capture was taken; recaptured on
   field's read takes. If even that shows in the Diagnostics app, the next steps are a slower round than the
   channel's, or re-reading only after the mod's `grid.protectionRevision` moves.
 - **Both crop-rotation mods at once.** The app stacks the two views; whether anyone runs both is open.
-- **The disease map planes, in game.** Infected fields, disease risk and treatments are built as map planes
-  (`src/integrations/RealisticCropRotationLayers.lua`) from the mod's GitHub source at its 1.1.0.1 tag, but
-  nobody has seen them in game. Check that each lines up with the mod's own map page (the sampler's
-  world-to-cell scaling is the mod's HUD's, untested against a real map), that an outbreak appears after
-  the repaint settles rather than at the next day, and on an MP client, where the infection and risk maps
-  are rebuilt from synced state and the protection maps arrive through the density-map syncer. Then a
-  capture of each plane as a fixture.
+- **The disease map planes, in game.** Infected fields, disease risk and treatments are map planes
+  (`src/integrations/RealisticCropRotationLayers.lua`). Seen on a multiplayer client on a fresh farm
+  (2026-12-12): all three offered, risk drawn as the game draws it, infections and treatments empty as they are
+  in game. Still to see with something on them: an outbreak (lining up with the mod's own page, and appearing once
+  the repaint settles rather than at the next day) and a sprayed treatment (also what the per-frame cover reads
+  need). Then a capture of each plane as a fixture.
 - **A fuller capture** (see "Captures wanted as fixtures").
 
 ## Captures wanted as fixtures
