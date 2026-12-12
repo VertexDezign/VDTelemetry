@@ -191,6 +191,26 @@ class CommandWriterTest {
   }
 
   @Test
+  fun `drops characters XML cannot carry, so one bad value cannot sink the whole file`() {
+    val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
+    val writer = CommandWriter(path)
+    writer.submit(ClientMessage.ClearRealisticRotation(farmlandId = 12))
+    // A control character, a lone surrogate, and a real astral character that must survive.
+    writer.submit(ClientMessage.SetRealisticRotationSlot(farmlandId = 12, year = 1, crop = "WH\u0001EAT\uD800"))
+    writer.submit(ClientMessage.CreateRotation("Mais \uD83C\uDF3D"))
+    val xml = path.readText()
+
+    // The file is what the mod's loader needs above all: well-formed, every command in it readable.
+    val doc = javax.xml.parsers.DocumentBuilderFactory
+      .newInstance()
+      .newDocumentBuilder()
+      .parse(path.toFile())
+    assertEquals(3, doc.getElementsByTagName("command").length)
+    assertTrue(xml.contains("""crop="WHEAT""""), xml)
+    assertTrue(xml.contains("name=\"Mais \uD83C\uDF3D\""), xml)
+  }
+
+  @Test
   fun `xml-escapes the rotation name`() {
     val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
     CommandWriter(path).submit(ClientMessage.CreateRotation("""Heavy & "wet" <soil>"""))

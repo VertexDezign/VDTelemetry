@@ -367,13 +367,38 @@ class CommandWriter(private val path: Path, private val ringSize: Int = 16) {
     """ detail="${esc(task.detail)}" priority="${task.priority}" effort="${task.effort}"""" +
       """ recurMode="${task.recurMode}" n="${task.n}" month="${task.month}""""
 
-  /** XML-escape an attribute value. `&` first so the entities it introduces aren't re-escaped. */
-  private fun esc(value: String): String = value
+  /**
+   * XML-escape an attribute value. `&` first so the entities it introduces aren't re-escaped. Characters
+   * XML 1.0 does not allow at all (control characters, lone surrogates, U+FFFE/U+FFFF) are dropped first:
+   * no escape makes them legal, and one in any attribute makes the whole file unparseable, so the mod
+   * would run none of the commands in it -- not this one, nor any queued beside it.
+   */
+  private fun esc(value: String): String = xmlChars(value)
     .replace("&", "&amp;")
     .replace("<", "&lt;")
     .replace(">", "&gt;")
     .replace("\"", "&quot;")
     .replace("'", "&apos;")
+
+  private fun xmlChars(value: String): String {
+    if (value.all { isXmlChar(it.code) }) return value
+    val out = StringBuilder(value.length)
+    var i = 0
+    while (i < value.length) {
+      val cp = value.codePointAt(i)
+      if (isXmlChar(cp)) out.appendCodePoint(cp)
+      i += Character.charCount(cp)
+    }
+    return out.toString()
+  }
+
+  /** XML 1.0's Char production. A lone surrogate never decodes to a code point in range. */
+  private fun isXmlChar(cp: Int): Boolean = cp == 0x9 ||
+    cp == 0xA ||
+    cp == 0xD ||
+    cp in 0x20..0xD7FF ||
+    cp in 0xE000..0xFFFD ||
+    cp in 0x10000..0x10FFFF
 
   private fun write() {
     path.parent?.createDirectories()
