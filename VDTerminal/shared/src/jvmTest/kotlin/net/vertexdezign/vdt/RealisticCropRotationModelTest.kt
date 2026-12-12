@@ -15,8 +15,8 @@ import kotlin.test.assertTrue
  * `src/integrations/RealisticCropRotation.lua`).
  *
  * One real capture, `examples/json/realisticCropRotation/realisticCropRotation_client.json` (a German
- * game on a multiplayer client, a fresh farm: plans and risk, but no harvest yet, so no history, outbreak
- * or treatment). What it lacks is decoded inline below; what is worth pinning there is the tolerance: a
+ * game on a multiplayer client, a fresh farm: plans, risk and every next-step status, but no harvest yet,
+ * so no history, outbreak or treatment). What it lacks is decoded inline below; what is worth pinning there is the tolerance: a
  * bare field with no plan must decode with empty lists and nulls, not zeroes and placeholder crops.
  */
 class RealisticCropRotationModelTest {
@@ -54,6 +54,13 @@ class RealisticCropRotationModelTest {
     assertEquals(1, f35.risk?.band)
     assertEquals("RUST", f35.risk?.group)
 
+    // A standing crop the plan has no slot for: no next step, the crop it would follow instead.
+    val f49 = assertNotNull(data.field(49))
+    assertEquals("CROP_NOT_IN_PLAN", f49.nextStep?.status)
+    assertEquals("BARLEY", f49.nextStep?.after?.name)
+    assertNull(f49.nextStep?.crop)
+    assertEquals(listOf(true, true, true, false), f49.coverPlan.map { it.isEmpty })
+
     // A bare field without a plan: the planner's own reason, from the history path.
     val f47 = assertNotNull(data.field(47))
     assertNull(f47.crop)
@@ -62,8 +69,12 @@ class RealisticCropRotationModelTest {
     assertEquals("NO_PLAN", f47.nextStep?.status)
     assertEquals(true, f47.nextStep?.fromHistory)
 
-    // Grass with no plan: a crop, no pathogen to speak of.
-    assertEquals(0, data.field(48)?.risk?.band)
+    // Grass with no plan: a crop, no pathogen to speak of, and the grass as what a plan would follow.
+    val f48 = assertNotNull(data.field(48))
+    assertEquals(0, f48.risk?.band)
+    assertEquals("NO_PLAN", f48.nextStep?.status)
+    assertEquals("GRASS", f48.nextStep?.after?.name)
+    assertFalse(f48.nextStep?.fromHistory ?: true)
     assertTrue(data.fields.all { it.history.isEmpty() && it.outbreaks.isEmpty() && it.treatment == null })
   }
 

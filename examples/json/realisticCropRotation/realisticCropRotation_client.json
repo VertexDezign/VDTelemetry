@@ -13,6 +13,14 @@
   ],
   "fields": [
     {
+      "nextStep": {
+        "status": "CROP_NOT_IN_PLAN",
+        "after": {
+          "family": "CEREAL",
+          "name": "WINTERWHEAT",
+          "title": "Winterweizen"
+        }
+      },
       "score": 100,
       "coverPlan": [
         {
@@ -197,6 +205,14 @@
       "name": "Feld 47"
     },
     {
+      "nextStep": {
+        "status": "NO_PLAN",
+        "after": {
+          "family": "FORAGE",
+          "name": "GRASS",
+          "title": "Gras"
+        }
+      },
       "id": 48,
       "risk": {
         "band": 0
@@ -211,7 +227,31 @@
       "name": "Feld 48"
     },
     {
+      "nextStep": {
+        "status": "CROP_NOT_IN_PLAN",
+        "after": {
+          "family": "CEREAL",
+          "name": "BARLEY",
+          "title": "Sommergerste"
+        }
+      },
       "score": 100,
+      "coverPlan": [
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "family": "COVER",
+          "name": "FLOWERINGCATCHCROP",
+          "title": "Blühende Zwischenfrucht"
+        }
+      ],
       "id": 49,
       "risk": {
         "band": 1,
@@ -226,7 +266,7 @@
         "title": "Sommergerste"
       },
       "name": "Feld 49",
-      "plannedResidue": 80,
+      "plannedResidue": 105,
       "plan": [
         {
           "family": "CEREAL",
@@ -300,6 +340,14 @@
       ]
     },
     {
+      "nextStep": {
+        "status": "NO_PLAN",
+        "after": {
+          "family": "FORAGE",
+          "name": "GRASS",
+          "title": "Gras"
+        }
+      },
       "id": 68,
       "risk": {
         "band": 0

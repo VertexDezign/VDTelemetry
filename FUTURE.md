@@ -685,11 +685,10 @@ choice rather than by blocker:
 Built: the `realisticCropRotation.json` channel (per owned field: history, plan, cover plan, grade, next step,
 residue, outbreaks, risk, treatment cover), plan editing, and the mod's view inside the Crop Rotation app, plus its
 grade and outbreaks on the Fields app and the field-info popup. Reading and plan editing validated in singleplayer and
-on a multiplayer client (2026-12-06), where the capture was taken; that capture predates `CROP_NOT_IN_PLAN`, so a
-standing crop the plan does not continue still shows no next step there.
+on a multiplayer client (2026-12-06), where the capture was taken; recaptured on the same client after the repack
+(2026-12-12), which carries `CROP_NOT_IN_PLAN` from the game; the app's advice for it was seen there too.
 
-- **In-game checks.** The `CROP_NOT_IN_PLAN` advice after a repack, and a harvest moving the history at once (the
-  signature) rather than at the next 10 s pass.
+- **In-game check.** A harvest moving the history at once (the signature) rather than at the next 10 s pass.
 - **The treatment-cover cost, measured.** The cover reads (four full-field native passes per field where a
   disease can matter) moved out of the collect into the tick, one field a frame, one round per channel
   interval (`stepCover`), so a frame never pays for more than one field. Still unmeasured: how long one big
@@ -726,8 +725,8 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   client — the hitch's travel and the odometer are both worked out locally on a client (see `vehicle/Hitch.lua` and
   `VehicleExporter.collectOdometer`), so the two files are the check that they agree.
 - **FS25_RealisticCropRotation**, `realisticCropRotation.json` version 1. The committed client capture is a fresh
-  farm: plans, grades and risk, but no history, outbreak or treatment, and it predates `CROP_NOT_IN_PLAN`; those are
-  inline JSON in `RealisticCropRotationModelTest` meanwhile. Wanted: a farm with a harvested history and a crop with
+  farm: plans, grades, risk and every next-step status, but no history, outbreak or treatment; those are inline JSON
+  in `RealisticCropRotationModelTest` meanwhile. Wanted: a farm with a harvested history and a crop with
   an outbreak and a sprayed treatment, on the host as well, since everything is synced and the two should agree.
 - **Other players on the map (#176)**, `mapVehicles.json` version 2, unseen in game and covered by inline JSON in
   `MapVehiclesModelTest.parsesOtherPlayers` meanwhile. Wanted from a multiplayer session with one other player on foot
