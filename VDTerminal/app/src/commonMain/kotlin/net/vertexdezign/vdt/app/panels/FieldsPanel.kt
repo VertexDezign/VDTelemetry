@@ -65,6 +65,7 @@ import net.vertexdezign.vdt.model.FieldStatuses
 import net.vertexdezign.vdt.model.LayerKind
 import net.vertexdezign.vdt.model.MapData
 import net.vertexdezign.vdt.model.MissionsData
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.TaskListData
 import kotlin.math.roundToInt
 
@@ -107,6 +108,7 @@ fun FieldsPanel(
   calendar: CropCalendarData?,
   playerFarmId: Int?,
   modifier: Modifier = Modifier,
+  realistic: RealisticCropRotationData? = null,
   onShowOnMap: (Float, Float) -> Unit = { _, _ -> },
   onCommand: (ClientMessage) -> Unit = {},
 ) {
@@ -121,8 +123,8 @@ fun FieldsPanel(
   val s = strings.fields
 
   Panel(title = strings.apps.fields, icon = Icons.Filled.Grass, modifier = modifier) {
-    val rows = remember(map, info, status, missions, tasks, playerFarmId) {
-      fieldRows(map, info, status, missions, tasks, playerFarmId)
+    val rows = remember(map, info, status, missions, tasks, playerFarmId, realistic) {
+      fieldRows(map, info, status, missions, tasks, playerFarmId, realistic)
     }
     when {
       map == null -> Centered(s.waitingMap)
@@ -453,6 +455,17 @@ internal fun fieldBadges(strings: Strings, row: FieldRow): List<String> = buildL
   // The count, not the tasks: a row is scanned, and three task names would push everything else off
   // it. What it has to answer is "is this one already on the list".
   if (row.tasks.isNotEmpty()) add(s.badgeTasks(row.tasks.size))
+  // FS25_RealisticCropRotation: a disease damaging the crop, or a pressure high enough that the mod
+  // would advise spraying ahead of one. Its plan grade stays in the detail — a row is for what needs
+  // doing, and a "Good" plan needs nothing.
+  row.realistic?.let { field ->
+    val r = strings.realisticRotation
+    val worst = field.outbreaks.maxByOrNull { it.severity }
+    when {
+      worst != null -> add(r.outbreakShort(worst.title.ifBlank { worst.group }).uppercase())
+      (field.risk?.band ?: 0) >= 2 -> add(r.riskBadge(field.risk?.band ?: 0).uppercase())
+    }
+  }
 }
 
 @Composable
@@ -664,6 +677,24 @@ private fun FieldDetail(
         if (calendar?.isSeasonal == false && suggestions.any { it.type == FieldTaskType.SOW }) {
           Text(s.noSowingWindow, color = VdtColors.DarkGray, fontSize = 10.sp)
         }
+      }
+    }
+
+    row.realistic?.let { field ->
+      val r = strings.realisticRotation
+      DetailSection(s.sectionRotation) {
+        val advice = adviceFor(strings, field)
+        DetailLine(r.plan, gradeLabel(strings, field))
+        field.history.firstOrNull()?.let { DetailLine(s.lastCrop, it.title.ifBlank { it.name }) }
+        field.history.getOrNull(1)?.let { DetailLine(s.beforeThat, it.title.ifBlank { it.name }) }
+        field.outbreaks.forEach { DetailLine(it.title.ifBlank { it.group }, r.severity(it.severity)) }
+        field.risk?.takeIf { it.band > 0 }?.let {
+          DetailLine(
+            r.riskTitle,
+            r.risk(it.band) + it.title?.let { t -> " ($t)" }.orEmpty(),
+          )
+        }
+        Text("${advice.title}: ${advice.text}", color = VdtColors.TextDark, fontSize = 11.sp)
       }
     }
 

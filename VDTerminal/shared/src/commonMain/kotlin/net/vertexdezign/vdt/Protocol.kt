@@ -21,6 +21,7 @@ import net.vertexdezign.vdt.model.MapVehiclesData
 import net.vertexdezign.vdt.model.MissionsData
 import net.vertexdezign.vdt.model.PricesData
 import net.vertexdezign.vdt.model.ProductionData
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.StorageData
 import net.vertexdezign.vdt.model.TaskListData
 import net.vertexdezign.vdt.model.VdtData
@@ -68,6 +69,14 @@ sealed interface ServerMessage {
   @Serializable
   @SerialName("cropRotation")
   data class CropRotation(val data: CropRotationData? = null) : ServerMessage
+
+  /**
+   * The optional FS25_RealisticCropRotation channel (`realisticCropRotation.json`), per-field rotation
+   * state. [data] is null when the mod isn't installed, as for [CropRotation].
+   */
+  @Serializable
+  @SerialName("realisticCropRotation")
+  data class RealisticCropRotation(val data: RealisticCropRotationData? = null) : ServerMessage
 
   /**
    * The map overlay channel (POIs + fields, `map.json`). Event-driven like [TaskList], hence a
@@ -739,6 +748,28 @@ sealed interface ClientMessage {
   @Serializable
   @SerialName("deleteRotation")
   data class DeleteRotation(val rotationIndex: Int) : ClientMessage
+
+  // ---- FS25_RealisticCropRotation write-back. Through the mod's own plan event (a client) or its
+  // manager plus that event's broadcast (the host); the mod validates the crop, and ownership of the
+  // farmland is checked mod-side before anything is sent. ----
+
+  /**
+   * Set [year] (1-4) of farmland [farmlandId]'s plan — the cover-crop plan when [cover] — to [crop], the
+   * mod's crop key as the channel exports it; an empty [crop] clears the slot. Absolute (idempotent).
+   */
+  @Serializable
+  @SerialName("setRealisticRotationSlot")
+  data class SetRealisticRotationSlot(
+    val farmlandId: Int,
+    val year: Int,
+    val crop: String,
+    val cover: Boolean = false,
+  ) : ClientMessage
+
+  /** Clear farmland [farmlandId]'s plan and cover plan. */
+  @Serializable
+  @SerialName("clearRealisticRotation")
+  data class ClearRealisticRotation(val farmlandId: Int) : ClientMessage
 
   // ---- Production write-back (production app). Both drive the base-game ProductionPoint setters
   // via their MP events, so they run with no current vehicle (requiresVehicle = false mod-side).

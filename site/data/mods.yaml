@@ -60,6 +60,11 @@
       what:
         en: the rotation planner
         de: der Fruchtfolgeplaner
+    - name: Realistic Crop Rotation
+      url: https://www.farming-simulator.com/mod.php?mod_id=370461&title=fs2025
+      what:
+        en: field history, diseases, a per-field plan and the disease map
+        de: Feldhistorie, Krankheiten, ein Plan je Feld und die Krankheitskarte
     - name: Task List
       url: https://www.farming-simulator.com/mod.php?mod_id=312938&title=fs2025
       what:

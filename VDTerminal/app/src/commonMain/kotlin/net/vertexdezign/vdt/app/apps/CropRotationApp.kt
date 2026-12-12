@@ -12,18 +12,24 @@ import net.vertexdezign.vdt.app.state.LocalVdtStore
 import net.vertexdezign.vdt.app.widgets.CropRotationWidget
 import net.vertexdezign.vdt.app.widgets.Widget
 
-/** FS25_CropRotation planner. Full page fills the screen; also provides the crop-rotation tile. */
+/**
+ * Crop rotation: FS25_CropRotation's planner or FS25_RealisticCropRotation's per-field rotations,
+ * whichever is installed (see [CropRotationWidget]). Full page fills the screen; also the tile.
+ */
 object CropRotationApp : VdtApp {
   override val id = "cropRotation"
   override fun title(strings: Strings) = strings.apps.cropRotation
   override val icon: ImageVector = Icons.Filled.Grass
   override val widgets: List<Widget> = listOf(CropRotationWidget)
 
-  // Same mod-not-installed contract as the task list: a null channel means the mod is absent.
+  // Same mod-not-installed contract as the task list: a null channel means the mod is absent. Either
+  // rotation mod makes the app available; both flows are read every time (see availableApps).
   @Composable
   override fun isAvailable(): Boolean {
-    val cropRotation by LocalVdtStore.current.cropRotation.collectAsState()
-    return cropRotation != null
+    val store = LocalVdtStore.current
+    val cropRotation by store.cropRotation.collectAsState()
+    val realistic by store.realisticCropRotation.collectAsState()
+    return cropRotation != null || realistic != null
   }
 
   @Composable

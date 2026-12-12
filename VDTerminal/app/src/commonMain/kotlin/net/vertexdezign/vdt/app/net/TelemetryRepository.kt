@@ -33,6 +33,7 @@ import net.vertexdezign.vdt.model.MapVehiclesData
 import net.vertexdezign.vdt.model.MissionsData
 import net.vertexdezign.vdt.model.PricesData
 import net.vertexdezign.vdt.model.ProductionData
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.StorageData
 import net.vertexdezign.vdt.model.TaskListData
 import net.vertexdezign.vdt.model.VdtData
@@ -94,6 +95,10 @@ class TelemetryRepository(private val scope: CoroutineScope, private val wsUrl: 
   // as taskList, on its own event-driven cadence.
   private val _cropRotation = MutableStateFlow<CropRotationData?>(null)
   val cropRotation: StateFlow<CropRotationData?> = _cropRotation.asStateFlow()
+
+  // Optional FS25_RealisticCropRotation channel; the same contract again.
+  private val _realisticCropRotation = MutableStateFlow<RealisticCropRotationData?>(null)
+  val realisticCropRotation: StateFlow<RealisticCropRotationData?> = _realisticCropRotation.asStateFlow()
 
   // Map overlay channel (POIs + fields); null while map.json is absent (no data yet / export off) —
   // the server broadcasts that null so the overlays clear instead of freezing at the last state.
@@ -286,6 +291,10 @@ class TelemetryRepository(private val scope: CoroutineScope, private val wsUrl: 
 
                     is ServerMessage.CropRotation -> {
                       _cropRotation.value = msg.data
+                    }
+
+                    is ServerMessage.RealisticCropRotation -> {
+                      _realisticCropRotation.value = msg.data
                     }
 
                     is ServerMessage.MapUpdate -> {

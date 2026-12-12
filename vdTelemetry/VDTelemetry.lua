@@ -68,6 +68,10 @@ local sourceFiles = {
   -- Precision Farming detection (shared gate; sourced before the collectors that read it —
   -- MapLayers + FieldInfo suppress the fertilizer/lime data PF supersedes)
   "src/integrations/PrecisionFarming.lua",
+  -- FS25_RealisticCropRotation's disease map, the other provider of extra MapLayers planes: sourced
+  -- before MapLayers, which appends every provider's planes when it loads. Its per-field channel
+  -- (RealisticCropRotation.lua, with the integrations below) is separate.
+  "src/integrations/RealisticCropRotationLayers.lua",
   -- Map channels: base-game POIs + fields (event-driven), vehicle markers (own interval), and the
   -- ground-layer raster (own sweep cadence); all self-register into the registry above, and both
   -- MapVehicles and MapLayers reuse MapExporter's normalization/world-size helpers
@@ -127,6 +131,9 @@ local sourceFiles = {
   "src/integrations/registry.lua",
   "src/integrations/TaskList.lua",
   "src/integrations/CropRotation.lua",
+  -- FS25_RealisticCropRotation's per-field rotation channel; the second crop-rotation mod, unrelated to
+  -- FS25_CropRotation above beyond the app that shows both.
+  "src/integrations/RealisticCropRotation.lua",
   -- Enhanced Loan System detection. The finance channel asks it at *runtime* whether the base-game
   -- loan has been replaced, so its position relative to that collector does not matter.
   "src/integrations/EnhancedLoanSystem.lua",
@@ -182,6 +189,7 @@ local sourceFiles = {
   "src/command/GpsControl.lua",
   "src/command/TaskListControl.lua",
   "src/command/CropRotationControl.lua",
+  "src/command/RealisticCropRotationControl.lua",
   -- Productions write-back (line on/off + output mode); depends on ProductionExporter (own-farm +
   -- id helpers) sourced with the collectors above
   "src/command/ProductionControl.lua",

@@ -41,4 +41,5 @@ private val DE_CHANNELS =
     "invoices.json" to "Rechnungen",
     "taskList.json" to "Aufgabenliste",
     "cropRotation.json" to "Fruchtfolge",
+    "realisticCropRotation.json" to "Fruchtfolge (Realistic Crop Rotation)",
   )

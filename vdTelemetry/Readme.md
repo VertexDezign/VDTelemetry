@@ -45,7 +45,7 @@ data actually changes — and none of them rides the 100 ms tick.
 | `vdTelemetry.json` | vehicle + environment (core) | every interval |
 | `map.json` | map overlay: POIs + fields + farms (core, `src/collect/MapExporter.lua`) | on farmland/placeable/farm change |
 | `mapVehicles.json` | vehicle + other-player markers (core, `src/collect/MapVehiclesExporter.lua`) | own interval (1 s) |
-| `mapLayers/` | ground layers: `index.json` (catalogue) + one raster file per plane — crops/growth/soil (core, `src/collect/MapLayersExporter.lua`) | own sweep cadence, per plane |
+| `mapLayers/` | ground layers: `index.json` (catalogue) + one raster file per plane — crops/growth/soil (core, `src/collect/MapLayersExporter.lua`), plus Precision Farming's and Realistic Crop Rotation's maps when installed | own sweep cadence, per plane |
 | `gpsCourse.json` | the steering assist's guidance lines for the field being driven (core, `src/collect/GpsCourseExporter.lua`) | when the course itself changes (polled) |
 | `production.json` | own farm's production points + factories (core, `src/collect/ProductionExporter.lua`) | own interval (2 s) |
 | `storage.json` | own farm's holding outside its productions: standalone silos + object storages, plus silage bunkers and the loose bales/pallets lying around (core, `src/collect/StorageExporter.lua`) | own interval (2 s) |
@@ -60,6 +60,7 @@ data actually changes — and none of them rides the 100 ms tick.
 | `autoDrive.json` | [FS25_AutoDrive](https://github.com/Stephan-S/FS25_AutoDrive) — the route network's destinations | on marker change (AutoDrive's own destination listener) |
 | `taskList.json` | [FS25_TaskList](https://www.farming-simulator.com/mod.php?mod_id=312938&title=fs2025) | on task/group change |
 | `cropRotation.json` | [FS25_CropRotation](https://www.farming-simulator.com/mod.php?mod_id=347316&title=fs2025) | on planner change |
+| `realisticCropRotation.json` | [FS25_RealisticCropRotation](https://www.farming-simulator.com/mod.php?mod_id=370461&title=fs2025) — per field: history, plan, diseases, treatment | on plan / history change + 10 s |
 | `invoices.json` | [FS25_Invoices](https://github.com/Squallqt/FS25_Invoices) | on invoice or player-farm change |
 
 Each channel file carries its **own `version`**, evolving independently of the telemetry one. The
@@ -119,6 +120,15 @@ yield and seed rate, the five PF shows in its own map selector, each labelled an
 does. They are ordinary planes from there on: one file each, their own legend, and the same
 subscription gate, so they cost nothing until you select one. Without PF they aren't offered at all.
 (The base-game fertilizer + lime soil layers stay suppressed under PF, as before — PF supersedes them.)
+
+**With FS25_RealisticCropRotation installed, its disease map becomes three planes** — infected fields
+(which pathogen, where the mod paints its outbreak), disease risk (each field's band, low to high) and
+treatments (fungicide, nematicide, or both), named as the mod's own map page names them. The pathogens
+keep the mod's colours and its colour-blind palette; risk and treatment get colours of our own that step
+in brightness, because the mod's differ by hue alone. The mod repaints these maps on its own schedule
+(outbreaks field by field after a day change, the risk bands at a period change), so the sweep also
+watches the mod's repaint counters and resweeps once a repaint has settled
+(`src/integrations/RealisticCropRotationLayers.lua`).
 
 **Only what someone is looking at is sampled.** VDTerminal tells the mod which planes its dashboards
 are currently showing, and the sweep classifies, encodes and writes those alone — a dashboard shows one
@@ -308,6 +318,7 @@ leftover `commands.xml` on load, so stale commands never fire at session start.
         <channel id="finance" enabled="true" intervalMs="5000"/>
         <channel id="taskList" enabled="true"/>
         <channel id="cropRotation" enabled="true"/>
+        <channel id="realisticCropRotation" enabled="true" intervalMs="10000"/>
         <channel id="invoices" enabled="true"/>
         <channel id="fieldInfo" enabled="true" intervalMs="30000"/>
         <channel id="prices" enabled="true" intervalMs="30000"/>
@@ -440,6 +451,20 @@ version renames costs you that panel, never a Lua error.
   % the game shows. **Read and write:** VDTerminal can edit a plan's crops and catch crops, add/remove
   slots, and create/delete plans, again through the mod's own event wrappers
   (`src/command/CropRotationControl.lua`).
+* [FS25_RealisticCropRotation](https://www.farming-simulator.com/mod.php?mod_id=370461&title=fs2025) `1.1.0.1`
+  ([source](https://github.com/Squallqt/FS25_RealisticCropRotation)) — a different crop-rotation mod,
+  which keeps everything **per field**: the crop history, a four-year plan and cover-crop plan, diseases
+  and the treatments against them. In its own `realisticCropRotation.json`
+  channel (`src/integrations/RealisticCropRotation.lua`), one record per field the farm owns: the
+  history, both plans with the mod's grade and score, the next step and what it conflicts with, the
+  nitrogen the legumes return, visible outbreaks, the worst disease pressure on the standing crop, and how
+  much of the field fungicide and nematicide cover. The grade, the conflicts and the residue come from the
+  mod's own menu page, so the rules are the mod's rather than a copy. Its **disease map** — infected
+  fields, disease risk, treatments — becomes three ground-layer planes
+  (`src/integrations/RealisticCropRotationLayers.lua`). **Read and write:** VDTerminal can
+  set or clear one year of either plan, and clear a field's plan, through the mod's own
+  `RCRPlanUpdateEvent` from a multiplayer client and its manager on the host
+  (`src/command/RealisticCropRotationControl.lua`).
 * [FS25_EnhancedLoanSystem](https://www.farming-simulator.com/mod.php?mod_id=314906&title=fs2025)
   `1.0.0.0` — **replaces** the base-game loan with annuity loans, so its presence suppresses the
   base-game loan block on the finance channel and adds an `enhancedLoans` block in its place

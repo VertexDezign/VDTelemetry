@@ -680,6 +680,29 @@ choice rather than by blocker:
 - **The web manifest's description** is English; it is only read when the app is installed.
 - **A capture with `environment.language`** for the fixtures (see "Captures wanted as fixtures").
 
+## Realistic Crop Rotation, what it left
+
+Built: the `realisticCropRotation.json` channel (per owned field: history, plan, cover plan, grade, next step,
+residue, outbreaks, risk, treatment cover), plan editing, and the mod's view inside the Crop Rotation app, plus its
+grade and outbreaks on the Fields app and the field-info popup. Reading and plan editing validated in singleplayer and
+on a multiplayer client (2026-12-06), where the capture was taken; recaptured on the same client after the repack
+(2026-12-12), which carries `CROP_NOT_IN_PLAN` from the game; the app's advice for it was seen there too.
+
+- **In-game check.** A harvest moving the history at once (the signature) rather than at the next 10 s pass.
+- **The treatment-cover cost, measured.** The cover reads (four full-field native passes per field where a
+  disease can matter) moved out of the collect into the tick, one field a frame, one round per channel
+  interval (`stepCover`), so a frame never pays for more than one field. Still unmeasured: how long one big
+  field's read takes. If even that shows in the Diagnostics app, the next steps are a slower round than the
+  channel's, or re-reading only after the mod's `grid.protectionRevision` moves.
+- **Both crop-rotation mods at once.** The app stacks the two views; whether anyone runs both is open.
+- **The disease map planes, in game.** Infected fields, disease risk and treatments are map planes
+  (`src/integrations/RealisticCropRotationLayers.lua`). Seen on a multiplayer client on a fresh farm
+  (2026-12-12): all three offered, risk drawn as the game draws it, infections and treatments empty as they are
+  in game. Still to see with something on them: an outbreak (lining up with the mod's own page, and appearing once
+  the repaint settles rather than at the next day) and a sprayed treatment (also what the per-frame cover reads
+  need). Then a capture of each plane as a fixture.
+- **A fuller capture** (see "Captures wanted as fixtures").
+
 ## Captures wanted as fixtures
 
 The work aspects are still tested synthetically, because none of the committed captures contains a machine that has
@@ -700,6 +723,10 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer
   client — the hitch's travel and the odometer are both worked out locally on a client (see `vehicle/Hitch.lua` and
   `VehicleExporter.collectOdometer`), so the two files are the check that they agree.
+- **FS25_RealisticCropRotation**, `realisticCropRotation.json` version 1. The committed client capture is a fresh
+  farm: plans, grades, risk and every next-step status, but no history, outbreak or treatment; those are inline JSON
+  in `RealisticCropRotationModelTest` meanwhile. Wanted: a farm with a harvested history and a crop with
+  an outbreak and a sprayed treatment, on the host as well, since everything is synced and the two should agree.
 - **Other players on the map (#176)**, `mapVehicles.json` version 2, unseen in game and covered by inline JSON in
   `MapVehiclesModelTest.parsesOtherPlayers` meanwhile. Wanted from a multiplayer session with one other player on foot
   and one in a vehicle (ideally a passenger too), taken **on a client**: what is to confirm is that a remote player's

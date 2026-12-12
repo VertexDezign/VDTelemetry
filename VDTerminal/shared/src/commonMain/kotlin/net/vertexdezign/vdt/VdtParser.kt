@@ -17,6 +17,7 @@ import net.vertexdezign.vdt.model.MapVehiclesData
 import net.vertexdezign.vdt.model.MissionsData
 import net.vertexdezign.vdt.model.PricesData
 import net.vertexdezign.vdt.model.ProductionData
+import net.vertexdezign.vdt.model.RealisticCropRotationData
 import net.vertexdezign.vdt.model.StorageData
 import net.vertexdezign.vdt.model.TaskListData
 import net.vertexdezign.vdt.model.VdtData
@@ -47,6 +48,10 @@ object VdtParser {
 
   /** Parse the optional `cropRotation.json` channel (FS25_CropRotation) into [CropRotationData]. */
   fun parseCropRotation(text: String): CropRotationData = json.decodeFromString(CropRotationData.serializer(), text)
+
+  /** Parse the optional `realisticCropRotation.json` channel (FS25_RealisticCropRotation). */
+  fun parseRealisticCropRotation(text: String): RealisticCropRotationData =
+    json.decodeFromString(RealisticCropRotationData.serializer(), text)
 
   /** Parse the `map.json` channel (map overlay: POIs + fields) into [MapData]. */
   fun parseMap(text: String): MapData = json.decodeFromString(MapData.serializer(), text)

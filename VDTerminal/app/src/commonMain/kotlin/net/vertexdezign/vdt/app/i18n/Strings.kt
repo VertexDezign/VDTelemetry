@@ -39,6 +39,7 @@ interface Strings {
   val market: MarketStrings
   val tasks: TasksStrings
   val rotation: RotationStrings
+  val realisticRotation: RealisticRotationStrings
   val fields: FieldsStrings
   val autoDrive: AutoDriveStrings
   val tirePressure: TirePressureStrings

@@ -1,6 +1,8 @@
 package net.vertexdezign.vdt.app.widgets
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -42,6 +44,7 @@ import net.vertexdezign.vdt.app.panels.LoaderPanel
 import net.vertexdezign.vdt.app.panels.MapPanel
 import net.vertexdezign.vdt.app.panels.MissionsSummary
 import net.vertexdezign.vdt.app.panels.Navigation
+import net.vertexdezign.vdt.app.panels.RealisticRotationPanel
 import net.vertexdezign.vdt.app.panels.RigSlot
 import net.vertexdezign.vdt.app.panels.RigSlotPanel
 import net.vertexdezign.vdt.app.panels.TaskListPanel
@@ -108,6 +111,7 @@ object MapWidget : Widget {
     val mapVehicles by store.mapVehicles.collectAsState()
     val mapLayers by store.mapLayers.collectAsState()
     val fieldInfo by store.fieldInfo.collectAsState()
+    val realisticRotation by store.realisticCropRotation.collectAsState()
     val gpsCourse by store.gpsCourse.collectAsState()
     val courseProgress by store.courseProgress.collectAsState()
     val missions by store.missions.collectAsState()
@@ -129,6 +133,7 @@ object MapWidget : Widget {
       mapData = mapData,
       mapVehicles = mapVehicles,
       fieldInfo = fieldInfo,
+      realisticRotation = realisticRotation,
       mapLayerUrl = store.mapLayerUrl,
       coverageResetUrl = store.coverageResetUrl,
       mapLayers = mapLayers,
@@ -465,7 +470,11 @@ object InvoicesWidget : Widget {
   }
 }
 
-/** FS25_CropRotation planner (its own channel); the panel renders its own empty state. */
+/**
+ * Crop rotation, from whichever of the two rotation mods is installed: FS25_CropRotation's named plans,
+ * or FS25_RealisticCropRotation's per-field rotations. Each has its own channel; with neither, the
+ * classic panel renders its "not installed" state, and with both (an unusual farm) they share the tile.
+ */
 object CropRotationWidget : Widget {
   override val id = "cropRotation"
   override fun title(strings: Strings) = strings.apps.cropRotation
@@ -475,7 +484,17 @@ object CropRotationWidget : Widget {
   override fun Content(modifier: Modifier, config: WidgetConfig) {
     val store = LocalVdtStore.current
     val cropRotation by store.cropRotation.collectAsState()
-    CropRotationPanel(cropRotation, modifier, onCommand = store.onCommand)
+    val realistic by store.realisticCropRotation.collectAsState()
+    when {
+      realistic == null -> CropRotationPanel(cropRotation, modifier, onCommand = store.onCommand)
+
+      cropRotation == null -> RealisticRotationPanel(realistic, modifier, onCommand = store.onCommand)
+
+      else -> Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RealisticRotationPanel(realistic, Modifier.weight(1f), onCommand = store.onCommand)
+        CropRotationPanel(cropRotation, Modifier.weight(1f), onCommand = store.onCommand)
+      }
+    }
   }
 }
 

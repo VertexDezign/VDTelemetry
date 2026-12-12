@@ -87,14 +87,25 @@ VDT.MapLayers.LAYERS = {
   { id = "soil", labelKey = "ui_mapOverviewSoil", labelFallback = "Soil" },
 }
 
--- Precision Farming's own value maps, appended as further planes (see integrations/PrecisionFarming).
--- They are ordinary entries from here on: the same files, channels, dirty tracking, subscription gate
--- and legends -- the only difference is that each carries a `pf` descriptor, which is what says how to
--- sample it and where its label and legend come from. Registered unconditionally (registration happens
--- at load, long before the mission knows whether PF is installed); an entry whose value map isn't
--- there is simply never offered by the catalogue and never swept.
-for _, pfLayer in ipairs(VDT.PrecisionFarming.LAYERS) do
-  VDT.MapLayers.LAYERS[#VDT.MapLayers.LAYERS + 1] = { id = pfLayer.id, pf = pfLayer }
+-- Other mods' own maps, appended as further planes: Precision Farming's value maps (see
+-- integrations/PrecisionFarming) and FS25_RealisticCropRotation's disease map (see
+-- integrations/RealisticCropRotationLayers). They are ordinary entries from here on: the same files,
+-- channels, dirty tracking, subscription gate and legends -- the only difference is that each carries
+-- a `provider` (the integration) and its `def`, which is what says how to sample it and where its label
+-- and legend come from. A provider answers, per def:
+--   isLayerAvailable(def)          the map is there to be read on this save
+--   layerLabel(def)                the name the mod's own map selector gives it
+--   resolveLayer(def, colorBlind)  { sample = fun(x, z): number, legend = { [v] = { label, color } } }
+--   revision(def)                  optional: a value that changes when the mod repaints the map, for a
+--                                  map that changes on the mod's own schedule (see maybeWatchRevisions)
+-- Registered unconditionally (registration happens at load, long before the mission knows which mods
+-- are installed); an entry whose map isn't there is simply never offered by the catalogue and never
+-- swept.
+VDT.MapLayers.PROVIDERS = { VDT.PrecisionFarming, VDT.RealisticCropRotationLayers }
+for _, provider in ipairs(VDT.MapLayers.PROVIDERS) do
+  for _, def in ipairs(provider.LAYERS) do
+    VDT.MapLayers.LAYERS[#VDT.MapLayers.LAYERS + 1] = { id = def.id, provider = provider, def = def }
+  end
 end
 
 -- The game's own overlay base resolution (MapOverlayGenerator.OVERLAY_RESOLUTION.FOLIAGE_STATE) --
@@ -132,6 +143,15 @@ VDT.MapLayers.AUDIT_INTERVAL_MS = 10000
 VDT.MapLayers.AUDIT_CELLS = 256
 VDT.MapLayers.AUDIT_BACKOFF_MS = 30000
 
+-- A plane whose mod repaints it on the mod's own schedule (a provider with `revision`, see PROVIDERS)
+-- is checked this often for a new revision, and resweeps once the revision has stood still for SETTLE.
+-- The settle is what keeps a burst of repaints -- an outbreak painted field by field over the frames
+-- after a day change, a sprayer painting cover all the way across a field -- down to one sweep after
+-- it, rather than a sweep per repaint; the vehicle patch keeps the overlay fresh under the sprayer
+-- meanwhile.
+VDT.MapLayers.REVISION_POLL_MS = 2000
+VDT.MapLayers.REVISION_SETTLE_MS = 6000
+
 -- Mutable state, on the table so specs can reset it (see MapVehicles.timerMs).
 VDT.MapLayers.sweep = nil -- in-progress sweep context, nil when idle
 -- A resweep is wanted. True on startup so the first available tick populates the channel; re-armed by
@@ -158,6 +178,10 @@ VDT.MapLayers.patchTimerMs = 0
 -- Accumulates dt toward AUDIT_INTERVAL_MS. Driven to a negative value after an audit trips, which is
 -- how AUDIT_BACKOFF_MS is spent (see maybeAudit).
 VDT.MapLayers.auditTimerMs = 0
+-- Accumulates dt toward REVISION_POLL_MS. revisionQuietMs is nil while no repaint is pending, else how
+-- long the revisions have stood still since the last one moved (see maybeWatchRevisions).
+VDT.MapLayers.revisionTimerMs = 0
+VDT.MapLayers.revisionQuietMs = nil
 
 -- Largest value a cell can carry: one byte per cell on the wire (see encodeRow).
 local MAX_WIRE_VALUE = 255
@@ -413,8 +437,8 @@ end
 ---@param layer table an entry of VDT.MapLayers.LAYERS
 ---@return string
 local function layerLabel(layer)
-  if layer.pf ~= nil then
-    return VDT.PrecisionFarming.layerLabel(layer.pf)
+  if layer.provider ~= nil then
+    return layer.provider.layerLabel(layer.def)
   end
   local text = l10nText(layer.labelKey, layer.labelFallback)
   if layer.labelFormat then
@@ -424,12 +448,12 @@ local function layerLabel(layer)
   return (string.gsub(text, "^%s*(.-)%s*$", "%1"))
 end
 
----Whether this plane can be sampled on this map at all. Base-game planes always can; a Precision
----Farming plane only when PF is installed and has built its value map for this save.
+---Whether this plane can be sampled on this map at all. Base-game planes always can; another mod's
+---plane only when that mod is installed and has built its map for this save.
 ---@param layer table an entry of VDT.MapLayers.LAYERS
 ---@return boolean
 local function layerAvailable(layer)
-  return layer.pf == nil or VDT.PrecisionFarming.isLayerAvailable(layer.pf)
+  return layer.provider == nil or layer.provider.isLayerAvailable(layer.def)
 end
 
 -- Precomputed 2-char hex for every byte value, for encodeRow. The `% 256` at the call site is a
@@ -932,19 +956,21 @@ local function newLayerTables()
   return t
 end
 
----Resolve the Precision Farming planes this sweep wants into samplers, bound to the row buffers and
----legend maps they write. Once per sweep, so PF's internals are looked up (and its legend tables
----walked) once rather than per cell.
+---Resolve the other mods' planes this sweep wants into samplers, bound to the row buffers and legend
+---maps they write. Once per sweep, so the mod's internals are looked up (and its legend tables walked)
+---once rather than per cell.
 ---@param ctx table the sweep context being built
----@return table[] { id, sample, buf, rows, seen, legend } per wanted, available PF plane
-local function resolvePfLayers(ctx)
+---@return table[] { id, provider, def, sample, buf, rows, seen, legend } per wanted, available plane
+local function resolveProvidedLayers(ctx)
   local resolved = {}
   for _, layer in ipairs(VDT.MapLayers.LAYERS) do
-    if layer.pf ~= nil and ctx.wanted[layer.id] then
-      local built = VDT.PrecisionFarming.resolveLayer(layer.pf, ctx.colorBlind)
+    if layer.provider ~= nil and ctx.wanted[layer.id] then
+      local built = layer.provider.resolveLayer(layer.def, ctx.colorBlind)
       if built ~= nil then
         resolved[#resolved + 1] = {
           id = layer.id,
+          provider = layer.provider,
+          def = layer.def,
           sample = built.sample,
           legend = built.legend,
           buf = ctx.buf[layer.id],
@@ -957,35 +983,47 @@ local function resolvePfLayers(ctx)
   return resolved
 end
 
----One cell's value for a PF plane: read, clamped to what a row can carry, with anything unreadable
----degrading to "no data" rather than throwing. Also records the value's legend entry on first sight,
----which is what marks it `present` in the legend -- same rule as every other plane.
----@param pf table an entry from resolvePfLayers
+---One cell's value for another mod's plane: read, clamped to what a row can carry, with anything
+---unreadable degrading to "no data" rather than throwing. Also records the value's legend entry on
+---first sight, which is what marks it `present` in the legend -- same rule as every other plane.
+---@param plane table an entry from resolveProvidedLayers
 ---@param x number world x
 ---@param z number world z
 ---@return number
-local function samplePf(pf, x, z)
-  local value = pf.sample(x, z)
+local function sampleProvided(plane, x, z)
+  local value = plane.sample(x, z)
   if type(value) ~= "number" then
     return 0
   end
   value = math.min(math.max(math.floor(value), 0), MAX_WIRE_VALUE)
-  if value ~= 0 and pf.seen[value] == nil then
-    local entry = pf.legend[value]
+  if value ~= 0 and plane.seen[value] == nil then
+    local entry = plane.legend[value]
     local color = entry ~= nil and entry.color or nil
-    -- No `kind`, deliberately. LEGEND_KIND names the states a FIELD can be in; a PF plane is a
-    -- measurement -- pH, kg N/ha, a yield potential, a seed rate -- where the meaning is the number
-    -- itself and the useful grouping is the scale, not a handful of buckets we would have to invent.
-    -- A consumer reads `v` and `label` here, which is what PF's own overview does.
-    pf.seen[value] = {
+    -- No `kind`, deliberately. LEGEND_KIND names the states a FIELD can be in; another mod's plane
+    -- speaks that mod's vocabulary -- a PF measurement (pH, kg N/ha, a yield potential, a seed rate)
+    -- whose meaning is the number itself, a pathogen, a risk band -- not buckets we would have to
+    -- invent. A consumer reads `v` and `label` here, which is what the mod's own overview does.
+    plane.seen[value] = {
       v = value,
-      -- A value with no legend entry is data PF knows and we don't (a soil mod's extra type, say):
+      -- A value with no legend entry is data the mod knows and we don't (a soil mod's extra type, say):
       -- exported so the raster stays honest, labelled so it is visibly unnamed rather than absent.
       label = entry ~= nil and entry.label or "?",
       color = type(color) == "table" and #color >= 3 and hex(color) or nil,
     }
   end
   return value
+end
+
+---The mod's repaint counter for a plane, or nil when its provider keeps none (or the read failed).
+---@param plane table an entry from resolveProvidedLayers
+---@return any
+local function revisionOf(plane)
+  local revision = plane.provider.revision
+  if type(revision) ~= "function" then
+    return nil
+  end
+  local ok, value = pcall(revision, plane.def)
+  return ok and value or nil
 end
 
 ---Snapshot everything a sweep needs once, up front: world size, ground-type values, weed/stone
@@ -1102,7 +1140,14 @@ local function startSweep()
     fruitCache = {},
   }
   -- Bound after the tables above exist, since each resolved plane holds its own buffer/rows/legend.
-  ctx.pf = resolvePfLayers(ctx)
+  ctx.provided = resolveProvidedLayers(ctx)
+  -- The revision each plane is swept AT: a repaint after this point -- even one landing mid-sweep, in
+  -- rows already walked -- shows as a moved revision afterwards and earns the plane another sweep.
+  for i = 1, #ctx.provided do
+    local plane = ctx.provided[i]
+    plane.revision = revisionOf(plane)
+  end
+  VDT.MapLayers.revisionQuietMs = nil
   return ctx
 end
 
@@ -1117,7 +1162,7 @@ local function runBatch(ctx, budget)
   local row, col = ctx.row, ctx.col
   -- Hoisted out of the per-cell loop: these tables are fixed for the whole sweep, and this loop runs
   -- GRID_SIZE^2 times, so re-indexing ctx per cell is measurable.
-  local buf, rows, wanted, pf = ctx.buf, ctx.rows, ctx.wanted, ctx.pf
+  local buf, rows, wanted, provided = ctx.buf, ctx.rows, ctx.wanted, ctx.provided
   local cropsBuf, growthBuf, soilBuf = buf.crops, buf.growth, buf.soil
   local wantCrops, wantGrowth, wantSoil = wanted.crops == true, wanted.growth == true, wanted.soil == true
 
@@ -1132,9 +1177,9 @@ local function runBatch(ctx, budget)
     cropsBuf[col + 1] = cropsV
     growthBuf[col + 1] = growthV
     soilBuf[col + 1] = soilV
-    for i = 1, #pf do
-      local plane = pf[i]
-      plane.buf[col + 1] = samplePf(plane, worldX, worldZ)
+    for i = 1, #provided do
+      local plane = provided[i]
+      plane.buf[col + 1] = sampleProvided(plane, worldX, worldZ)
     end
 
     col = col + 1
@@ -1151,8 +1196,8 @@ local function runBatch(ctx, budget)
       if wantSoil then
         rows.soil[row + 1] = VDT.MapLayers.encodeRow(soilBuf, gridSize)
       end
-      for i = 1, #pf do
-        local plane = pf[i]
+      for i = 1, #provided do
+        local plane = provided[i]
         plane.rows[row + 1] = VDT.MapLayers.encodeRow(plane.buf, gridSize)
       end
       col = 0
@@ -1243,9 +1288,9 @@ local function possibleEntries(ctx, id)
       end
     end
   else
-    for _, pf in ipairs(ctx.pf or {}) do
-      if pf.id == id then
-        for v, entry in pairs(pf.legend) do
+    for _, plane in ipairs(ctx.provided or {}) do
+      if plane.id == id then
+        for v, entry in pairs(plane.legend) do
           if type(v) == "number" and v > 0 and v <= MAX_WIRE_VALUE then
             local color = entry.color
             entries[v] = {
@@ -1401,15 +1446,15 @@ local function runPatch(ctx)
     end
   end
 
-  local buf, rows, wanted, pf = ctx.buf, ctx.rows, ctx.wanted, ctx.pf
+  local buf, rows, wanted, provided = ctx.buf, ctx.rows, ctx.wanted, ctx.provided
   local cropsBuf, growthBuf, soilBuf = buf.crops, buf.growth, buf.soil
   local wantCrops, wantGrowth, wantSoil = wanted.crops == true, wanted.growth == true, wanted.soil == true
   for row, cols in pairs(byRow) do
     VDT.MapLayers.decodeRow(rows.crops[row + 1] or "", gridSize, cropsBuf)
     VDT.MapLayers.decodeRow(rows.growth[row + 1] or "", gridSize, growthBuf)
     VDT.MapLayers.decodeRow(rows.soil[row + 1] or "", gridSize, soilBuf)
-    for i = 1, #pf do
-      local plane = pf[i]
+    for i = 1, #provided do
+      local plane = provided[i]
       VDT.MapLayers.decodeRow(plane.rows[row + 1] or "", gridSize, plane.buf)
     end
     local worldZ = -halfZ + (row + 0.5) * cellSize
@@ -1419,9 +1464,9 @@ local function runPatch(ctx)
       cropsBuf[col + 1] = cropsV
       growthBuf[col + 1] = growthV
       soilBuf[col + 1] = soilV
-      for i = 1, #pf do
-        local plane = pf[i]
-        plane.buf[col + 1] = samplePf(plane, worldX, worldZ)
+      for i = 1, #provided do
+        local plane = provided[i]
+        plane.buf[col + 1] = sampleProvided(plane, worldX, worldZ)
       end
     end
     -- Only overwrite (and flag a write) when a cell actually changed: a vehicle driving over a road or
@@ -1457,11 +1502,11 @@ local function runPatch(ctx)
         changed.soil = true
       end
     end
-    -- The PF planes patch on the same terms. They move for different reasons than the base ones --
-    -- nitrogen on a fertilizer pass, yield only under a harvester, soil type never -- which is exactly
-    -- the case the per-plane comparison exists for.
-    for i = 1, #pf do
-      local plane = pf[i]
+    -- Other mods' planes patch on the same terms. They move for different reasons than the base ones
+    -- -- nitrogen on a fertilizer pass, yield only under a harvester, soil type never, a fungicide's
+    -- cover under a sprayer -- which is exactly the case the per-plane comparison exists for.
+    for i = 1, #provided do
+      local plane = provided[i]
       local encoded = VDT.MapLayers.encodeRow(plane.buf, gridSize)
       if encoded ~= plane.rows[row + 1] then
         plane.rows[row + 1] = encoded
@@ -1562,11 +1607,11 @@ local function runAudit(ctx)
     then
       return true
     end
-    -- The PF planes are streamed to a client like every other density map, so they go stale the same
-    -- way and are audited the same way.
-    for i = 1, #ctx.pf do
-      local plane = ctx.pf[i]
-      if samplePf(plane, worldX, worldZ) ~= storedCell(plane.rows, row, col) then
+    -- Other mods' planes are streamed to a client like every other density map (or rebuilt there from
+    -- synced state), so they go stale the same way and are audited the same way.
+    for i = 1, #ctx.provided do
+      local plane = ctx.provided[i]
+      if sampleProvided(plane, worldX, worldZ) ~= storedCell(plane.rows, row, col) then
         return true
       end
     end
@@ -1614,6 +1659,50 @@ local function maybeAudit(debugger, dt)
     -- would do nothing but resweep for the whole join phase.
     VDT.MapLayers.auditTimerMs = VDT.MapLayers.AUDIT_INTERVAL_MS - VDT.MapLayers.AUDIT_BACKOFF_MS
     debugger:debug("mapLayers channel: audit found stale cells, resweeping")
+  end
+end
+
+---Throttled repaint watch for the planes another mod repaints on its own schedule: the disease map's
+---outbreaks are painted one field per frame after a day change, and its risk bands at a period change
+---or whenever the mod re-rates a field -- neither of which our own PERIOD/DAY resweep is ordered
+---against. Every REVISION_POLL_MS of idle time, compare each swept plane's revision with the one it was
+---swept at; a resweep is armed once they have stood still for REVISION_SETTLE_MS (see the constants).
+---A few table reads per poll, and nothing at all while no such plane is subscribed.
+---@param debugger GrisuDebug
+---@param dt number? frame delta in ms
+local function maybeWatchRevisions(debugger, dt)
+  local ctx = VDT.MapLayers.patchCtx
+  if ctx == nil or ctx.provided == nil or #ctx.provided == 0 or type(dt) ~= "number" then
+    return
+  end
+  VDT.MapLayers.revisionTimerMs = VDT.MapLayers.revisionTimerMs + dt
+  if VDT.MapLayers.revisionTimerMs < VDT.MapLayers.REVISION_POLL_MS then
+    return
+  end
+  local elapsed = VDT.MapLayers.revisionTimerMs
+  VDT.MapLayers.revisionTimerMs = 0
+
+  local moved = false
+  for i = 1, #ctx.provided do
+    local plane = ctx.provided[i]
+    local revision = revisionOf(plane)
+    if revision ~= nil and revision ~= plane.revision then
+      plane.revision = revision
+      moved = true
+    end
+  end
+  if moved then
+    VDT.MapLayers.revisionQuietMs = 0
+    return
+  end
+  if VDT.MapLayers.revisionQuietMs == nil then
+    return -- nothing pending
+  end
+  VDT.MapLayers.revisionQuietMs = VDT.MapLayers.revisionQuietMs + elapsed
+  if VDT.MapLayers.revisionQuietMs >= VDT.MapLayers.REVISION_SETTLE_MS then
+    VDT.MapLayers.revisionQuietMs = nil
+    VDT.MapLayers.dirty = true
+    debugger:debug("mapLayers channel: a mod repainted its map, resweeping")
   end
 end
 
@@ -1847,6 +1936,7 @@ function VDT.MapLayers.tick(debugger, dt)
       -- (multiplayer only) that the rest of the map still matches what we last read.
       maybePatch(debugger, dt)
       maybeAudit(debugger, dt)
+      maybeWatchRevisions(debugger, dt)
       return
     end
     VDT.MapLayers.sweep = startSweep()
@@ -1900,6 +1990,8 @@ function VDT.MapLayers.onDisabled()
   VDT.MapLayers.sweep = nil
   VDT.MapLayers.dirty = true
   VDT.MapLayers.auditTimerMs = 0
+  VDT.MapLayers.revisionTimerMs = 0
+  VDT.MapLayers.revisionQuietMs = nil
 end
 
 -- Self-register the channels (see ExportChannels). This is the mod's most expensive channel by a wide

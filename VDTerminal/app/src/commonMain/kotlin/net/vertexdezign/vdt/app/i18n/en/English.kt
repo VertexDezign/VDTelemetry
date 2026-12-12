@@ -25,6 +25,7 @@ import net.vertexdezign.vdt.app.i18n.MarketStrings
 import net.vertexdezign.vdt.app.i18n.MissionsStrings
 import net.vertexdezign.vdt.app.i18n.Numbers
 import net.vertexdezign.vdt.app.i18n.ProductionStrings
+import net.vertexdezign.vdt.app.i18n.RealisticRotationStrings
 import net.vertexdezign.vdt.app.i18n.RotationStrings
 import net.vertexdezign.vdt.app.i18n.SectionStrings
 import net.vertexdezign.vdt.app.i18n.SettingsStrings
@@ -58,6 +59,7 @@ object English : Strings {
   override val market: MarketStrings = EnMarket
   override val tasks: TasksStrings = EnTasks
   override val rotation: RotationStrings = EnRotation
+  override val realisticRotation: RealisticRotationStrings = EnRealisticRotation
   override val fields: FieldsStrings = EnFields
   override val autoDrive: AutoDriveStrings = EnAutoDrive
   override val tirePressure: TirePressureStrings = EnTirePressure
