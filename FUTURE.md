@@ -690,8 +690,11 @@ standing crop the plan does not continue still shows no next step there.
 
 - **In-game checks.** The `CROP_NOT_IN_PLAN` advice after a repack, and a harvest moving the history at once (the
   signature) rather than at the next 10 s pass.
-- **The treatment-cover cost.** Fungicide and nematicide cover are density reads, done only where the standing crop
-  hosts a disease or an outbreak exists, every 10 s. Unmeasured on a big farm; the Diagnostics app will show it.
+- **The treatment-cover cost, measured.** The cover reads (four full-field native passes per field where a
+  disease can matter) moved out of the collect into the tick, one field a frame, one round per channel
+  interval (`stepCover`), so a frame never pays for more than one field. Still unmeasured: how long one big
+  field's read takes. If even that shows in the Diagnostics app, the next steps are a slower round than the
+  channel's, or re-reading only after the mod's `grid.protectionRevision` moves.
 - **Both crop-rotation mods at once.** The app stacks the two views; whether anyone runs both is open.
 - **The disease map planes, in game.** Infected fields, disease risk and treatments are built as map planes
   (`src/integrations/RealisticCropRotationLayers.lua`) from the mod's GitHub source at its 1.1.0.1 tag, but

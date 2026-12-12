@@ -29,7 +29,8 @@
 --
 -- Everything read here is synced server -> client by the mod (RCRHistoryResponseEvent: history, plans,
 -- cover plans, the last-known active crop, disease state, nematicide timers), so an MP client exports
--- the same as the host. The one density read is the treatment cover (see treatmentOf).
+-- the same as the host. The one density read is the treatment cover, which is why it is not read in the
+-- collect but field by field from the tick (see stepCover).
 --
 -- Namespaced under VDT.* (see aspects/TurnOn.lua).
 
@@ -42,10 +43,22 @@ VDT.RealisticCropRotation.FILE_NAME = "realisticCropRotation.json"
 VDT.RealisticCropRotation.VERSION = 1
 -- Disease attack levels and treatment cover drift with in-game time rather than with anything we can
 -- poll cheaply, so the channel also rewrites on a timer. The mod's own menu refreshes its field card
--- every 5 s; twice that is plenty for a terminal, and the cover is a density read per diseased field.
+-- every 5 s; twice that is plenty for a terminal. The treatment cover is re-read on the same cadence,
+-- spread over frames (see stepCover).
 VDT.RealisticCropRotation.INTERVAL_MS = 10000
 -- How often the change signature is taken (a plan edit or a harvest shows within this, not a timer).
 VDT.RealisticCropRotation.SIGNATURE_INTERVAL_MS = 1000
+-- How many fields' treatment cover one frame reads. Each is four full-resolution passes over the field
+-- in native code (protected and worked pixels, for each of the two products); a round over every field
+-- that can use it in one collect is what made the cost grow with the farm, so a frame takes one field
+-- and a round of N fields spreads over N frames.
+VDT.RealisticCropRotation.COVER_FIELDS_PER_TICK = 1
+
+-- Treatment cover state, on the table so the specs can reset it (see reset). `cover` holds the last read
+-- per farmland: the treatment block, or false for "read, and nothing is on it". `coverWanted` is the
+-- farmlands the last collect found a disease could matter on -- the work list for the next round.
+VDT.RealisticCropRotation.cover = {}
+VDT.RealisticCropRotation.coverWanted = {}
 
 -- The mod's own constants, used only where it has no getter for them.
 local MAX_SLOTS = 4 -- RealisticCropRotationRepository.MAX_HISTORY and the plan width
@@ -295,8 +308,9 @@ local function riskOf(disease, farmlandId)
 end
 
 -- The share of the field's worked ground each product covers, in percent, and the nematicide periods
--- left. The cover is a density read over the field, so it is taken only where it can matter: a standing
--- crop that hosts a disease, or an outbreak already there. Nil when neither product is on the field.
+-- left. The cover is a density read over the field, so it is taken only where it can matter -- a
+-- standing crop that hosts a disease, or an outbreak already there -- and one field per frame, from the
+-- tick (see stepCover). Nil when neither product is on the field.
 local function treatmentOf(mgr, rcr, lifecycle, farmlandId, needed)
   local grid = rcr.grid
   if not needed or grid == nil then
@@ -361,8 +375,9 @@ local function catalogueOf(frame, list)
   return out
 end
 
----One field's rotation record, or nil when it cannot be read.
-local function fieldOf(mgr, rcr, e, row)
+---One field's rotation record, or nil when it cannot be read. A field whose treatment cover matters is
+---added to `wanted`, and carries the cover from the last round that read it (none before the first).
+local function fieldOf(mgr, rcr, e, row, wanted)
   local farmlandId = tonumber(row.farmlandId)
   if farmlandId == nil then
     return nil
@@ -402,6 +417,12 @@ local function fieldOf(mgr, rcr, e, row)
   local status, score = scoreOf(frame, plan, coverPlan)
   local planned = call(frame, "getPlanNitrogenResidueKgHa", plan, coverPlan)
 
+  local treatment = nil
+  if hostsDisease or outbreaks ~= nil then
+    wanted[#wanted + 1] = farmlandId
+    treatment = VDT.RealisticCropRotation.cover[farmlandId] or nil
+  end
+
   local area = tonumber(row.areaHa) or call(mgr, "getRotationAreaHa", farmlandId)
   local field = {
     id = farmlandId,
@@ -426,13 +447,7 @@ local function fieldOf(mgr, rcr, e, row)
     ),
     outbreaks = outbreaks,
     risk = crop ~= nil and riskOf(disease, farmlandId) or nil,
-    treatment = treatmentOf(
-      mgr,
-      rcr,
-      e.RealisticCropRotationTreatmentLifecycle,
-      farmlandId,
-      hostsDisease or outbreaks ~= nil
-    ),
+    treatment = treatment,
   }
   return field
 end
@@ -457,12 +472,14 @@ function VDT.RealisticCropRotation.collect()
   -- list its menu sidebar shows.
   local rows = call(mgr, "getOwnedFarmlands")
   local fields = {}
+  local wanted = {}
   for _, row in ipairs(type(rows) == "table" and rows or {}) do
-    local ok, field = pcall(fieldOf, mgr, rcr, e, row)
+    local ok, field = pcall(fieldOf, mgr, rcr, e, row, wanted)
     if ok and field ~= nil then
       fields[#fields + 1] = field
     end
   end
+  VDT.RealisticCropRotation.coverWanted = wanted
 
   local frame = rcr.frame
   local crops = catalogueOf(frame, frame ~= nil and frame.planCropList or nil)
@@ -526,6 +543,67 @@ end
 
 local sinceSignature = 0
 
+-- The round in progress: the farmlands it walks and how far it got, nil between rounds. sinceCoverRound
+-- counts from the last round's start; it starts full, so the first round begins as soon as a collect
+-- has said which fields to read. coverChanged is whether this round read anything new.
+local coverQueue, coverIndex, coverChanged = nil, 0, false
+local sinceCoverRound = math.huge
+
+local function sameTreatment(a, b)
+  if not a or not b then
+    return not a == not b
+  end
+  return a.fungicide == b.fungicide and a.nematicide == b.nematicide and a.nematicidePeriods == b.nematicidePeriods
+end
+
+---Advance the treatment-cover round: COVER_FIELDS_PER_TICK fields this frame, a new round once per
+---channel interval (the effective one, so the profile and the user's tuning apply to the reads as they
+---do to the writes). A round that read anything new queues a write when it ends -- one write per round,
+---not per field. A field that newly needs its cover (an outbreak since the last collect) joins the next
+---round; until then the export carries no cover for it rather than a guess.
+---@param mgr table the mod's manager
+---@param dt number frame delta in ms
+local function stepCover(mgr, dt)
+  sinceCoverRound = sinceCoverRound + dt
+  if coverQueue == nil then
+    local interval = VDT.ExportChannels.effectiveInterval(VDT.RealisticCropRotation.CHANNEL)
+      or VDT.RealisticCropRotation.INTERVAL_MS
+    local wanted = VDT.RealisticCropRotation.coverWanted
+    if sinceCoverRound < interval or #wanted == 0 then
+      return
+    end
+    coverQueue, coverIndex, coverChanged = wanted, 0, false
+    sinceCoverRound = 0
+    -- Drop the fields that no longer need a cover, so a field cured since doesn't keep its last read.
+    local kept = {}
+    for _, id in ipairs(wanted) do
+      kept[id] = VDT.RealisticCropRotation.cover[id]
+    end
+    VDT.RealisticCropRotation.cover = kept
+  end
+
+  local rcr = VDT.RealisticCropRotation.mod()
+  local e = env()
+  local lifecycle = e ~= nil and e.RealisticCropRotationTreatmentLifecycle or nil
+  for _ = 1, VDT.RealisticCropRotation.COVER_FIELDS_PER_TICK do
+    coverIndex = coverIndex + 1
+    local id = coverQueue[coverIndex]
+    if id == nil then
+      coverQueue = nil
+      if coverChanged then
+        VDT.ExportChannels.markDirty(VDT.RealisticCropRotation.CHANNEL)
+      end
+      return
+    end
+    local ok, treatment = pcall(treatmentOf, mgr, rcr or {}, lifecycle, id, true)
+    local value = ok and treatment or false
+    if not sameTreatment(value, VDT.RealisticCropRotation.cover[id]) then
+      coverChanged = true
+    end
+    VDT.RealisticCropRotation.cover[id] = value
+  end
+end
+
 ---Per-tick change poll, throttled to SIGNATURE_INTERVAL_MS. The first poll has a nil baseline, so it
 ---always queues the initial write.
 function VDT.RealisticCropRotation.tick(debugger, dt)
@@ -533,6 +611,7 @@ function VDT.RealisticCropRotation.tick(debugger, dt)
   if mgr == nil then
     return
   end
+  stepCover(mgr, type(dt) == "number" and dt or 0)
   sinceSignature = sinceSignature + (type(dt) == "number" and dt or 0)
   if
     VDT.RealisticCropRotation.signature ~= nil and sinceSignature < VDT.RealisticCropRotation.SIGNATURE_INTERVAL_MS
@@ -557,6 +636,10 @@ end
 function VDT.RealisticCropRotation.reset()
   VDT.RealisticCropRotation.signature = nil
   sinceSignature = 0
+  VDT.RealisticCropRotation.cover = {}
+  VDT.RealisticCropRotation.coverWanted = {}
+  coverQueue, coverIndex, coverChanged = nil, 0, false
+  sinceCoverRound = math.huge
 end
 
 VDT.ExportChannels.register({

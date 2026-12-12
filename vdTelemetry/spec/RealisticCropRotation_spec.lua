@@ -254,6 +254,28 @@ local function field(model, id)
   return nil
 end
 
+-- The treatment cover is read from the tick, one field a frame, for the fields the last collect said
+-- need it: collect, run one round over `fields` fields (and the frame that closes it), collect again.
+local function afterCoverRound(fields)
+  VDT.RealisticCropRotation.collect()
+  for _ = 1, (fields or 1) + 1 do
+    VDT.RealisticCropRotation.tick(debugger, 16)
+  end
+  return VDT.RealisticCropRotation.collect()
+end
+
+-- Count the mod's cover reads (each is a full pass over a field in game).
+local function countCoverReads()
+  local grid = rawget(_G, "FS25_RealisticCropRotation").RealisticCropRotation.grid
+  local read = grid.getProtectionCoverage
+  local counter = { n = 0 }
+  grid.getProtectionCoverage = function(...)
+    counter.n = counter.n + 1
+    return read(...)
+  end
+  return counter
+end
+
 describe("RealisticCropRotation availability", function()
   it("registers realisticCropRotation.json and stays unavailable without the mod", function()
     local found = false
@@ -386,10 +408,12 @@ describe("RealisticCropRotation.collect", function()
       active = { [3] = "WHEAT", [4] = "CANOLA" },
       cover = { FUNGICIDE = 0.954, NEMATICIDE = 0 },
     })
-    local model = VDT.RealisticCropRotation.collect()
+    local reads = countCoverReads()
+    local model = afterCoverRound(1)
     assert.are.same({ fungicide = 95, nematicide = 0 }, field(model, 3).treatment)
     -- Canola hosts nothing here and has no outbreak: no density read, no block.
     assert.is_nil(field(model, 4).treatment)
+    assert.are.equal(2, reads.n) -- field 3's two products, nothing for field 4
   end)
 
   it("carries the nematicide periods only while nematicide is on the field", function()
@@ -398,10 +422,7 @@ describe("RealisticCropRotation.collect", function()
       cover = { NEMATICIDE = 0.5 },
       nematicidePeriods = { [3] = 2 },
     })
-    assert.are.same(
-      { fungicide = 0, nematicide = 50, nematicidePeriods = 2 },
-      field(VDT.RealisticCropRotation.collect(), 3).treatment
-    )
+    assert.are.same({ fungicide = 0, nematicide = 50, nematicidePeriods = 2 }, field(afterCoverRound(1), 3).treatment)
   end)
 
   it("reports a legume's residue and the plan's planned nitrogen", function()
@@ -483,6 +504,118 @@ describe("RealisticCropRotation.tick", function()
     mod.repository.lastKnownActiveCrop[3] = nil
     VDT.RealisticCropRotation.tick(debugger, 1000)
     assert.are.equal(2, dirty)
+  end)
+end)
+
+describe("RealisticCropRotation treatment cover", function()
+  local realMarkDirty
+  local dirty
+
+  local function threeWheatFields(cover)
+    return installMod({
+      rows = {
+        { farmlandId = 3, name = "Field 3", areaHa = 2 },
+        { farmlandId = 4, name = "Field 4", areaHa = 2 },
+        { farmlandId = 5, name = "Field 5", areaHa = 2 },
+      },
+      active = { [3] = "WHEAT", [4] = "WHEAT", [5] = "WHEAT" },
+      cover = cover or { FUNGICIDE = 0.5 },
+    })
+  end
+
+  before_each(function()
+    dirty = 0
+    realMarkDirty = VDT.ExportChannels.markDirty
+    VDT.ExportChannels.markDirty = function(name)
+      if name == "realisticCropRotation" then
+        dirty = dirty + 1
+      end
+    end
+  end)
+
+  after_each(function()
+    VDT.ExportChannels.markDirty = realMarkDirty
+  end)
+
+  it("is never read in the collect, so the collect's cost no longer grows with the farm", function()
+    threeWheatFields()
+    local reads = countCoverReads()
+    local model = VDT.RealisticCropRotation.collect()
+    assert.are.equal(0, reads.n)
+    -- Before its first round a field carries no cover rather than a guess.
+    assert.is_nil(field(model, 3).treatment)
+  end)
+
+  it("reads one field a frame", function()
+    threeWheatFields()
+    local reads = countCoverReads()
+    VDT.RealisticCropRotation.collect()
+    for frame = 1, 3 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+      assert.are.equal(2 * frame, reads.n) -- one field, both products
+    end
+    VDT.RealisticCropRotation.tick(debugger, 16)
+    assert.are.equal(6, reads.n) -- the round is over
+  end)
+
+  it("queues one write per round, and only when the round read something new", function()
+    threeWheatFields()
+    VDT.RealisticCropRotation.tick(debugger, 16) -- the signature's first write; nothing to read yet
+    assert.are.equal(1, dirty)
+    VDT.RealisticCropRotation.collect()
+
+    for _ = 1, 4 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+    end
+    assert.are.equal(2, dirty) -- three fields read, one write
+
+    -- The next round, a channel interval later, reads the same cover: no write.
+    VDT.RealisticCropRotation.tick(debugger, VDT.RealisticCropRotation.INTERVAL_MS)
+    for _ = 1, 3 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+    end
+    assert.are.equal(2, dirty)
+
+    -- A sprayer went over the fields: the round after that writes again.
+    local grid = rawget(_G, "FS25_RealisticCropRotation").RealisticCropRotation.grid
+    grid.getProtectionCoverage = function(_, _, family)
+      return family == "FUNGICIDE" and 1 or 0
+    end
+    VDT.RealisticCropRotation.tick(debugger, VDT.RealisticCropRotation.INTERVAL_MS)
+    for _ = 1, 3 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+    end
+    assert.are.equal(3, dirty)
+    assert.are.equal(100, field(VDT.RealisticCropRotation.collect(), 4).treatment.fungicide)
+  end)
+
+  it("waits a channel interval between rounds", function()
+    threeWheatFields()
+    afterCoverRound(3)
+    local reads = countCoverReads()
+    for _ = 1, 50 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+    end
+    assert.are.equal(0, reads.n)
+    VDT.RealisticCropRotation.tick(debugger, VDT.RealisticCropRotation.INTERVAL_MS)
+    assert.are.equal(2, reads.n)
+  end)
+
+  it("forgets a field's cover once a disease no longer matters there", function()
+    local mod = threeWheatFields()
+    local model = afterCoverRound(3)
+    assert.is_not_nil(field(model, 4).treatment)
+
+    -- Harvested and sown with canola, which hosts nothing here: off the work list at the next collect,
+    -- and its old cover gone with the next round.
+    mod.repository.lastKnownActiveCrop[4] = "CANOLA"
+    VDT.RealisticCropRotation.collect()
+    VDT.RealisticCropRotation.tick(debugger, VDT.RealisticCropRotation.INTERVAL_MS)
+    for _ = 1, 2 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+    end
+    assert.is_nil(VDT.RealisticCropRotation.cover[4])
+    assert.is_nil(field(VDT.RealisticCropRotation.collect(), 4).treatment)
   end)
 end)
 
