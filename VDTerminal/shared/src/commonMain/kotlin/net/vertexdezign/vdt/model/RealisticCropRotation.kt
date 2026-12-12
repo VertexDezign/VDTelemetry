@@ -90,7 +90,9 @@ data class RcrResidue(val next: Int = 0, val after: Int = 0)
  * history entry ([fromHistory], with [after] the crop it follows). [status] is `OK` or the planner's
  * reason there is none: `NO_PLAN`, `NO_HISTORY`, `INCOMPLETE_GAP`, `INCOMPLETE_SHORT`, `NOT_ALIGNED`,
  * `AMBIGUOUS` — and `CROP_NOT_IN_PLAN` when the standing main crop has no slot in the plan (then, as for
- * `NO_PLAN` on a standing crop, [after] is that crop). [year] is the plan slot (1-4) the next crop sits in.
+ * `NO_PLAN` on a standing crop, [after] is that crop). A standing crop the plan does hold, in a plan too
+ * short or gapped for the planner to walk, is `INCOMPLETE_SHORT` / `INCOMPLETE_GAP` with [after] that crop.
+ * Absent when the planner could not answer at all. [year] is the plan slot (1-4) the next crop sits in.
  */
 @Serializable
 data class RcrNextStep(

@@ -26,10 +26,14 @@ internal fun rotationGroups(data: RealisticCropRotationData): List<RotationGroup
   return groups.filter { it.planned } + groups.filterNot { it.planned }
 }
 
-/** A plan's grade in words, with the number when there is one: "Good · 72", "Incomplete", "No plan". */
+/**
+ * A plan's grade in words, with the number when there is one: "Good · 72", "Incomplete", "No plan". A
+ * plan the mod gave no grade for (its menu page out of reach) says so, rather than "No plan" next to
+ * its own slots.
+ */
 internal fun gradeLabel(strings: Strings, field: RcrField): String {
   val s = strings.realisticRotation
-  val status = field.scoreStatus ?: return s.grade("NONE")
+  val status = field.scoreStatus ?: return if (field.plan.isEmpty()) s.grade("NONE") else s.gradeUnavailable
   val grade = s.grade(status)
   return field.score?.let { s.score(grade, it) } ?: grade
 }
@@ -88,7 +92,13 @@ internal fun adviceFor(strings: Strings, field: RcrField): Advice {
     ?.let { risk -> " " + s.pressure(risk.title ?: risk.group.orEmpty(), risk.band) }
     .orEmpty()
 
-  val step = field.nextStep ?: return Advice(AdviceTone.Neutral, s.advicePlan, s.noPlan + pressure)
+  // No step at all: with a plan to read, the planner could not answer -- which is not "no plan".
+  val step = field.nextStep
+    ?: return Advice(
+      AdviceTone.Neutral,
+      s.advicePlan,
+      (if (field.plan.isEmpty()) s.noPlan else s.adviceUnavailable) + pressure,
+    )
   val next = step.crop
   if (step.status == "OK" && next != null) {
     val conflict = step.conflict
@@ -115,11 +125,19 @@ internal fun adviceFor(strings: Strings, field: RcrField): Advice {
   val withTip: (String) -> String = { text -> (if (tip != null) "$text $tip" else text) + pressure }
   return when (step.status) {
     "CROP_NOT_IN_PLAN" -> Advice(AdviceTone.Neutral, s.advicePlan, withTip(s.cropNotInPlan(after)))
+
     "NO_PLAN" -> Advice(AdviceTone.Neutral, s.advicePlan, withTip(s.noPlan))
+
     "NO_HISTORY" -> Advice(AdviceTone.Neutral, s.advicePlan, s.noHistoryYet + pressure)
-    "INCOMPLETE_GAP", "INCOMPLETE_SHORT" -> Advice(AdviceTone.Warning, s.grade("INCOMPLETE"), s.planIncomplete)
+
+    // Also a standing crop the plan holds but the planner cannot walk to (too short, or a gap): the
+    // mod's card gives the family tip there, so this one adds it too.
+    "INCOMPLETE_GAP", "INCOMPLETE_SHORT" -> Advice(AdviceTone.Warning, s.grade("INCOMPLETE"), withTip(s.planIncomplete))
+
     "NOT_ALIGNED" -> Advice(AdviceTone.Warning, s.advicePlan, s.notInPlan(after))
+
     "AMBIGUOUS" -> Advice(AdviceTone.Warning, s.advicePlan, s.ambiguous(after))
+
     else -> Advice(AdviceTone.Neutral, s.advicePlan, s.noPlan + pressure)
   }
 }

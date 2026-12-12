@@ -36,6 +36,8 @@ internal object DeRealisticRotation : RealisticRotationStrings {
 
   override fun score(grade: String, score: Int) = "$grade · $score"
 
+  override val gradeUnavailable = "Keine Bewertung"
+
   override val now = "Jetzt"
   override val bare = "Brachliegend"
   override val fallowYear = "Brachejahr"
@@ -72,6 +74,7 @@ internal object DeRealisticRotation : RealisticRotationStrings {
     return "$next bringt $what zu früh zurück$gap."
   }
   override val noPlan = "Für dieses Feld gibt es keinen Plan."
+  override val adviceUnavailable = "Die Mod hat zu diesem Plan keine Empfehlung gegeben."
   override val noHistoryYet = "Noch keine Ernte erfasst, der Plan hat noch keinen Anfang."
   override val planIncomplete = "Der Plan ist unvollständig: Er braucht zwei Früchte ohne Lücke."
   override fun notInPlan(crop: String) = "$crop, die letzte Frucht, steht nicht im Plan."

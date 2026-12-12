@@ -14,6 +14,9 @@ interface RealisticRotationStrings {
 
   // The mod's plan grades, and the two states with no grade.
   fun grade(status: String): String
+
+  // A plan whose grade the mod did not give (its menu page unreachable): not the same as no plan.
+  val gradeUnavailable: String
   fun score(grade: String, score: Int): String
 
   val now: String
@@ -43,6 +46,9 @@ interface RealisticRotationStrings {
   fun afterCrop(after: String, next: String): String
   fun conflict(next: String, what: String, missing: Int?, minimum: Int?): String
   val noPlan: String
+
+  // A plan the mod's planner gave no advice for, although it had a plan to read.
+  val adviceUnavailable: String
   val noHistoryYet: String
   val planIncomplete: String
   fun notInPlan(crop: String): String

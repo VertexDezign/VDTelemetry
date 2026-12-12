@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -120,7 +121,9 @@ private fun RotationMasterDetail(data: RealisticCropRotationData, onCommand: (Cl
     },
   ) {
     val field = data.field(currentId)
-    if (field != null) FieldDetail(field, data, onCommand) else Centered(strings.common.selectEntry)
+    // Keyed by the field, so what the detail remembers for one field (an open clear dialog, a crop menu)
+    // goes with it when the selection falls back to another, while a refresh of the same field keeps it.
+    if (field != null) key(field.id) { FieldDetail(field, data, onCommand) } else Centered(strings.common.selectEntry)
   }
 }
 

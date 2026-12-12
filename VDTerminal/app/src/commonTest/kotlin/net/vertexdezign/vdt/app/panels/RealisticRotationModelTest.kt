@@ -53,6 +53,25 @@ class RealisticRotationModelTest {
     assertEquals("Good · 72", gradeLabel(English, field(1, plan)))
     assertEquals("No plan", gradeLabel(English, field(1)))
     assertEquals("Incomplete", gradeLabel(English, field(1).copy(scoreStatus = "INCOMPLETE")))
+    // A plan the mod gave no grade for is not "No plan".
+    assertEquals("No grade", gradeLabel(English, field(1, plan).copy(scoreStatus = null)))
+    assertEquals("No plan", gradeLabel(English, field(1).copy(scoreStatus = null)))
+  }
+
+  @Test
+  fun aPlanThePlannerGaveNoAnswerForIsNotAMissingPlan() {
+    assertEquals(English.realisticRotation.adviceUnavailable, adviceFor(English, field(1, plan)).text)
+    assertEquals(English.realisticRotation.noPlan, adviceFor(English, field(1)).text)
+  }
+
+  @Test
+  fun aStandingCropInAPlanTooShortToWalkIsIncompleteWithTheFamilyTip() {
+    val short = field(1, listOf(canola, empty, empty, empty))
+      .copy(crop = canola, nextStep = RcrNextStep("INCOMPLETE_SHORT", after = canola))
+    val advice = adviceFor(English, short)
+    assertEquals(AdviceTone.Warning, advice.tone)
+    assertTrue(advice.text.startsWith(English.realisticRotation.planIncomplete), advice.text)
+    assertTrue(advice.text.endsWith(English.realisticRotation.familyTip("OILSEED")), advice.text)
   }
 
   @Test

@@ -36,6 +36,8 @@ internal object EnRealisticRotation : RealisticRotationStrings {
 
   override fun score(grade: String, score: Int) = "$grade · $score"
 
+  override val gradeUnavailable = "No grade"
+
   override val now = "Now"
   override val bare = "Bare ground"
   override val fallowYear = "Fallow year"
@@ -72,6 +74,7 @@ internal object EnRealisticRotation : RealisticRotationStrings {
     return "$next brings $what back too soon$gap."
   }
   override val noPlan = "No plan for this field."
+  override val adviceUnavailable = "The mod gave no advice for this plan."
   override val noHistoryYet = "No harvest recorded yet, so the plan has no place to start."
   override val planIncomplete = "The plan is incomplete: it needs two crops in a row without gaps."
   override fun notInPlan(crop: String) = "$crop, the last crop, is not in the plan."

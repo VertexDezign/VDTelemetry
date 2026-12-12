@@ -349,6 +349,26 @@ describe("RealisticCropRotation.collect", function()
     assert.is_nil(step.fromHistory)
   end)
 
+  -- The planner walks only an unbroken run of filled slots from year 1, two or more long; a crop the plan
+  -- holds outside such a run gets no step from it, and is in the plan all the same.
+  it("calls a plan too short for the planner incomplete, not missing the crop it holds", function()
+    installMod({ plans = { [3] = { "BARLEY", "", "", "" } }, active = { [3] = "BARLEY" } })
+    local step = field(VDT.RealisticCropRotation.collect(), 3).nextStep
+    assert.are.equal("INCOMPLETE_SHORT", step.status)
+    assert.are.equal("BARLEY", step.after.name)
+  end)
+
+  it("calls a plan with a gap incomplete, wherever the crop sits in it", function()
+    installMod({ plans = { [3] = { "CANOLA", "", "BARLEY", "" } }, active = { [3] = "BARLEY" } })
+    assert.are.equal("INCOMPLETE_GAP", field(VDT.RealisticCropRotation.collect(), 3).nextStep.status)
+  end)
+
+  it("gives no advice when the planner cannot answer for a sound plan holding the crop", function()
+    -- The stub planner answers for wheat only, as a missing or throwing frame would for everything.
+    installMod({ plans = { [3] = { "BARLEY", "CANOLA", "", "" } }, active = { [3] = "BARLEY" } })
+    assert.is_nil(field(VDT.RealisticCropRotation.collect(), 3).nextStep)
+  end)
+
   it("says NO_PLAN for a standing crop on an unplanned field", function()
     installMod({ active = { [3] = "BARLEY" } })
     local step = field(VDT.RealisticCropRotation.collect(), 3).nextStep
@@ -497,6 +517,14 @@ describe("RealisticCropRotation.tick", function()
     assert.are.equal(2, dirty)
   end)
 
+  it("notices an edit to a cover plan on a field with no main plan", function()
+    local mod = installMod({ coverPlans = { [3] = { "OILSEEDRADISH", "", "", "" } } })
+    VDT.RealisticCropRotation.tick(debugger, 16)
+    mod.repository.coverPlans[3][1] = ""
+    VDT.RealisticCropRotation.tick(debugger, 1000)
+    assert.are.equal(2, dirty)
+  end)
+
   it("notices a harvest: a new history entry and a changed active crop", function()
     local mod = installMod({ active = { [3] = "WHEAT" } })
     VDT.RealisticCropRotation.tick(debugger, 16)
@@ -599,6 +627,31 @@ describe("RealisticCropRotation treatment cover", function()
     assert.are.equal(0, reads.n)
     VDT.RealisticCropRotation.tick(debugger, VDT.RealisticCropRotation.INTERVAL_MS)
     assert.are.equal(2, reads.n)
+  end)
+
+  it("never exports a cover read before a field left the work list and came back", function()
+    local mod = installMod({ active = { [3] = "WHEAT" }, cover = { FUNGICIDE = 0.5 } })
+    assert.are.equal(50, field(afterCoverRound(1), 3).treatment.fungicide)
+
+    -- The only eligible field goes to canola: the list is empty, so no round runs to prune it...
+    mod.repository.lastKnownActiveCrop[3] = "CANOLA"
+    VDT.RealisticCropRotation.collect()
+    -- ...and back to wheat, sprayed bare meanwhile. Until a round reads it, it has no cover at all.
+    mod.repository.lastKnownActiveCrop[3] = "WHEAT"
+    assert.is_nil(field(VDT.RealisticCropRotation.collect(), 3).treatment)
+  end)
+
+  it("drops the read of a field that left the list while its round was running", function()
+    local mod = threeWheatFields()
+    VDT.RealisticCropRotation.collect()
+    VDT.RealisticCropRotation.tick(debugger, 16) -- the round has read field 3, fields 4 and 5 to go
+    mod.repository.lastKnownActiveCrop[5] = "CANOLA"
+    VDT.RealisticCropRotation.collect()
+    for _ = 1, 3 do
+      VDT.RealisticCropRotation.tick(debugger, 16)
+    end
+    assert.is_not_nil(VDT.RealisticCropRotation.cover[4])
+    assert.is_nil(VDT.RealisticCropRotation.cover[5])
   end)
 
   it("forgets a field's cover once a disease no longer matters there", function()

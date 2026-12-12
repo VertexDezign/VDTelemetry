@@ -56,9 +56,13 @@ VDT.RealisticCropRotation.COVER_FIELDS_PER_TICK = 1
 
 -- Treatment cover state, on the table so the specs can reset it (see reset). `cover` holds the last read
 -- per farmland: the treatment block, or false for "read, and nothing is on it". `coverWanted` is the
--- farmlands the last collect found a disease could matter on -- the work list for the next round.
+-- farmlands the last collect found a disease could matter on -- the work list for the next round -- and
+-- `coverWantedSet` the same as a set. A farmland's read lives only while it is on that list: the collect
+-- drops the rest, so a field that leaves and later rejoins is exported without cover until it is read
+-- again, never with a reading from before.
 VDT.RealisticCropRotation.cover = {}
 VDT.RealisticCropRotation.coverWanted = {}
+VDT.RealisticCropRotation.coverWantedSet = {}
 
 -- The mod's own constants, used only where it has no getter for them.
 local MAX_SLOTS = 4 -- RealisticCropRotationRepository.MAX_HISTORY and the plan width
@@ -153,6 +157,34 @@ local function hasAny(plan)
   return false
 end
 
+-- Why the planner found no step for a crop the plan does hold: the planner walks only an unbroken run of
+-- filled slots from year 1, at least two long, and gives up on the whole plan when a filled slot follows
+-- an empty one (PlannerModel.getCycleInfo). The same two outcomes the history path reports, by the
+-- planner's own names: INCOMPLETE_GAP, INCOMPLETE_SHORT. Nil when the cycle is sound.
+local function incompleteCycle(plan)
+  local length, seenEmpty = 0, false
+  for i = 1, MAX_SLOTS do
+    if plan[i] == "" then
+      seenEmpty = true
+    elseif seenEmpty then
+      return "INCOMPLETE_GAP"
+    else
+      length = length + 1
+    end
+  end
+  return length < 2 and "INCOMPLETE_SHORT" or nil
+end
+
+local function planHolds(plan, crop)
+  local wanted = upper(crop)
+  for i = 1, MAX_SLOTS do
+    if upper(plan[i]) == wanted then
+      return true
+    end
+  end
+  return false
+end
+
 -- The slots as crop refs, an empty slot as `{ name = "" }` so positions survive the JSON array.
 local function slotsOf(frame, plan)
   local slots = {}
@@ -203,7 +235,10 @@ end
 --
 -- A standing main crop the plan has no slot for (or a field with no plan at all) has no next step; the
 -- mod's card falls back to its general tip for the crop's family there. That is `CROP_NOT_IN_PLAN` (or
--- `NO_PLAN`), with `after` the standing crop, so the terminal can say the same instead of guessing.
+-- `NO_PLAN`), with `after` the standing crop, so the terminal can say the same instead of guessing. The
+-- card shows the same tip when the crop IS in the plan but the plan is too short or has a gap for the
+-- planner to walk, and "not in the plan" next to a slot holding that crop would be wrong, so that case
+-- reports why the plan is incomplete instead.
 local function nextStepOf(frame, plannerModel, plan, history, currentCrop, currentFamily)
   local isMainCrop = currentCrop ~= nil
     and currentFamily ~= "COVER"
@@ -212,10 +247,20 @@ local function nextStepOf(frame, plannerModel, plan, history, currentCrop, curre
   if isMainCrop then
     local candidate = call(frame, "getWorstPlannedNextStep", plan, currentCrop)
     if type(candidate) ~= "table" or candidate.nextCrop == nil then
-      return {
-        status = hasAny(plan) and "CROP_NOT_IN_PLAN" or "NO_PLAN",
-        after = cropRef(frame, currentCrop),
-      }
+      local after = cropRef(frame, currentCrop)
+      if not hasAny(plan) then
+        return { status = "NO_PLAN", after = after }
+      end
+      if not planHolds(plan, currentCrop) then
+        return { status = "CROP_NOT_IN_PLAN", after = after }
+      end
+      local incomplete = incompleteCycle(plan)
+      if incomplete == nil then
+        -- A sound cycle holding the crop always has a next step, so the planner could not answer (the
+        -- frame missing, or a call that threw): no advice rather than a wrong one.
+        return nil
+      end
+      return { status = incomplete, after = after }
     end
     return {
       status = "OK",
@@ -479,7 +524,14 @@ function VDT.RealisticCropRotation.collect()
       fields[#fields + 1] = field
     end
   end
+  local wantedSet, kept = {}, {}
+  for _, id in ipairs(wanted) do
+    wantedSet[id] = true
+    kept[id] = VDT.RealisticCropRotation.cover[id]
+  end
   VDT.RealisticCropRotation.coverWanted = wanted
+  VDT.RealisticCropRotation.coverWantedSet = wantedSet
+  VDT.RealisticCropRotation.cover = kept
 
   local frame = rcr.frame
   local crops = catalogueOf(frame, frame ~= nil and frame.planCropList or nil)
@@ -530,7 +582,10 @@ local function signature(mgr)
       for _, entry in ipairs((repository.history or {})[id] or {}) do
         mixString(type(entry) == "table" and entry.crop or entry)
       end
-      for _, plan in ipairs({ (repository.plans or {})[id], (repository.coverPlans or {})[id] }) do
+      -- Each plan on its own: a field can have a cover plan and no main plan, and a list of the two
+      -- would end at the missing main plan before ipairs ever reached the cover plan.
+      for _, store in ipairs({ repository.plans or {}, repository.coverPlans or {} }) do
+        local plan = store[id]
         for i = 1, MAX_SLOTS do
           mixString(type(plan) == "table" and plan[i] or "")
         end
@@ -574,12 +629,6 @@ local function stepCover(mgr, dt)
     end
     coverQueue, coverIndex, coverChanged = wanted, 0, false
     sinceCoverRound = 0
-    -- Drop the fields that no longer need a cover, so a field cured since doesn't keep its last read.
-    local kept = {}
-    for _, id in ipairs(wanted) do
-      kept[id] = VDT.RealisticCropRotation.cover[id]
-    end
-    VDT.RealisticCropRotation.cover = kept
   end
 
   local rcr = VDT.RealisticCropRotation.mod()
@@ -595,12 +644,16 @@ local function stepCover(mgr, dt)
       end
       return
     end
-    local ok, treatment = pcall(treatmentOf, mgr, rcr or {}, lifecycle, id, true)
-    local value = ok and treatment or false
-    if not sameTreatment(value, VDT.RealisticCropRotation.cover[id]) then
-      coverChanged = true
+    -- A collect since the round began may have taken this field off the list; its read would then
+    -- outlive the invalidation (see `cover`), so it is skipped rather than stored.
+    if VDT.RealisticCropRotation.coverWantedSet[id] then
+      local ok, treatment = pcall(treatmentOf, mgr, rcr or {}, lifecycle, id, true)
+      local value = ok and treatment or false
+      if not sameTreatment(value, VDT.RealisticCropRotation.cover[id]) then
+        coverChanged = true
+      end
+      VDT.RealisticCropRotation.cover[id] = value
     end
-    VDT.RealisticCropRotation.cover[id] = value
   end
 end
 
@@ -638,6 +691,7 @@ function VDT.RealisticCropRotation.reset()
   sinceSignature = 0
   VDT.RealisticCropRotation.cover = {}
   VDT.RealisticCropRotation.coverWanted = {}
+  VDT.RealisticCropRotation.coverWantedSet = {}
   coverQueue, coverIndex, coverChanged = nil, 0, false
   sinceCoverRound = math.huge
 end
