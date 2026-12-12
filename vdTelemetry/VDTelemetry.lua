@@ -68,6 +68,10 @@ local sourceFiles = {
   -- Precision Farming detection (shared gate; sourced before the collectors that read it —
   -- MapLayers + FieldInfo suppress the fertilizer/lime data PF supersedes)
   "src/integrations/PrecisionFarming.lua",
+  -- FS25_RealisticCropRotation's disease map, the other provider of extra MapLayers planes: sourced
+  -- before MapLayers, which appends every provider's planes when it loads. Its per-field channel
+  -- (RealisticCropRotation.lua, with the integrations below) is separate.
+  "src/integrations/RealisticCropRotationLayers.lua",
   -- Map channels: base-game POIs + fields (event-driven), vehicle markers (own interval), and the
   -- ground-layer raster (own sweep cadence); all self-register into the registry above, and both
   -- MapVehicles and MapLayers reuse MapExporter's normalization/world-size helpers

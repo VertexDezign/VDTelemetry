@@ -13,6 +13,7 @@ if VDT.MapExporter == nil then
   dofile("src/collect/MapExporter.lua")
 end
 dofile("src/integrations/PrecisionFarming.lua")
+dofile("src/integrations/RealisticCropRotationLayers.lua")
 dofile("src/collect/MapLayersExporter.lua")
 
 local function stubDebugger()
@@ -1462,6 +1463,211 @@ describe("MapLayers.tick sweep", function()
       -- ...and it doesn't walk the grid to classify nothing: subscribed-but-unavailable is not work.
       assert.are.equal(0, reads)
       assert.is_nil(VDT.MapLayers.sweep)
+    end)
+  end)
+
+  -- FS25_RealisticCropRotation's disease map: the second provider of planes, on the same machinery as
+  -- PF's. What's its own is that its maps are bit-vector maps at their own resolution, that one plane
+  -- is two of its maps folded together, and that the mod repaints them on its own schedule.
+  describe("realistic crop rotation planes", function()
+    local MOD = "FS25_RealisticCropRotation"
+    local grid, maps
+    local texts = {
+      rcr_disease_sub_infections = "Infizierte Felder",
+      rcr_disease_sub_pressure = "Krankheitsrisiko",
+      rcr_disease_sub_treatment = "Behandlung",
+      rcr_disease_risk_low = "Gering",
+      rcr_disease_risk_moderate = "Mittel",
+      rcr_disease_risk_high = "Hoch",
+      rcr_fillType_fungicide = "Fungizid",
+      rcr_fillType_nematicide = "Nematizid",
+    }
+
+    -- Relative luminance of a "#rrggbb" legend colour.
+    local function luminance(hexColor)
+      local channels = {}
+      for i = 1, 3 do
+        local c = tonumber(hexColor:sub(2 * i, 2 * i + 1), 16) / 255
+        channels[i] = c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
+      end
+      return 0.2126 * channels[1] + 0.7152 * channels[2] + 0.0722 * channels[3]
+    end
+
+    local function sweep()
+      for _ = 1, 4 do
+        VDT.MapLayers.tick(stubDebugger(), 16)
+      end
+    end
+
+    before_each(function()
+      g_currentMission.terrainSize = 8
+      maps = {}
+      rawset(_G, "getBitVectorMapPoint", function(id, x, z)
+        local read = maps[id]
+        return read ~= nil and read(x, z) or 0
+      end)
+      -- The infection map at twice the overlay's resolution (it follows the terrain detail map, not
+      -- our grid), so a sampler that ignored the map's own size would read the wrong cells.
+      grid = {
+        mapId = 11,
+        size = 16,
+        numChannels = 4,
+        changeRevision = 0,
+        riskMapId = 12,
+        riskMapSize = 8,
+        riskNumChannels = 2,
+        riskRevision = 0,
+        fungicideProtectionMapId = 13,
+        fungicideProtectionMapSize = 8,
+        nematicideProtectionMapId = 14,
+        nematicideProtectionMapSize = 8,
+        protectionRevision = 0,
+      }
+      rawset(_G, MOD, {
+        RealisticCropRotation = {
+          grid = grid,
+          disease = {
+            getDisplayName = function(_, group)
+              return ({ RUST = "Rost", EYESPOT = "Halmbruch" })[group]
+            end,
+          },
+        },
+        RealisticCropRotationDisease = {
+          getOrderedGroups = function()
+            return { { group = "RUST", state = 1 }, { group = "EYESPOT", state = 2 } }
+          end,
+        },
+        RealisticCropRotationDiseaseMap = {
+          STATE_COLORS = {
+            [1] = { [false] = { 1, 0, 0, 1 }, [true] = { 0, 0, 1, 1 } },
+            [2] = { [false] = { 0, 1, 0, 1 }, [true] = { 1, 1, 0, 1 } },
+          },
+        },
+        RealisticCropRotationDiseaseGrid = { PROTECTION_NUM_CHANNELS = 1 },
+      })
+      -- The mod's texts resolve only when the lookup names the mod (its l10n is its own namespace).
+      rawset(_G, "g_i18n", {
+        hasText = function(_, key, env)
+          return env == MOD and texts[key] ~= nil
+        end,
+        getText = function(_, key, env)
+          return env == MOD and texts[key] or nil
+        end,
+      })
+    end)
+
+    after_each(function()
+      rawset(_G, MOD, nil)
+      rawset(_G, "g_i18n", nil)
+      rawset(_G, "getBitVectorMapPoint", nil)
+      VDT.MapLayers.REVISION_POLL_MS = 2000
+      VDT.MapLayers.REVISION_SETTLE_MS = 6000
+      VDT.MapLayers.revisionTimerMs = 0
+      VDT.MapLayers.revisionQuietMs = nil
+    end)
+
+    it("offers the three disease planes under the mod's own names, and none without the mod", function()
+      VDT.MapLayers.tick(stubDebugger(), 16)
+      local layers = VDT.MapLayers.collect().layers
+      assert.are.same(
+        { "crops", "growth", "soil", "rcrInfections", "rcrRisk", "rcrTreatment" },
+        { layers[1].id, layers[2].id, layers[3].id, layers[4].id, layers[5].id, layers[6].id }
+      )
+      assert.are.equal("Infizierte Felder", layers[4].label)
+      assert.are.equal("Krankheitsrisiko", layers[5].label)
+      assert.are.equal("Behandlung", layers[6].label)
+
+      VDT.MapLayers.catalogue = nil
+      rawset(_G, MOD, nil)
+      VDT.MapLayers.tick(stubDebugger(), 16)
+      assert.are.equal(3, #VDT.MapLayers.collect().layers)
+    end)
+
+    it("reads the infection map at its own resolution, with the mod's pathogen names and colours", function()
+      maps[11] = function(x)
+        return x < 8 and 1 or 2
+      end
+      VDT.MapLayers.subscribedLayers = { rcrInfections = true }
+      sweep()
+
+      local model = VDT.MapLayers.collectLayer("rcrInfections")
+      -- Cell centres -3.5 .. 3.5 land on map cells 1, 3 .. 15: the left half is rust, the right eyespot.
+      assert.are.equal("0101010102020202", model.rows[1])
+      assert.are.equal("Rost", model.legend[1].label)
+      assert.are.equal("Halmbruch", model.legend[2].label)
+      assert.are.equal("#ff0000", model.legend[1].color)
+    end)
+
+    it("follows the game's colour-blind setting for the pathogen palette", function()
+      local def = VDT.RealisticCropRotationLayers.LAYERS[1]
+      local built = VDT.RealisticCropRotationLayers.resolveLayer(def, true)
+      assert.are.same({ 0, 0, 1, 1 }, built.legend[1].color)
+    end)
+
+    it("folds the two protection maps into one plane, with a value of its own for both", function()
+      maps[13] = function(x)
+        return x < 4 and 1 or 0
+      end -- fungicide on the left half
+      maps[14] = function(_, z)
+        return z < 4 and 1 or 0
+      end -- nematicide on the top half
+      VDT.MapLayers.subscribedLayers = { rcrTreatment = true }
+      sweep()
+
+      local model = VDT.MapLayers.collectLayer("rcrTreatment")
+      assert.are.equal("0303030302020202", model.rows[1])
+      assert.are.equal("01010101", model.rows[8])
+      assert.are.equal("Fungizid", model.legend[1].label)
+      assert.are.equal("Nematizid", model.legend[2].label)
+      assert.are.equal("Fungizid + Nematizid", model.legend[3].label)
+      -- Light to dark, so the three tell apart without hue (the mod's two dark colours don't).
+      assert.is_true(luminance(model.legend[1].color) > luminance(model.legend[2].color))
+      assert.is_true(luminance(model.legend[2].color) > luminance(model.legend[3].color))
+    end)
+
+    it("lists every risk band, darker as the risk rises", function()
+      maps[12] = function()
+        return 2
+      end
+      VDT.MapLayers.subscribedLayers = { rcrRisk = true }
+      sweep()
+
+      local legend = VDT.MapLayers.collectLayer("rcrRisk").legend
+      assert.are.same({ "Gering", "Mittel", "Hoch" }, { legend[1].label, legend[2].label, legend[3].label })
+      assert.are.same({ false, true, false }, { legend[1].present, legend[2].present, legend[3].present })
+      -- The mod's green / amber / red differ by hue alone; ours step in brightness.
+      assert.is_true(luminance(legend[1].color) > luminance(legend[2].color))
+      assert.is_true(luminance(legend[2].color) > luminance(legend[3].color))
+    end)
+
+    it("resweeps once the mod's repaint has settled, not once per repaint", function()
+      VDT.MapLayers.REVISION_POLL_MS = 100
+      VDT.MapLayers.REVISION_SETTLE_MS = 300
+      VDT.MapLayers.subscribedLayers = { rcrRisk = true }
+      sweep()
+      assert.are.equal(1, marks("rcrRisk"))
+
+      -- A burst: the mod repainting field after field, the revision moving at every poll.
+      for revision = 1, 5 do
+        grid.riskRevision = revision
+        VDT.MapLayers.tick(stubDebugger(), 100)
+      end
+      assert.is_false(VDT.MapLayers.dirty)
+
+      -- Then quiet: after SETTLE of standing still, one resweep.
+      for _ = 1, 3 do
+        VDT.MapLayers.tick(stubDebugger(), 100)
+      end
+      assert.is_true(VDT.MapLayers.dirty)
+      sweep()
+      assert.are.equal(2, marks("rcrRisk"))
+
+      -- ...and nothing more while the revision stays where it is.
+      for _ = 1, 10 do
+        VDT.MapLayers.tick(stubDebugger(), 100)
+      end
+      assert.is_false(VDT.MapLayers.dirty)
+      assert.are.equal(2, marks("rcrRisk"))
     end)
   end)
 

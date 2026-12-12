@@ -693,7 +693,13 @@ standing crop the plan does not continue still shows no next step there.
 - **The treatment-cover cost.** Fungicide and nematicide cover are density reads, done only where the standing crop
   hosts a disease or an outbreak exists, every 10 s. Unmeasured on a big farm; the Diagnostics app will show it.
 - **Both crop-rotation mods at once.** The app stacks the two views; whether anyone runs both is open.
-- **The disease map overlay.** The mod paints disease pressure as a map layer; left out of round one by choice.
+- **The disease map planes, in game.** Infected fields, disease risk and treatments are built as map planes
+  (`src/integrations/RealisticCropRotationLayers.lua`) from the mod's GitHub source at its 1.1.0.1 tag, but
+  nobody has seen them in game. Check that each lines up with the mod's own map page (the sampler's
+  world-to-cell scaling is the mod's HUD's, untested against a real map), that an outbreak appears after
+  the repaint settles rather than at the next day, and on an MP client, where the infection and risk maps
+  are rebuilt from synced state and the protection maps arrive through the density-map syncer. Then a
+  capture of each plane as a fixture.
 - **A fuller capture** (see "Captures wanted as fixtures").
 
 ## Captures wanted as fixtures

@@ -45,7 +45,7 @@ data actually changes — and none of them rides the 100 ms tick.
 | `vdTelemetry.json` | vehicle + environment (core) | every interval |
 | `map.json` | map overlay: POIs + fields + farms (core, `src/collect/MapExporter.lua`) | on farmland/placeable/farm change |
 | `mapVehicles.json` | vehicle + other-player markers (core, `src/collect/MapVehiclesExporter.lua`) | own interval (1 s) |
-| `mapLayers/` | ground layers: `index.json` (catalogue) + one raster file per plane — crops/growth/soil (core, `src/collect/MapLayersExporter.lua`) | own sweep cadence, per plane |
+| `mapLayers/` | ground layers: `index.json` (catalogue) + one raster file per plane — crops/growth/soil (core, `src/collect/MapLayersExporter.lua`), plus Precision Farming's and Realistic Crop Rotation's maps when installed | own sweep cadence, per plane |
 | `gpsCourse.json` | the steering assist's guidance lines for the field being driven (core, `src/collect/GpsCourseExporter.lua`) | when the course itself changes (polled) |
 | `production.json` | own farm's production points + factories (core, `src/collect/ProductionExporter.lua`) | own interval (2 s) |
 | `storage.json` | own farm's holding outside its productions: standalone silos + object storages, plus silage bunkers and the loose bales/pallets lying around (core, `src/collect/StorageExporter.lua`) | own interval (2 s) |
@@ -120,6 +120,15 @@ yield and seed rate, the five PF shows in its own map selector, each labelled an
 does. They are ordinary planes from there on: one file each, their own legend, and the same
 subscription gate, so they cost nothing until you select one. Without PF they aren't offered at all.
 (The base-game fertilizer + lime soil layers stay suppressed under PF, as before — PF supersedes them.)
+
+**With FS25_RealisticCropRotation installed, its disease map becomes three planes** — infected fields
+(which pathogen, where the mod paints its outbreak), disease risk (each field's band, low to high) and
+treatments (fungicide, nematicide, or both), named as the mod's own map page names them. The pathogens
+keep the mod's colours and its colour-blind palette; risk and treatment get colours of our own that step
+in brightness, because the mod's differ by hue alone. The mod repaints these maps on its own schedule
+(outbreaks field by field after a day change, the risk bands at a period change), so the sweep also
+watches the mod's repaint counters and resweeps once a repaint has settled
+(`src/integrations/RealisticCropRotationLayers.lua`).
 
 **Only what someone is looking at is sampled.** VDTerminal tells the mod which planes its dashboards
 are currently showing, and the sweep classifies, encodes and writes those alone — a dashboard shows one
@@ -450,7 +459,9 @@ version renames costs you that panel, never a Lua error.
   history, both plans with the mod's grade and score, the next step and what it conflicts with, the
   nitrogen the legumes return, visible outbreaks, the worst disease pressure on the standing crop, and how
   much of the field fungicide and nematicide cover. The grade, the conflicts and the residue come from the
-  mod's own menu page, so the rules are the mod's rather than a copy. **Read and write:** VDTerminal can
+  mod's own menu page, so the rules are the mod's rather than a copy. Its **disease map** — infected
+  fields, disease risk, treatments — becomes three ground-layer planes
+  (`src/integrations/RealisticCropRotationLayers.lua`). **Read and write:** VDTerminal can
   set or clear one year of either plan, and clear a field's plan, through the mod's own
   `RCRPlanUpdateEvent` from a multiplayer client and its manager on the host
   (`src/command/RealisticCropRotationControl.lua`).

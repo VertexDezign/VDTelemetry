@@ -16,6 +16,7 @@ if VDT.MapExporter == nil then
 end
 if VDT.MapLayers == nil then
   dofile("src/integrations/PrecisionFarming.lua")
+  dofile("src/integrations/RealisticCropRotationLayers.lua")
   dofile("src/collect/MapLayersExporter.lua")
 end
 dofile("src/command/MapLayersControl.lua")
