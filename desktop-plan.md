@@ -55,9 +55,16 @@ in a running window yet** — see "Not yet seen" below.
    "Save bug report" (a zip of version, OS/JRE, resolved paths and probe results, channel stats,
    sessions and recent log lines).
 5. **Update check moved, docs** — banner and tray notification in the desktop, the web side removed
-   (see above). `docs/setup.en.md` / `setup.de.md` rewritten: every "console window" passage, the
-   `start.bat` + `VDT_GAME_DIR` recipe becomes the folder picker, `VDT_UPDATE_CHECK` a checkbox, and
-   the stale "The dashboard is in English only" goes. New screenshots for the site.
+   (see above). `docs/setup.en.md` / `setup.de.md`: the `start.bat` + `VDT_GAME_DIR` recipe becomes
+   the folder picker, `VDT_UPDATE_CHECK` a checkbox, and the update notice moves from the Logs page to
+   the banner. New screenshots for the site. (The console → window passages, the tray and the log
+   file went in with phase 2, so that main stays releasable.)
+
+## Pull requests
+
+One per phase, stacked: `vdtelemetry-225-server-refactor` (phase 1 plus the server's addresses),
+`vdtelemetry-225-desktop-app` (phase 2, with the setup guides it needs), then one branch each for
+phases 3–5 on top.
 
 ## Open points to settle while building
 
