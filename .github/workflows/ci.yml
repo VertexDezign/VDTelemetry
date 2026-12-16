@@ -7,9 +7,11 @@ on:
   # So a release can gate on exactly the checks a PR gets, rather than a second copy of them.
   workflow_call:
 
-# Cancel superseded runs on the same ref (e.g. rapid pushes to a PR).
+# Cancel superseded runs on the same ref (e.g. rapid pushes to a PR). The workflow name keeps a
+# PR's own CI run and the copy its test build calls (release.yml) out of each other's group: both
+# run on the same ref, and `github.workflow` is the *caller's* name inside a called workflow.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

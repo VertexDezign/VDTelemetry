@@ -140,6 +140,12 @@ jpackage cannot cross-compile: the image is for whatever OS built it, which is w
 built — the server reads the files the game is writing, so it has to sit on the machine running
 FS25, and that is Windows or Proton.
 
+The same workflow builds a **test build for a pull request** labelled `build:test`: every download
+a release has, versioned `<last tag>-dev.pr<N>.<run>`, rebuilt on each push, and linked from a
+single PR comment — so a bug's reporter can try the fix on their own machine before it ships. The
+downloads need a GitHub login and expire after 14 days; a PR from a fork gets the build but no
+comment, since its token cannot write one.
+
 Two things the release path pins that a dev build otherwise wouldn't:
 
 - **JVM target 25 and `-Xjdk-release=25`**, in `shared` and `server` alike. Both halves are needed
