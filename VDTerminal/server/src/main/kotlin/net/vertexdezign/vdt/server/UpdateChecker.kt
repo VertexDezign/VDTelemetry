@@ -91,12 +91,12 @@ private val CHECK_INTERVAL = Duration.ofDays(1)
 /**
  * Runs the check now and then daily, into [into] — which stays null until a check has answered, and
  * keeps its last answer through a failed one. Nothing at all for a build with no release version (a
- * local or dev build) or with the check switched off. Says so in the console when it finds a newer
- * release, once per release rather than once a day.
+ * local or dev build) or with the check switched off ([enabled], see [Config.updateCheck]). Says so in
+ * the console when it finds a newer release, once per release rather than once a day.
  */
-fun CoroutineScope.launchUpdateChecks(into: MutableStateFlow<UpdateCheck?>) {
+fun CoroutineScope.launchUpdateChecks(into: MutableStateFlow<UpdateCheck?>, enabled: Boolean) {
   val log = LoggerFactory.getLogger(UpdateChecker::class.java)
-  if (!Config.updateCheck) {
+  if (!enabled) {
     log.info("Update check switched off (VDT_UPDATE_CHECK)")
     return
   }
