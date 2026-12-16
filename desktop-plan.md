@@ -84,9 +84,10 @@ in a running window yet** — see "Not yet seen" below.
 
 ## Not yet seen (phase 2)
 
-Built and tested headless only, then tried once on Hyprland (window and pages fine; the AWT tray
-did not show, which led to Nucleus). To check on a real desktop, Windows and Linux (Hyprland with
-Waybar, KDE, and GNOME with and without AppIndicator):
+**Seen on CachyOS / Hyprland (2026-12-16):** the window, the pages, the Nucleus tray icon and its
+menu, and the close question with Keep running hiding the window — all as intended. (The first try
+with AWT's tray showed no icon there, which led to Nucleus.) Still to check elsewhere — Windows, KDE,
+and GNOME with and without AppIndicator:
 
 - The window: rail, Connect page (addresses, QR code scans on a tablet, Copy says "Copied", Open
   starts the browser), Logs page (follow, filter, copy, open folder), light and dark palette.
