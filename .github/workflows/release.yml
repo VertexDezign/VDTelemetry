@@ -442,9 +442,9 @@ jobs:
           rows=""
           while read -r name id; do
             case "$name" in
-              mod)              what='the mod — into your FS25 `mods` folder (FS25_additionalInputs is still needed)' ;;
-              terminal-windows) what='the dashboard on Windows' ;;
-              terminal-linux)   what='the dashboard on Linux, plus the portable zip (needs a JDK 25+ of your own)' ;;
+              mod)              what='the mod — unzip it, then put the `FS25_vdTelemetry.zip` inside, *unopened*, into your FS25 `mods` folder (FS25_additionalInputs is still needed)' ;;
+              terminal-windows) what='the dashboard on Windows — unzip it, unzip the `VDTerminal-…-windows-x64.zip` inside, run `VDTerminal.exe`' ;;
+              terminal-linux)   what='the dashboard on Linux — unzip it, unpack the `VDTerminal-…-linux-x64.tar.gz` inside; also holds the portable zip (needs a JDK 25+ of your own)' ;;
               *) continue ;;
             esac
             rows+="| [\`$name\`]($RUN_URL/artifacts/$id) | $what |"$'\n'
@@ -460,7 +460,7 @@ jobs:
           | Download | For |
           |---|---|
           $rows
-          **Not a release.** Unreviewed and unsigned — Windows SmartScreen and some antivirus tools will say so. Downloading needs a GitHub login; the links expire after 14 days. Each download is a zip around the usual release archive, so unzip it once more. Setup is as for a release: [English](https://vertexdezign.github.io/VDTelemetry/setup/) · [Deutsch](https://vertexdezign.github.io/VDTelemetry/de/setup/)
+          **Not a release.** Unreviewed and unsigned — Windows SmartScreen and some antivirus tools will say so. Downloading needs a GitHub login; the links expire after 14 days. GitHub wraps every download in a zip of its own, so each holds the usual release file rather than being it. Setup is as for a release: [English](https://vertexdezign.github.io/VDTelemetry/setup/) · [Deutsch](https://vertexdezign.github.io/VDTelemetry/de/setup/)
           EOF
 
           existing=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
