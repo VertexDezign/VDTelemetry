@@ -16,10 +16,14 @@ on:
     types: [ labeled, synchronize, reopened ]
 
 # A release must never be cancelled halfway through by a second push; a PR's test build should be,
-# since only the newest one is worth testing.
+# since only the newest one is worth testing. Only by a run that builds, though: every `labeled`
+# event joins this group before the `version` gate skips it, so tagging the PR `bug` would otherwise
+# cancel the running build and start none in its place.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request'
+        && (github.event.action != 'labeled' || github.event.label.name == 'build:test') }}
 
 # Read by default, and write only in `publish`, which is the one job that creates anything. The
 # build jobs run third-party actions and pull packages off the network; a called workflow
@@ -431,7 +435,10 @@ jobs:
           marker='<!-- vdt-test-build -->'
 
           # Linked one by one rather than as "the run page", which lists the intermediate
-          # web-bundle and test reports beside them.
+          # web-bundle and test reports beside them. Listed into a variable first: a failure inside
+          # `< <(...)` never reaches `set -e`, and would replace good links with an empty table.
+          artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate \
+                        --jq '.artifacts[] | "\(.name) \(.id)"' | sort)
           rows=""
           while read -r name id; do
             case "$name" in
@@ -441,8 +448,8 @@ jobs:
               *) continue ;;
             esac
             rows+="| [\`$name\`]($RUN_URL/artifacts/$id) | $what |"$'\n'
-          done < <(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate \
-                     --jq '.artifacts[] | "\(.name) \(.id)"' | sort)
+          done <<< "$artifacts"
+          [ -n "$rows" ] || { echo "::error::no downloads found in run $RUN_ID"; exit 1; }
 
           cat > body.md <<EOF
           $marker
