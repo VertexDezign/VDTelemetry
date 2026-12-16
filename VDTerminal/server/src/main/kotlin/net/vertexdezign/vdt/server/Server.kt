@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -167,7 +168,8 @@ private const val STOP_JOIN_MS = 3000L
  * running one reconfigured. That also means a restart starts the server's own derived state over: the
  * coverage trail and the course progress live here.
  *
- * Run headless by [main]; the desktop app runs one in-process and reads [channelStats] and [update].
+ * Run headless by [main]; the desktop app runs one in-process and reads its state flows ([addresses],
+ * [connectedDashboards], [channelStats], [update]).
  */
 class VdtServer(private val settings: ServerSettings) {
   private val log = LoggerFactory.getLogger("VDTerminal")
@@ -189,6 +191,16 @@ class VdtServer(private val settings: ServerSettings) {
 
   /** Whether GitHub has a newer release; null until a check has answered (see [launchUpdateChecks]). */
   val update: StateFlow<UpdateCheck?> = updateState.asStateFlow()
+
+  private val addressesState = MutableStateFlow<ServerAddresses?>(null)
+
+  /** Where the dashboard can be opened; null until [start] has worked them out. */
+  val addresses: StateFlow<ServerAddresses?> = addressesState.asStateFlow()
+
+  private val dashboardsState = MutableStateFlow(0)
+
+  /** How many dashboards are connected right now (open WebSocket sessions). */
+  val connectedDashboards: StateFlow<Int> = dashboardsState.asStateFlow()
 
   /**
    * Starts watching and binds the listeners, returning once they are up. Throws when a listener
@@ -432,6 +444,8 @@ class VdtServer(private val settings: ServerSettings) {
     val httpsKeys = httpsKeyStore(settings.httpsPort, settings.port, settings.dataDir, lan)
     // Null whenever there is no listener, which is what the app's /api/https-port is told.
     val httpsPort = settings.httpsPort.takeIf { httpsKeys != null }
+    val addresses = ServerAddresses.of(settings.port, httpsPort, lan.mapNotNull { it.hostAddress })
+    addressesState.value = addresses
 
     log.info("Server starting on port {}", settings.port)
     log.info("Dashboard: http://localhost:{}", settings.port)
@@ -444,14 +458,7 @@ class VdtServer(private val settings: ServerSettings) {
     // The same address as a code for the tablet's camera, which beats typing an IP on a touch keyboard.
     // The HTTPS one when there is one: that is the address a tablet wants, the one that can keep its
     // screen on. One log call per code, so no other thread's line can land in the middle of it.
-    lan.forEach { address ->
-      val url = if (httpsPort !=
-        null
-      ) {
-        "https://${address.hostAddress}:$httpsPort/"
-      } else {
-        "http://${address.hostAddress}:${settings.port}/"
-      }
+    addresses.forTablets.forEach { url ->
       runCatching { consoleQr(url) }.onSuccess { log.info("Scan with the tablet's camera to open {}\n{}", url, it) }
     }
     val server = embeddedServer(
@@ -495,6 +502,7 @@ class VdtServer(private val settings: ServerSettings) {
           // Identifies this session for as long as its socket lives -- see mapLayerSubscriptions, the one
           // piece of per-session state the server keeps.
           val sessionId = sessionIds.incrementAndGet()
+          dashboardsState.update { it + 1 }
           // Outgoing: push each StateFlow's current value on connect + every subsequent update. One job
           // per channel so the slow taskList feed broadcasts on its own cadence, not the telemetry tick.
           val sendJob =
@@ -708,6 +716,7 @@ class VdtServer(private val settings: ServerSettings) {
             // This dashboard is gone, so its planes stop counting toward the union: the last one to
             // leave takes the mod's sweep with it.
             mapLayerSubscriptions.forget(sessionId)
+            dashboardsState.update { it - 1 }
             sendJob.cancel()
             taskListJob.cancel()
             cropRotationJob.cancel()
