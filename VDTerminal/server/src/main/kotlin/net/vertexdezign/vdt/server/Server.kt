@@ -233,8 +233,13 @@ class VdtServer(private val settings: ServerSettings) {
       engine?.stop(STOP_GRACE_MS, STOP_TIMEOUT_MS)
       val job = appScope.coroutineContext.job
       job.cancel()
-      runBlocking { withTimeoutOrNull(STOP_JOIN_MS) { job.join() } }
-      stopped.countDown()
+      // In a finally because an interrupted join throws out of runBlocking: everything is stopped by
+      // then, and with `stopping` already set no later stop() would get here to release awaitStop().
+      try {
+        runBlocking { withTimeoutOrNull(STOP_JOIN_MS) { job.join() } }
+      } finally {
+        stopped.countDown()
+      }
     }
   }
 
