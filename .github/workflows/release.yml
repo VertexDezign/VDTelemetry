@@ -3,15 +3,27 @@ name: Release
 # Tag-driven: `git tag v1.0.0-beta.1 && git push --tags` publishes a draft-free prerelease with the
 # mod zip (a tag without a suffix, `v1.0.0`, publishes a full release) and a ready-to-run terminal per OS. `workflow_dispatch` builds the same artifacts without
 # publishing anything, so the packaging can be exercised before a tag is spent on it.
+#
+# A pull request labelled `build:test` gets the same artifacts as a test build, rebuilt on every push
+# to it, and a comment linking them -- so whoever reported a bug can try the fix before it is
+# released, on the OS it happened on. Opt-in by label because the whole pipeline is long and runs a
+# Windows runner, which most PRs have no use for.
 on:
   push:
     tags: [ 'v*' ]
   workflow_dispatch:
+  pull_request:
+    types: [ labeled, synchronize, reopened ]
 
-# A release must never be cancelled halfway through by a second push.
+# A release must never be cancelled halfway through by a second push; a PR's test build should be,
+# since only the newest one is worth testing. Only by a run that builds, though: every `labeled`
+# event joins this group before the `version` gate skips it, so tagging the PR `bug` would otherwise
+# cancel the running build and start none in its place.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request'
+        && (github.event.action != 'labeled' || github.event.label.name == 'build:test') }}
 
 # Read by default, and write only in `publish`, which is the one job that creates anything. The
 # build jobs run third-party actions and pull packages off the network; a called workflow
@@ -23,6 +35,13 @@ permissions:
 jobs:
   version:
     name: Resolve version
+    # Every other job hangs off this one, so this is the one gate for PR builds: only with the label,
+    # and on a `labeled` event only when it is *that* label being added, or tagging a PR with an area
+    # would rebuild it.
+    if: >-
+      github.event_name != 'pull_request'
+      || (contains(github.event.pull_request.labels.*.name, 'build:test')
+          && (github.event.action != 'labeled' || github.event.label.name == 'build:test'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -42,15 +61,23 @@ jobs:
       # the packed-zip check in `mod`, which is where a version can still go missing.
       - name: Resolve version
         id: v
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "push" ]; then
             # Named after the last release rather than a made-up number, so a dry run exercises the
             # shape a real one has. Before the first tag exists there is nothing to name it after,
-            # and 0.0.0 is as good as anything.
+            # and 0.0.0 is as good as anything. `-dev` is what tells the terminal's update check
+            # this is no release to compare (UpdateChecker.kt); a PR build adds its number, so a
+            # tester's console says which PR they are running.
             base=$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)
-            version="${base#v}-dev.${{ github.run_number }}"
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              version="${base#v}-dev.pr${PR_NUMBER}.${{ github.run_number }}"
+            else
+              version="${base#v}-dev.${{ github.run_number }}"
+            fi
             publish=false
           else
             version="${GITHUB_REF_NAME#v}"
@@ -85,8 +112,10 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "terminal $version, mod $mod_version, publish=$publish"
 
+  # Needs `version` only for its gate: an unlabelled PR must not run a second copy of CI.
   verify:
     name: Verify
+    needs: version
     uses: ./.github/workflows/ci.yml
 
   mod:
@@ -192,6 +221,7 @@ jobs:
           name: mod
           path: dist/
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || '' }}
 
   # The dashboard's wasm bundle, built once on Linux for every download.
   #
@@ -234,6 +264,7 @@ jobs:
           name: web-bundle
           path: VDTerminal/app/build/dist/wasmJs/productionExecutable
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || '' }}
 
   terminal:
     name: Terminal (${{ matrix.label }})
@@ -370,6 +401,75 @@ jobs:
           name: terminal-${{ matrix.label }}
           path: VDTerminal/server/build/release/
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || '' }}
+
+  # The test build's downloads, linked from the PR. One comment, edited on every rebuild, so the PR
+  # carries a single current link rather than a trail of stale ones.
+  #
+  # Not for a PR from a fork: its token is read-only and cannot comment. Its build still runs and
+  # its downloads are on the run page, linked from the PR's checks.
+  comment:
+    name: Link the test build
+    needs: [ version, mod, terminal ]
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      # Everything reaches the script through `env:`; nothing from the PR is expanded into it.
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          marker='<!-- vdt-test-build -->'
+
+          # Linked one by one rather than as "the run page", which lists the intermediate
+          # web-bundle and test reports beside them. Listed into a variable first: a failure inside
+          # `< <(...)` never reaches `set -e`, and would replace good links with an empty table.
+          artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate \
+                        --jq '.artifacts[] | "\(.name) \(.id)"' | sort)
+          rows=""
+          while read -r name id; do
+            case "$name" in
+              mod)              what='the mod — unzip it, then put the `FS25_vdTelemetry.zip` inside, *unopened*, into your FS25 `mods` folder (FS25_additionalInputs is still needed)' ;;
+              terminal-windows) what='the dashboard on Windows — unzip it, unzip the `VDTerminal-…-windows-x64.zip` inside, run `VDTerminal.exe`' ;;
+              terminal-linux)   what='the dashboard on Linux — unzip it, unpack the `VDTerminal-…-linux-x64.tar.gz` inside; also holds the portable zip (needs a JDK 25+ of your own)' ;;
+              *) continue ;;
+            esac
+            rows+="| [\`$name\`]($RUN_URL/artifacts/$id) | $what |"$'\n'
+          done <<< "$artifacts"
+          [ -n "$rows" ] || { echo "::error::no downloads found in run $RUN_ID"; exit 1; }
+
+          cat > body.md <<EOF
+          $marker
+          ### Test build \`$VERSION\`
+
+          Built from ${HEAD_SHA:0:7} merged into \`$BASE_REF\`. Every push to this PR rebuilds it and updates this comment.
+
+          | Download | For |
+          |---|---|
+          $rows
+          **Not a release.** Unreviewed and unsigned — Windows SmartScreen and some antivirus tools will say so. Downloading needs a GitHub login; the links expire after 14 days. GitHub wraps every download in a zip of its own, so each holds the usual release file rather than being it. Setup is as for a release: [English](https://vertexdezign.github.io/VDTelemetry/setup/) · [Deutsch](https://vertexdezign.github.io/VDTelemetry/de/setup/)
+          EOF
+
+          existing=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -n1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@body.md > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md > /dev/null
+          fi
 
   publish:
     name: Publish release

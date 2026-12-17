@@ -152,6 +152,9 @@ fun main() {
   // symptom (a terminal that connects fine and shows nothing) points at the wrong half of the setup.
   if (!gameDir.isDirectory()) {
     log.warn("Game directory not found: {}", gameDir)
+    if (System.getenv("VDT_GAME_DIR").isNullOrBlank()) {
+      Config.gameDirCandidatesChecked.forEach { log.warn("  looked in: {}", it) }
+    }
     log.warn("Set VDT_GAME_DIR to the folder holding your FS25 profile (the one with modSettings/ in it).")
   }
 

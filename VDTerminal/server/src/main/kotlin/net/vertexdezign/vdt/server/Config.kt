@@ -26,8 +26,15 @@ object Config {
   /** Steam's app id for FS25, which names the Proton prefix. */
   private const val STEAM_APP_ID = "2300320"
 
-  /** The profile folder's tail, identical on Windows and inside a Proton prefix. */
-  private val PROFILE_TAIL = arrayOf("Documents", "My Games", "FarmingSimulator2025")
+  /** The profile folder's place inside Documents. */
+  private val GAME_TAIL = arrayOf("My Games", "FarmingSimulator2025")
+
+  /**
+   * The profile folder's tail below the user folder, identical on Windows and inside a Proton prefix
+   * — for a Documents folder nobody has moved, which on Windows keeps this English name on disk
+   * whatever language Explorer shows it in.
+   */
+  private val PROFILE_TAIL = arrayOf("Documents", *GAME_TAIL)
 
   val port: Int
     get() = System.getenv("VDT_PORT")?.toIntOrNull() ?: 3001
@@ -76,6 +83,10 @@ object Config {
    * one path and stopping meant an empty dashboard with nothing on screen to explain it, so we look
    * at each candidate and take the first that is actually there.
    *
+   * On Windows the first candidate is not a guess: [WindowsDocuments] asks Windows where Documents
+   * is, which is the only answer once OneDrive has moved it — it then carries its *localized* name on
+   * disk (`OneDrive\Documentos`, #224). The guesses after it only matter if that call fails.
+   *
    * None of this replaces `VDT_GAME_DIR`: a second Steam library on another drive is unguessable,
    * and that is what the override is for.
    */
@@ -84,6 +95,7 @@ object Config {
     val os = System.getProperty("os.name").lowercase()
     return if (os.contains("win")) {
       buildList {
+        WindowsDocuments.lookup()?.let { add(Path(it.toString(), *GAME_TAIL)) }
         add(Path(home, *PROFILE_TAIL))
         add(Path(home, "OneDrive", *PROFILE_TAIL))
         // OneDrive names its own root in the environment, which covers a business tenant that
@@ -115,14 +127,18 @@ object Config {
    * the server runs — the game writes its profile folder on first launch, long before anyone starts
    * a terminal against it.
    */
-  private val probedGameDir: Path by lazy {
-    val candidates = gameDirCandidates()
-    candidates.firstOrNull { it.isDirectory() } ?: candidates.first()
+  private val probed: Pair<Path, List<Path>> by lazy {
+    val candidates = gameDirCandidates().distinct()
+    (candidates.firstOrNull { it.isDirectory() } ?: candidates.first()) to candidates
   }
+
+  /** Every folder the game directory was looked for in, for the "not found" warning. */
+  val gameDirCandidatesChecked: List<Path>
+    get() = probed.second
 
   fun gameDir(): Path {
     System.getenv("VDT_GAME_DIR")?.takeIf { it.isNotBlank() }?.let { return Path(it) }
-    return probedGameDir
+    return probed.first
   }
 
   /**

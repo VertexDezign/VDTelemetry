@@ -31,8 +31,9 @@ Download both zips:
 Copy **both zip files, unopened**, into your FS25 `mods` folder:
 
 - **Windows:** `Documents\My Games\FarmingSimulator2025\mods`
-  If your Documents folder is synced to OneDrive, it is under `OneDrive\Documents\...` instead —
-  that is normal, and VDTerminal looks in both places.
+  If your Documents folder is synced to OneDrive, it is inside your OneDrive folder instead, and
+  there it carries your Windows language's name (`OneDrive\Documentos\...`, `OneDrive\Dokumente\...`).
+  That is normal: VDTerminal asks Windows where your Documents folder is.
 - **Linux (Steam/Proton):** buried in the Proton prefix. Find it with:
   ```bash
   find ~ -type d -path '*FarmingSimulator2025/mods' 2>/dev/null
