@@ -59,7 +59,6 @@ import java.nio.file.Path
 import java.security.KeyStore
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.io.path.isDirectory
 
 /**
@@ -176,8 +175,12 @@ class VdtServer(private val settings: ServerSettings) {
   private val json = Json { encodeDefaults = true }
   private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-  private val started = AtomicBoolean(false)
-  private val stopping = AtomicBoolean(false)
+  // start() and stop() hold this throughout, so a stop can't slip in between a start's checks and its
+  // bind: a stop that arrives mid-start waits for the listeners to come up and then takes them down, and
+  // once a stop has run no start can bind. Reentrant, which a failed start's own stop() relies on.
+  private val lifecycle = Any()
+  private var started = false
+  private var stopping = false
   private val stopped = CountDownLatch(1)
 
   @Volatile private var engine: EmbeddedServer<*, *>? = null
@@ -207,25 +210,32 @@ class VdtServer(private val settings: ServerSettings) {
    * can't bind (the port is taken), having released everything it had already started.
    */
   fun start() {
-    check(started.compareAndSet(false, true) && !stopping.get()) {
-      "A VdtServer starts once; build a new one to restart"
-    }
-    try {
-      startUnguarded()
-    } catch (e: Throwable) {
-      stop()
-      throw e
+    synchronized(lifecycle) {
+      check(!started && !stopping) { "A VdtServer starts once; build a new one to restart" }
+      started = true
+      try {
+        startUnguarded()
+      } catch (e: Throwable) {
+        stop()
+        throw e
+      }
     }
   }
 
-  /** Releases both ports, stops the watchers and the timers. Safe to call more than once, and from any thread. */
+  /**
+   * Releases both ports, stops the watchers and the timers. Safe to call more than once, and from any
+   * thread; called while [start] is still binding, it waits for the start to finish and then stops it.
+   */
   fun stop() {
-    if (!stopping.compareAndSet(false, true)) return
-    engine?.stop(STOP_GRACE_MS, STOP_TIMEOUT_MS)
-    val job = appScope.coroutineContext.job
-    job.cancel()
-    runBlocking { withTimeoutOrNull(STOP_JOIN_MS) { job.join() } }
-    stopped.countDown()
+    synchronized(lifecycle) {
+      if (stopping) return
+      stopping = true
+      engine?.stop(STOP_GRACE_MS, STOP_TIMEOUT_MS)
+      val job = appScope.coroutineContext.job
+      job.cancel()
+      runBlocking { withTimeoutOrNull(STOP_JOIN_MS) { job.join() } }
+      stopped.countDown()
+    }
   }
 
   /** Blocks until [stop] has finished. */
@@ -713,9 +723,6 @@ class VdtServer(private val settings: ServerSettings) {
               }
             }
           } finally {
-            // This dashboard is gone, so its planes stop counting toward the union: the last one to
-            // leave takes the mod's sweep with it.
-            mapLayerSubscriptions.forget(sessionId)
             dashboardsState.update { it - 1 }
             sendJob.cancel()
             taskListJob.cancel()
@@ -741,6 +748,16 @@ class VdtServer(private val settings: ServerSettings) {
             updateJob.cancel()
             fieldStatusJob.cancel()
             mapLayersJob.cancel()
+            // This dashboard is gone, so its planes stop counting toward the union: the last one to
+            // leave takes the mod's sweep with it. Last, because it can throw: a changed union is
+            // written straight to commands.xml, and a failed write must not leave the session counted.
+            // The session is out of the registry either way, and the mod's next catalogue write has
+            // reconcile() restate the union it missed.
+            try {
+              mapLayerSubscriptions.forget(sessionId)
+            } catch (e: Exception) {
+              log.warn("Could not write the map-layer subscription after a dashboard left", e)
+            }
           }
         }
 

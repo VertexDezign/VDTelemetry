@@ -92,4 +92,34 @@ class VdtServerTest {
     server.stop()
     server.awaitStop()
   }
+
+  @Test
+  fun aStoppedServerNeverStarts() {
+    val dir = createTempDirectory("vdt-server")
+    val settings = settings(dir, freePort(), httpsPort = null)
+    val server = VdtServer(settings)
+    server.stop()
+    assertFailsWith<IllegalStateException> { server.start() }
+    assertFree(settings.port)
+  }
+
+  /**
+   * A stop racing a start: whichever wins, once the stop has returned nothing of this server listens.
+   * Without start and stop serialised, a stop landing before the engine was published would return at
+   * once and the start would bind afterwards, out of every later stop's reach.
+   */
+  @Test
+  fun aStopDuringStartLeavesThePortFree() {
+    val dir = createTempDirectory("vdt-server")
+    repeat(5) {
+      val settings = settings(dir, freePort(), httpsPort = null)
+      val server = VdtServer(settings)
+      val starter = Thread { runCatching { server.start() } }
+      starter.start()
+      server.stop()
+      server.awaitStop()
+      starter.join()
+      assertFree(settings.port)
+    }
+  }
 }
