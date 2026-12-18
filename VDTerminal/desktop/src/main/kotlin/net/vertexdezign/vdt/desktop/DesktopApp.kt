@@ -37,7 +37,14 @@ private fun loadIcon(): ImageBitmap = ServerController::class.java
   .toComposeImageBitmap()
 
 /** What closing the window would do, asked once per run (see [DesktopApp]). */
-private enum class CloseQuestion { None, WithTray, WithoutTray }
+private enum class CloseQuestion {
+  None,
+  WithTray,
+  WithoutTray,
+
+  /** No tray, and a second start could not find this copy either: hidden, the window would be lost. */
+  NoWayBack,
+}
 
 /**
  * The window and the tray icon around one [ServerController].
@@ -72,6 +79,9 @@ fun ApplicationScope.DesktopApp(
   var raise by remember { mutableIntStateOf(0) }
   var asked by remember { mutableStateOf(false) }
   var question by remember { mutableStateOf(CloseQuestion.None) }
+  // One tray check at a time: a second click on close while the first is still asking would otherwise
+  // bring the question back after it was answered.
+  var checking by remember { mutableStateOf(false) }
 
   val show: () -> Unit = {
     visible = true
@@ -97,10 +107,17 @@ fun ApplicationScope.DesktopApp(
       onCloseRequest = {
         if (asked) {
           visible = false
-        } else {
+        } else if (!checking && question == CloseQuestion.None) {
+          checking = true
           scope.launch {
             val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
-            question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
+            checking = false
+            question =
+              when {
+                tray -> CloseQuestion.WithTray
+                instance.reachable -> CloseQuestion.WithoutTray
+                else -> CloseQuestion.NoWayBack
+              }
           }
         }
       },
@@ -119,7 +136,9 @@ fun ApplicationScope.DesktopApp(
       val palette = if (isSystemInDarkTheme()) VdtPalette.Dark else VdtPalette.Light
       VdtTheme(palette) {
         DesktopShell(controller = controller, log = log, icon = icon, onQuit = onQuit)
-        if (question != CloseQuestion.None) {
+        if (question == CloseQuestion.NoWayBack) {
+          NoWayBackDialog(onQuit = onQuit, onCancel = { question = CloseQuestion.None })
+        } else if (question != CloseQuestion.None) {
           CloseDialog(
             withTray = question == CloseQuestion.WithTray,
             onKeepRunning = {
@@ -134,6 +153,26 @@ fun ApplicationScope.DesktopApp(
       }
     }
   }
+}
+
+/**
+ * Closing where nothing could bring the window back — no tray, and no way for a second start to reach
+ * this copy. Hiding it would leave a server nobody can quit short of killing the process, so the only
+ * offer is to quit, or to keep the window.
+ */
+@Composable
+private fun NoWayBackDialog(onQuit: () -> Unit, onCancel: () -> Unit) {
+  val strings = LocalDesktopStrings.current
+  AlertDialog(
+    onDismissRequest = onCancel,
+    title = { Text(strings.closeTitle) },
+    text = { Text(strings.closeMessageNoWayBack) },
+    confirmButton = { ActionButton(strings.quit, icon = null, onClick = onQuit, primary = true) },
+    dismissButton = { ActionButton(strings.cancel, icon = null, onClick = onCancel) },
+    containerColor = VdtColors.Surface,
+    titleContentColor = VdtColors.TextDark,
+    textContentColor = VdtColors.TextDark,
+  )
 }
 
 /** The first close's question: keep the server running without the window, or stop it. */

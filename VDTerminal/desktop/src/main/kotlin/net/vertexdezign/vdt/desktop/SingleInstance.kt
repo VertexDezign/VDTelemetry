@@ -32,7 +32,16 @@ import kotlin.io.path.writeText
  * copy writes beside the lock, carries the "show yourself" from the second. Loopback only, and the only
  * word it understands is [SHOW]: anything that can reach it can at most bring a window forward.
  */
-class SingleInstance private constructor(private val lock: FileLock?, private val listener: ServerSocket) : Closeable {
+class SingleInstance private constructor(
+  private val lock: FileLock?,
+  private val listener: ServerSocket,
+  /**
+   * Whether a second start can find this copy: it holds the claim and wrote its port beside it. When
+   * not, starting VDTerminal again brings no window back — so on a desktop without a tray, a closed
+   * window would be out of reach, and closing must not hide it (see `DesktopApp`).
+   */
+  val reachable: Boolean,
+) : Closeable {
   private val requests = Channel<Unit>(Channel.CONFLATED)
 
   /** Emits each time another start asked this copy to show its window. */
@@ -43,13 +52,31 @@ class SingleInstance private constructor(private val lock: FileLock?, private va
       while (!listener.isClosed) {
         runCatching {
           listener.accept().use { socket ->
-            socket.soTimeout = HANDSHAKE_TIMEOUT_MS
-            val word = socket.getInputStream().bufferedReader().readLine()
-            if (word == SHOW) requests.trySend(Unit)
+            if (readWord(socket) == SHOW) requests.trySend(Unit)
           }
         }
       }
     }
+  }
+
+  /**
+   * The one word a second start sends, read within one deadline for the whole of it and no longer than
+   * [MAX_WORD_BYTES] — a timeout per read alone would let a peer that trickles a byte at a time hold
+   * the only reader indefinitely. Null when the deadline passes first.
+   */
+  private fun readWord(socket: Socket): String? {
+    val deadline = System.nanoTime() + HANDSHAKE_TIMEOUT_MS * 1_000_000L
+    val input = socket.getInputStream()
+    val word = StringBuilder()
+    while (word.length < MAX_WORD_BYTES) {
+      val leftMs = (deadline - System.nanoTime()) / 1_000_000L
+      if (leftMs <= 0) return null
+      socket.soTimeout = leftMs.toInt()
+      val byte = input.read()
+      if (byte == -1 || byte == '\n'.code) break
+      word.append(byte.toChar())
+    }
+    return word.toString()
   }
 
   override fun close() {
@@ -65,6 +92,9 @@ class SingleInstance private constructor(private val lock: FileLock?, private va
     private const val PORT_FILE = "desktop.port"
     internal const val SHOW = "show"
     private const val HANDSHAKE_TIMEOUT_MS = 2000
+
+    /** Longer than any word this listener understands; anything past it is not one. */
+    private const val MAX_WORD_BYTES = 16
 
     /**
      * Claims [dataDir] for this process, or — when another copy holds it — asks that one to show its
@@ -98,11 +128,12 @@ class SingleInstance private constructor(private val lock: FileLock?, private va
         }
       val listener = ServerSocket(0, 4, InetAddress.getLoopbackAddress())
       // Written only by the copy that holds the lock, so a second one never overwrites the first's port.
-      if (lock != null) {
-        runCatching { dataDir.resolve(PORT_FILE).writeText(listener.localPort.toString()) }
-          .onFailure { log.warn("Could not write {}; a second start will not find this window", PORT_FILE, it) }
-      }
-      return SingleInstance(lock, listener)
+      val published =
+        lock != null &&
+          runCatching { dataDir.resolve(PORT_FILE).writeText(listener.localPort.toString()) }
+            .onFailure { log.warn("Could not write {}; a second start will not find this window", PORT_FILE, it) }
+            .isSuccess
+      return SingleInstance(lock, listener, reachable = published)
     }
 
     /** Best effort: a copy that holds the lock but can't be reached still means this one must not start. */

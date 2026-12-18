@@ -17,10 +17,11 @@ import kotlin.io.path.createDirectories
 object Platform {
   private val log = LoggerFactory.getLogger(Platform::class.java)
 
-  fun copy(text: String) {
-    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
-      .onFailure { log.warn("Could not copy to the clipboard: {}", it.toString()) }
-  }
+  /** Puts [text] on the clipboard; false, and logged, when the clipboard refused it. */
+  fun copy(text: String): Boolean = runCatching {
+    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+  }.onFailure { log.warn("Could not copy to the clipboard: {}", it.toString()) }
+    .isSuccess
 
   fun openUrl(url: String) {
     open(url) { Desktop.getDesktop().browse(URI(url)) }

@@ -76,8 +76,9 @@ back to a closed window.
 
 - **On the gaming PC:** <http://localhost:3001>
 - **On a tablet or phone:** scan the QR code on the **Connect** page with the device's camera, or
-  type the *Other devices* address, e.g. `http://192.168.1.42:3001`. The
-  code opens the secure address (see *The secure address* below), so expect the certificate warning
+  type the *Other devices* address, e.g. `http://192.168.1.42:3001`. The code shows the secure
+  address (see *The secure address* below) unless you pick another one with the **QR** button beside
+  it, so expect the certificate warning
   the first time. The device has to be on the same network (same Wi-Fi) as the PC.
 
 On the tablet, use your browser's **Add to Home Screen** to get an icon and a full screen without
@@ -168,7 +169,9 @@ Work down this list; it's ordered by how often each one is the answer.
 
 **Telling VDTerminal where the game folder is**
 
-The folder you want is the one containing `modSettings`, `mods` and `savegame1`.
+The folder you want is the one containing `modSettings`, `mods` and `savegame1`. Quit VDTerminal
+first (**Quit VDTerminal** in the tray icon's menu or at the bottom of the window): starting it again
+while it runs only brings its window forward, and the new folder would not be used.
 
 - **Windows** — create a text file next to `VDTerminal.exe`, call it `start.bat`, and put in it:
   ```bat
@@ -214,11 +217,13 @@ Everything else is tuned from the terminal itself or from
 - **"UPDATE AVAILABLE"?** VDTerminal looks at GitHub once at startup and once a day for a newer
   release, and the **Logs** page shows the download link when there is one. A beta hears about new betas
   too; a full release only about full releases. The look shows GitHub your PC's address; to switch
-  it off, start VDTerminal with `VDT_UPDATE_CHECK=off` (the same way as `VDT_GAME_DIR` above).
+  it off, quit VDTerminal and start it with `VDT_UPDATE_CHECK=off` (the same way as `VDT_GAME_DIR`
+  above).
 - **Multiplayer:** the telemetry is written on your own PC, so each player who wants a dashboard
   runs their own copy. On a dedicated server there is nothing to install.
 - **The log** is also kept in a file, which is the thing to attach to a bug report:
   `%APPDATA%\VDTerminal\logs\vdterminal.log` on Windows, `~/.config/VDTerminal/logs/vdterminal.log`
-  on Linux. The **Open log folder** button on the Logs page takes you there.
+  on Linux. The **Open log folder** button on the Logs page takes you there. It contains your PC's
+  folder paths and network addresses, so look it over before you attach it.
 - Found a bug, or something in this guide that didn't match what you saw? Please open an issue at
   <https://github.com/VertexDezign/VDTelemetry/issues>.

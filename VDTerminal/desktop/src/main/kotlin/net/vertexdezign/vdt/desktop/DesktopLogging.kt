@@ -15,8 +15,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.slf4j.LoggerFactory
+import java.nio.file.FileSystems
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.Instant
+import kotlin.io.path.createDirectories
 
 /** One line of the log as the Logs page shows it. */
 data class LogLine(
@@ -98,6 +102,7 @@ object DesktopLogging {
   }
 
   private fun fileAppender(context: LoggerContext, folder: Path): RollingFileAppender<ILoggingEvent> {
+    ownerOnly(folder)
     val file = folder.resolve("vdterminal.log").toString()
     val appender = RollingFileAppender<ILoggingEvent>()
     appender.context = context
@@ -127,6 +132,21 @@ object DesktopLogging {
     appender.triggeringPolicy = trigger
     appender.encoder = encoder
     appender.start()
+    // Logback reports a file it could not open on its own status channel and returns normally, so a
+    // folder that is a file, or one without write access, would otherwise pass for a working log.
+    check(appender.isStarted) { "could not open $file" }
     return appender
+  }
+
+  /**
+   * The log folder readable by its owner only, where the file system has such permissions (not on
+   * Windows, where the folder lives in the user's own profile anyway). The log carries folder paths,
+   * LAN addresses and the commands the dashboards sent — nothing for other accounts on the machine.
+   */
+  private fun ownerOnly(folder: Path) {
+    folder.createDirectories()
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      runCatching { Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------")) }
+    }
   }
 }
