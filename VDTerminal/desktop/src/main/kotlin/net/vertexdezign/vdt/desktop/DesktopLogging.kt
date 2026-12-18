@@ -142,11 +142,14 @@ object DesktopLogging {
    * The log folder readable by its owner only, where the file system has such permissions (not on
    * Windows, where the folder lives in the user's own profile anyway). The log carries folder paths,
    * LAN addresses and the commands the dashboards sent — nothing for other accounts on the machine.
+   *
+   * A folder whose permissions can't be set (another account's, under a shared `VDT_DATA_DIR`) throws,
+   * and so gets no log file: [install] warns and keeps the window's log only.
    */
   private fun ownerOnly(folder: Path) {
     folder.createDirectories()
     if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-      runCatching { Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------")) }
+      Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
     }
   }
 }

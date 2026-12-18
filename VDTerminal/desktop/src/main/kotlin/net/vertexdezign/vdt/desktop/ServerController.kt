@@ -41,6 +41,10 @@ class ServerController(private val settings: ServerSettings) {
   // and then stops what it started, rather than finding no running server and skipping its shutdown.
   private val turns = Mutex()
 
+  // Set by stop() before it waits its turn: a start still queued behind it must not bind afterwards,
+  // when nobody is left to stop it.
+  @Volatile private var stopping = false
+
   private val stateFlow = MutableStateFlow<ServerState>(ServerState.Stopped)
   val state: StateFlow<ServerState> = stateFlow.asStateFlow()
 
@@ -53,6 +57,7 @@ class ServerController(private val settings: ServerSettings) {
     stateFlow.value = ServerState.Starting
     scope.launch {
       turns.withLock {
+        if (stopping) return@withLock
         val server = VdtServer(settings)
         stateFlow.value =
           try {
@@ -71,6 +76,7 @@ class ServerController(private val settings: ServerSettings) {
    * out, where nothing else is left to do.
    */
   fun stop() {
+    stopping = true
     runBlocking {
       turns.withLock {
         (stateFlow.value as? ServerState.Running)?.server?.stop()

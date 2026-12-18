@@ -105,19 +105,21 @@ fun ApplicationScope.DesktopApp(
 
     Window(
       onCloseRequest = {
-        if (asked) {
+        // Hiding was answered this run. Safe at once when a second start can bring the window back;
+        // otherwise only while a tray is still there to do it — the tray seen at the first close may
+        // have gone since.
+        if (asked && instance.reachable) {
           visible = false
         } else if (!checking && question == CloseQuestion.None) {
           checking = true
           scope.launch {
             val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
             checking = false
-            question =
-              when {
-                tray -> CloseQuestion.WithTray
-                instance.reachable -> CloseQuestion.WithoutTray
-                else -> CloseQuestion.NoWayBack
-              }
+            when {
+              !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
+              asked -> visible = false
+              else -> question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
+            }
           }
         }
       },
