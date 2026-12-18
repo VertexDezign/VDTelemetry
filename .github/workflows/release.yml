@@ -292,7 +292,7 @@ jobs:
       # The same 25 CI builds on, and the floor the project documents: jpackage bundles the runtime
       # it is run from, so this number is both what the two app images ship and what the portable
       # zip demands of the JDK a user brings. `--enable-native-access` travels with it, from
-      # `server/build.gradle.kts` — see the comment there for what Netty does without it.
+      # `desktop/build.gradle.kts` — see the comment there for what Netty and skiko do without it.
       - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
@@ -321,7 +321,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          ./gradlew :server:packageRelease \
+          ./gradlew :desktop:packageRelease \
             -PvdtVersion="$VERSION" -PvdtWebBundle=build/web-bundle --stacktrace
 
       # The bring-your-own-JDK archive, for anything the two app images don't cover. Built once.
@@ -333,7 +333,7 @@ jobs:
           set -euo pipefail
           ./gradlew :server:distZip -PvdtVersion="$VERSION" -PvdtWebBundle=build/web-bundle
           mv "server/build/distributions/server-${VERSION}.zip" \
-             "server/build/release/VDTerminal-${VERSION}-portable.zip"
+             "desktop/build/release/VDTerminal-${VERSION}-portable.zip"
 
       # The archive, not the build output: the two differ, and the difference has already been a
       # release-blocking bug once — Gradle's archive tasks normalise permissions, so the app image
@@ -347,10 +347,10 @@ jobs:
           # relative path keeps it working without converting between msys and Windows path forms.
           if [ "${{ matrix.label }}" = "windows" ]; then
             powershell -NoProfile -Command \
-              "Expand-Archive -Path '../server/build/release/VDTerminal-*.zip' -DestinationPath '.' -Force"
+              "Expand-Archive -Path '../desktop/build/release/VDTerminal-*.zip' -DestinationPath '.' -Force"
             launcher="VDTerminal/VDTerminal.exe"
           else
-            tar xzf ../server/build/release/*.tar.gz
+            tar xzf ../desktop/build/release/*.tar.gz
             launcher="VDTerminal/bin/VDTerminal"
           fi
           [ -x "$launcher" ] || { echo "::error::$launcher is not executable in the archive"; exit 1; }
@@ -374,10 +374,13 @@ jobs:
           curl -sf -o /dev/null http://localhost:3999/
           curl -sf -o /dev/null http://localhost:3999/app.js
 
-          # The console window is the whole UI this program has before the browser opens, so a JVM
-          # warning in it is a defect. `WARNING:` at the start of a line is the JVM's own format --
-          # restricted native access and terminally deprecated methods both arrive that way, and
-          # both are what --enable-native-access is passed to prevent.
+          # A JVM warning at startup is a defect: `WARNING:` at the start of a line is the JVM's own
+          # format -- restricted native access and terminally deprecated methods both arrive that
+          # way, and both are what --enable-native-access is passed to prevent. The Linux runner has
+          # no display, so the desktop app runs there as the headless server and this log is its
+          # console. The Windows launcher is a windowed one with no console to write to: there the
+          # log stays empty and the check passes vacuously; /health above is what the Windows run
+          # proves.
           if grep -q '^WARNING' run.log; then
             echo "::error::the packaged runtime prints a JVM warning on startup"; exit 1
           fi
@@ -388,7 +391,7 @@ jobs:
         if: matrix.label == 'linux'
         run: |
           set -euo pipefail
-          zip=$(echo server/build/release/*-portable.zip)
+          zip=$(echo desktop/build/release/*-portable.zip)
           # Listed once into a variable: `unzip -Z1 | grep -q` would leave unzip writing into a
           # pipe grep has already closed, and pipefail reads that SIGPIPE as a failed check.
           names=$(unzip -Z1 "$zip")
@@ -399,7 +402,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: terminal-${{ matrix.label }}
-          path: VDTerminal/server/build/release/
+          path: VDTerminal/desktop/build/release/
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'pull_request' && 14 || '' }}
 

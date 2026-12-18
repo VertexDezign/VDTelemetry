@@ -1,0 +1,266 @@
+package net.vertexdezign.vdt.desktop
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.server.TerminalVersion
+
+/** The window's pages, in rail order. Status and Settings join in later phases (`desktop-plan.md`). */
+enum class Page { Connect, Logs }
+
+/** The whole window: the rail on the left, the chosen page beside it. */
+@Composable
+fun DesktopShell(
+  controller: ServerController,
+  log: LogBuffer,
+  icon: Painter,
+  onQuit: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var page by rememberSaveable { mutableStateOf(Page.Connect) }
+  val state by controller.state.collectAsState()
+  Row(modifier.fillMaxSize().background(VdtColors.Light)) {
+    Rail(page = page, onPage = { page = it }, state = state, icon = icon, onQuit = onQuit)
+    Box(Modifier.weight(1f).fillMaxHeight()) {
+      when (page) {
+        Page.Connect -> ConnectPage(state)
+        Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
+      }
+    }
+  }
+}
+
+@Composable
+private fun Rail(page: Page, onPage: (Page) -> Unit, state: ServerState, icon: Painter, onQuit: () -> Unit) {
+  val strings = LocalDesktopStrings.current
+  Column(
+    Modifier
+      .width(232.dp)
+      .fillMaxHeight()
+      .background(VdtColors.Panel)
+      .padding(horizontal = 14.dp, vertical = 20.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Row(Modifier.padding(start = 6.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+      Image(icon, contentDescription = null, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
+      Spacer(Modifier.width(10.dp))
+      Text(strings.appName, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = VdtColors.TextDark)
+    }
+    NavItem(strings.navConnect, DesktopIcons.Link, selected = page == Page.Connect) { onPage(Page.Connect) }
+    NavItem(strings.navLogs, DesktopIcons.ListAlt, selected = page == Page.Logs) { onPage(Page.Logs) }
+    Spacer(Modifier.weight(1f))
+    ServerStatusCard(state)
+    Text(
+      strings.version(TerminalVersion.raw?.takeUnless { "-dev" in it }),
+      fontSize = 12.sp,
+      color = VdtColors.DarkGray,
+      modifier = Modifier.padding(start = 6.dp, top = 10.dp),
+    )
+    QuitButton(onQuit)
+  }
+}
+
+/**
+ * One rail entry. The chosen one is filled and bold — weight and fill, not the green alone, tell it
+ * from the others (the design rules: hue never carries a state on its own).
+ */
+@Composable
+private fun NavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+  val fill = if (selected) VdtColors.Green else Color.Transparent
+  val ink = if (selected) VdtColors.OnFill else VdtColors.TextDark
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .height(44.dp)
+      .clip(RoundedCornerShape(8.dp))
+      .background(fill)
+      .semantics { this.selected = selected }
+      .clickable(role = Role.Tab, onClick = onClick)
+      .padding(horizontal = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+    Text(label, color = ink, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+  }
+}
+
+/** The server's state in a word and an icon, with its ports and how many dashboards it is feeding. */
+@Composable
+private fun ServerStatusCard(state: ServerState) {
+  val strings = LocalDesktopStrings.current
+  val (icon, label, tint) =
+    when (state) {
+      is ServerState.Running -> Triple(Icons.Outlined.CheckCircle, strings.serverRunning, VdtColors.Green)
+      ServerState.Starting -> Triple(DesktopIcons.HourglassTop, strings.serverStarting, VdtColors.DarkGray)
+      is ServerState.Failed -> Triple(DesktopIcons.ErrorOutline, strings.serverFailed, VdtColors.Red)
+      ServerState.Stopped -> Triple(DesktopIcons.StopCircle, strings.serverStopped, VdtColors.DarkGray)
+    }
+  Card(contentPadding = PaddingValues(12.dp), spacing = 6.dp) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+      Text(label, color = tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+    if (state is ServerState.Running) {
+      val addresses by state.server.addresses.collectAsState()
+      val dashboards by state.server.connectedDashboards.collectAsState()
+      addresses?.let { Text(strings.ports(it.port, it.securePort), fontSize = 12.sp, color = VdtColors.DarkGray) }
+      Text(strings.dashboardsConnected(dashboards), fontSize = 12.sp, color = VdtColors.DarkGray)
+    }
+  }
+}
+
+@Composable
+private fun QuitButton(onQuit: () -> Unit) {
+  val strings = LocalDesktopStrings.current
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .height(40.dp)
+      .clip(RoundedCornerShape(8.dp))
+      .clickable(role = Role.Button, onClick = onQuit)
+      .padding(horizontal = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Icon(
+      DesktopIcons.PowerSettingsNew,
+      contentDescription = null,
+      tint = VdtColors.DarkGray,
+      modifier = Modifier.size(16.dp),
+    )
+    Text(strings.quit, fontSize = 13.sp, color = VdtColors.DarkGray)
+  }
+}
+
+// --- Building blocks the pages share ------------------------------------------------------------
+
+/** A raised panel: the window's card. */
+@Composable
+fun Card(
+  modifier: Modifier = Modifier,
+  contentPadding: PaddingValues = PaddingValues(20.dp),
+  spacing: androidx.compose.ui.unit.Dp = 12.dp,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  val shape = RoundedCornerShape(10.dp)
+  Column(
+    modifier
+      .clip(shape)
+      .background(VdtColors.Surface)
+      .border(1.dp, VdtColors.PanelBorder, shape)
+      .padding(contentPadding),
+    verticalArrangement = Arrangement.spacedBy(spacing),
+    content = content,
+  )
+}
+
+/** The small capitals that name a card. */
+@Composable
+fun Caption(text: String, modifier: Modifier = Modifier) {
+  Text(
+    text.uppercase(),
+    modifier = modifier,
+    fontSize = 11.sp,
+    fontWeight = FontWeight.Bold,
+    letterSpacing = 0.5.sp,
+    color = VdtColors.DarkGray,
+  )
+}
+
+/** A page's heading and the line under it. */
+@Composable
+fun PageHeading(title: String, intro: String, modifier: Modifier = Modifier) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = VdtColors.TextDark)
+    Text(intro, fontSize = 14.sp, color = VdtColors.DarkGray)
+  }
+}
+
+private val buttonShape = RoundedCornerShape(6.dp)
+private val buttonPadding = PaddingValues(horizontal = 12.dp)
+
+/**
+ * The window's button: [primary] is the one green action of its row; the rest are outlined. Both
+ * carry a word — an icon-only button is a guess for anyone who hasn't used it before.
+ */
+@Composable
+fun ActionButton(
+  label: String,
+  icon: ImageVector?,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  primary: Boolean = false,
+) {
+  val content: @Composable () -> Unit = {
+    if (icon != null) {
+      Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+      Spacer(Modifier.width(6.dp))
+    }
+    Text(label, fontSize = 13.sp, fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium)
+  }
+  if (primary) {
+    Button(
+      onClick = onClick,
+      modifier = modifier.height(36.dp),
+      shape = buttonShape,
+      contentPadding = buttonPadding,
+      colors = ButtonDefaults.buttonColors(containerColor = VdtColors.Green, contentColor = VdtColors.OnFill),
+    ) { content() }
+  } else {
+    OutlinedButton(
+      onClick = onClick,
+      modifier = modifier.height(36.dp),
+      shape = buttonShape,
+      contentPadding = buttonPadding,
+      colors = ButtonDefaults.outlinedButtonColors(
+        containerColor = VdtColors.Surface,
+        contentColor = VdtColors.TextDark,
+      ),
+      border = androidx.compose.foundation.BorderStroke(1.dp, VdtColors.PanelBorder),
+    ) { content() }
+  }
+}

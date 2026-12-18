@@ -7,7 +7,10 @@ the web app, and the window hiding to the system tray while the server keeps run
 Visual design: the canvas at <https://claude.ai/artifact/KRyseTUkGAAFDBYTEr2riW> (Connect, Status,
 Logs, Settings, tray and notifications, and Connect in the dark palette).
 
-Status: **phase 1 built** (the server as a start/stop-able `VdtServer`).
+Status: **phases 1 and 2 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
+with window, tray, single instance, the Connect and Logs pages, `:ui-core`, and the release images
+switched to it. Phase 2 compiles, is unit-tested and packages on Linux, but **has not been looked at
+in a running window yet** — see "Not yet seen" below.
 
 ## Decided with the user
 
@@ -64,4 +67,23 @@ Status: **phase 1 built** (the server as a start/stop-able `VdtServer`).
 - **A restart forgets the server's own derived state** — the coverage trail and the course progress
   live in the `VdtServer` instance. Acceptable for a settings change; say so on the Apply button if it
   turns out to surprise anyone.
-- **Image size.** skiko adds roughly 30–40 MB to the bundled-JRE downloads.
+- **Image size.** Compose adds about 38 MB to the bundled-JRE downloads (the Linux archive is
+  119 MB), after the build keeps only its own platform's skiko and copies 13 icons instead of
+  shipping Material Icons Extended. Netty's QUIC natives for four platforms (~10 MB) predate this.
+- **The "still running" tray hint shows once per run**, not once ever: there is nowhere to remember
+  it until `settings.yml` (phase 3), which should carry it.
+- **The language follows the system** until the Settings page offers the choice (phase 3).
+
+## Not yet seen (phase 2)
+
+Built and tested headless only. To check on a real desktop, Windows and Linux (KDE, and GNOME with
+and without AppIndicator):
+
+- The window: rail, Connect page (addresses, QR code scans on a tablet, Copy says "Copied", Open
+  starts the browser), Logs page (follow, filter, copy, open folder), light and dark palette.
+- The tray: menu entries, left click / double click shows the window, closing hides it and the
+  notification appears once; without a tray, closing minimises.
+- A second start brings the running window forward and exits.
+- A taken port: the Connect page shows the failure, and the log says why.
+- The packaged image on Windows (`--icon`, no console window, `.ico` sizes in the title bar, the
+  taskbar and the tray).
