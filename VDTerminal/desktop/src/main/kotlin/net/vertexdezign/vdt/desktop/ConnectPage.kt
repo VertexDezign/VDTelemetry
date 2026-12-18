@@ -74,7 +74,6 @@ private fun Addresses(addresses: ServerAddresses) {
   // Which address the QR card shows; a PC with two networks (a VM adapter beside the real one) has
   // two candidates, and only the player knows which one the tablet is on.
   var qrUrl by remember(addresses) { mutableStateOf(addresses.forTablets.firstOrNull()) }
-  val secure = addresses.secure.isNotEmpty()
 
   FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     qrUrl?.let { url ->
@@ -94,7 +93,8 @@ private fun Addresses(addresses: ServerAddresses) {
             color = VdtColors.TextDark,
           )
           Text(
-            if (secure) strings.qrCaptionSecure else strings.qrCaptionPlain,
+            // The address the code shows, not whether a secure one exists: a QR button can pick a plain one.
+            if (url.startsWith("https://")) strings.qrCaptionSecure else strings.qrCaptionPlain,
             fontSize = 12.sp,
             lineHeight = 18.sp,
             color = VdtColors.DarkGray,
@@ -189,8 +189,8 @@ private fun CopyButton(text: String) {
     label = if (copied > 0) strings.copied else strings.copy,
     icon = if (copied > 0) Icons.Outlined.Check else DesktopIcons.ContentCopy,
     onClick = {
-      Platform.copy(text)
-      copied++
+      // "Copied" only when it was: the clipboard can refuse, and the button is the only sign either way.
+      if (Platform.copy(text)) copied++
     },
   )
 }

@@ -79,8 +79,9 @@ Infobereich holt ein erneuter Start von VDTerminal das geschlossene Fenster zur�
 
 - **Auf dem Spiele-PC:** <http://localhost:3001>
 - **Auf Tablet oder Handy:** den QR-Code auf der Seite **Verbinden** mit der Kamera des Geräts
-  scannen, oder die Adresse unter *Andere Geräte* eintippen, also z. B. `http://192.168.1.42:3001`. Der Code öffnet die sichere Adresse (siehe *Die sichere Adresse* unten),
-  beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
+  scannen, oder die Adresse unter *Andere Geräte* eintippen, also z. B. `http://192.168.1.42:3001`.
+  Der Code zeigt die sichere Adresse (siehe *Die sichere Adresse* unten), außer du wählst mit dem
+  Knopf **QR** daneben eine andere; beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
   der PC.
 
 Auf dem Tablet lohnt sich **Zum Startbildschirm hinzufügen**: das gibt ein eigenes Symbol und ein
@@ -177,7 +178,9 @@ die Ursache ist.
 
 **VDTerminal den Spielordner mitteilen**
 
-Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen.
+Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen. Beende VDTerminal
+vorher (**VDTerminal beenden** im Menü des Symbols im Infobereich oder unten im Fenster): Ein erneuter
+Start, während es läuft, holt nur sein Fenster nach vorne, und der neue Ordner würde nicht verwendet.
 
 - **Windows** — leg neben `VDTerminal.exe` eine Textdatei namens `start.bat` an, mit diesem Inhalt:
   ```bat
@@ -226,12 +229,13 @@ Alles Weitere stellst du im Terminal selbst ein oder in
 - **„UPDATE VERFÜGBAR"?** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer
   neueren Version und zeigt auf der Seite **Protokoll** den Download-Link, wenn es eine gibt. Eine Beta erfährt
   auch von neuen Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
-  Adresse deines PCs; abschalten lässt sich das, indem du VDTerminal mit `VDT_UPDATE_CHECK=off`
-  startest (genauso wie `VDT_GAME_DIR` oben).
+  Adresse deines PCs; abschalten lässt sich das, indem du VDTerminal beendest und mit
+  `VDT_UPDATE_CHECK=off` startest (genauso wie `VDT_GAME_DIR` oben).
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:
   `%APPDATA%\VDTerminal\logs\vdterminal.log` unter Windows, `~/.config/VDTerminal/logs/vdterminal.log`
-  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin.
+  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin. Sie enthält
+  Ordnerpfade und Netzwerkadressen deines PCs, schau sie also vor dem Anhängen durch.
 - Einen Fehler gefunden, oder passt etwas in dieser Anleitung nicht zu dem, was du siehst? Dann
   bitte ein Issue aufmachen unter <https://github.com/VertexDezign/VDTelemetry/issues>.

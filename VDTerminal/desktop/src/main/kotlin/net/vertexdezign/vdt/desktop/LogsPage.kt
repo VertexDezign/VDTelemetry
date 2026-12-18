@@ -82,7 +82,9 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
   val shown = remember(all, filter, text) { all.filtered(filter, text) }
   val listState = rememberLazyListState()
 
-  LaunchedEffect(shown.size, follow) {
+  // Keyed by the newest line too: once the window holds its full count, a new line replaces the oldest
+  // and the size stays the same.
+  LaunchedEffect(shown.size, shown.lastOrNull()?.seq, follow) {
     if (follow && shown.isNotEmpty()) listState.scrollToItem(shown.lastIndex)
   }
 

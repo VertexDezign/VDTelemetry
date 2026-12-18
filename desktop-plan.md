@@ -9,8 +9,8 @@ Logs, Settings, tray and notifications, and Connect in the dark palette).
 
 Status: **phases 1 and 2 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
 with window, tray, single instance, the Connect and Logs pages, `:ui-core`, and the release images
-switched to it. Phase 2 compiles, is unit-tested and packages on Linux, but **has not been looked at
-in a running window yet** — see "Not yet seen" below.
+switched to it. Phase 2 has been seen working on CachyOS / Hyprland; Windows, KDE and GNOME are
+still to check — see "Not yet seen" below.
 
 ## Decided with the user
 

@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.VdtServer
 import org.slf4j.LoggerFactory
@@ -34,6 +37,10 @@ class ServerController(private val settings: ServerSettings) {
   private val log = LoggerFactory.getLogger(ServerController::class.java)
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+  // Start and stop take turns: a quit while the server is still binding waits for the start to finish
+  // and then stops what it started, rather than finding no running server and skipping its shutdown.
+  private val turns = Mutex()
+
   private val stateFlow = MutableStateFlow<ServerState>(ServerState.Stopped)
   val state: StateFlow<ServerState> = stateFlow.asStateFlow()
 
@@ -45,21 +52,30 @@ class ServerController(private val settings: ServerSettings) {
   fun start() {
     stateFlow.value = ServerState.Starting
     scope.launch {
-      val server = VdtServer(settings)
-      stateFlow.value =
-        try {
-          server.start()
-          ServerState.Running(server)
-        } catch (e: Exception) {
-          log.error("The server did not start: {}", e.message, e)
-          ServerState.Failed(e.message ?: e.toString())
-        }
+      turns.withLock {
+        val server = VdtServer(settings)
+        stateFlow.value =
+          try {
+            server.start()
+            ServerState.Running(server)
+          } catch (e: Exception) {
+            log.error("The server did not start: {}", e.message, e)
+            ServerState.Failed(e.message ?: e.toString())
+          }
+      }
     }
   }
 
-  /** Stops the server, if one runs. Blocking: called on the way out, where nothing else is left to do. */
+  /**
+   * Stops the server, if one runs — waiting for a start still under way. Blocking: called on the way
+   * out, where nothing else is left to do.
+   */
   fun stop() {
-    (stateFlow.value as? ServerState.Running)?.server?.stop()
-    stateFlow.value = ServerState.Stopped
+    runBlocking {
+      turns.withLock {
+        (stateFlow.value as? ServerState.Running)?.server?.stop()
+        stateFlow.value = ServerState.Stopped
+      }
+    }
   }
 }

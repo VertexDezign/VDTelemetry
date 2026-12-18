@@ -73,6 +73,8 @@ interface DesktopStrings {
   val closeMessageWithTray: String
   val closeMessageWithoutTray: String
   val keepRunning: String
+  val closeMessageNoWayBack: String
+  val cancel: String
 
   companion object {
     /** The catalogue for the system's language: German for any German locale, else English. */
@@ -159,6 +161,10 @@ object EnglishDesktop : DesktopStrings {
     "This desktop shows no tray icon. Without the window the server still keeps running and the " +
       "dashboards stay connected — start VDTerminal again to bring the window back."
   override val keepRunning = "Keep running"
+  override val closeMessageNoWayBack =
+    "This desktop shows no tray icon, and VDTerminal could not set up the way back to a closed window " +
+      "(the log says why). Closing the window therefore quits VDTerminal and disconnects the dashboards."
+  override val cancel = "Keep the window"
 }
 
 object GermanDesktop : DesktopStrings {
@@ -235,6 +241,11 @@ object GermanDesktop : DesktopStrings {
     "Dieser Desktop zeigt kein Symbol im Infobereich. Ohne Fenster läuft der Server trotzdem weiter, " +
       "die Dashboards bleiben verbunden – ein erneuter Start von VDTerminal holt das Fenster zurück."
   override val keepRunning = "Weiterlaufen"
+  override val closeMessageNoWayBack =
+    "Dieser Desktop zeigt kein Symbol im Infobereich, und VDTerminal konnte den Weg zurück zu einem " +
+      "geschlossenen Fenster nicht einrichten (das Protokoll sagt, warum). Das Schließen des Fensters " +
+      "beendet VDTerminal deshalb und trennt die Dashboards."
+  override val cancel = "Fenster behalten"
 }
 
 /** The catalogue in scope; provided at the window's root. English outside a provider, so tests render. */
