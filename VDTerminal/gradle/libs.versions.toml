@@ -10,6 +10,8 @@ qrcodegen = "1.8.0"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 composeRules = "0.6.2"
+# Material Icons stopped at 1.7.3 and are no longer versioned with Compose.
+materialIcons = "1.7.3"
 
 [libraries]
 # shared
@@ -33,6 +35,7 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }
+compose-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "materialIcons" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }
 
 [plugins]
