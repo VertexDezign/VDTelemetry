@@ -34,8 +34,25 @@ class CommandWriter(private val path: Path, private val ringSize: Int = 16) {
   // Rendered <command .../> elements, oldest first.
   private val ring = ArrayDeque<String>()
 
+  private var closed = false
+
+  /**
+   * Hands the command file over: returns once no write of this writer is in flight, and every later
+   * [submit] is dropped. A restarted server builds a new writer on the same file, which seeds its ids
+   * from what is there — so an old write landing after that would reuse an id, and the mod, which
+   * runs each id once, would skip whichever of the two it read second.
+   */
+  @Synchronized
+  fun close() {
+    closed = true
+  }
+
   @Synchronized
   fun submit(message: ClientMessage) {
+    if (closed) {
+      log.info("Dropped command, this server has stopped: {}", message)
+      return
+    }
     // The mod deletes commands.xml at game start; if it's gone, this is a new session — restart ids
     // from 1 and drop the stale ring so its old high ids can't replay against the mod's zeroed
     // watermark. Also what keeps ids from growing without bound across sessions.

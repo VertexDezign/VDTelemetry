@@ -20,6 +20,21 @@ import kotlin.test.assertTrue
 
 class CommandWriterTest {
   @Test
+  fun `a closed writer leaves the file to its successor`() {
+    val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
+    val old = CommandWriter(path)
+    old.submit(ClientMessage.SetMotorState(on = true))
+    old.close()
+    // The restarted server's writer seeds from the file; nothing the old one is still asked to send
+    // may land after that, or both would hand the mod the same id.
+    val next = CommandWriter(path)
+    old.submit(ClientMessage.SetMotorState(on = false))
+    next.submit(ClientMessage.SetMotorState(on = false))
+    val ids = Regex("""id="(\d+)"""").findAll(path.readText()).map { it.groupValues[1] }.toList()
+    assertEquals(listOf("2"), ids)
+  }
+
+  @Test
   fun `writes a finite cruise speed`() {
     val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
     CommandWriter(path).submit(ClientMessage.SetCruiseControl(CruiseAction.SET_SPEED, speed = 15.5f))
