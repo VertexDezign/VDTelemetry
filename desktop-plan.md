@@ -61,28 +61,38 @@ in a running window yet** — see "Not yet seen" below.
 
 ## Open points to settle while building
 
-- **Linux tray.** AWT `SystemTray` is unsupported on stock GNOME without the AppIndicator extension.
-  When `SystemTray.isSupported()` is false, closing minimises instead of hiding and the window says
-  why once; the setup guide mentions it. KDE and Windows work as they are.
+- **The tray is Nucleus (`nucleus.tray`), decided after phase 2's first try on Hyprland.** AWT's tray
+  speaks only XEmbed, which no Wayland compositor's bar offers, so the icon never appeared, and the
+  no-tray fallback (minimise) did nothing on a tiling compositor. Nucleus registers a
+  StatusNotifierItem with a DBusMenu, falls back to XEmbed, and covers macOS for later; it needs
+  libsystemd on Linux and tracks Compose's version. Stellwerk's pure dbus-java StatusNotifierItem was
+  the alternative (proven on Hyprland, but no menu and no macOS). Closing now asks once per run —
+  keep running or quit — and says how to get the window back: from the tray, or, where
+  `Platform.trayAvailable()` finds none (stock GNOME without AppIndicator), by starting VDTerminal
+  again. The setup guide should mention the GNOME case.
 - **A restart forgets the server's own derived state** — the coverage trail and the course progress
   live in the `VdtServer` instance. Acceptable for a settings change; say so on the Apply button if it
   turns out to surprise anyone.
 - **Image size.** Compose adds about 38 MB to the bundled-JRE downloads (the Linux archive is
   119 MB), after the build keeps only its own platform's skiko and copies 13 icons instead of
   shipping Material Icons Extended. Netty's QUIC natives for four platforms (~10 MB) predate this.
-- **The "still running" tray hint shows once per run**, not once ever: there is nowhere to remember
-  it until `settings.yml` (phase 3), which should carry it.
+- **The close question is asked once per run**, not once ever: there is nowhere to remember the
+  answer until `settings.yml` (phase 3), which should carry it ("don't ask again").
+- **No tray notifications.** Nucleus' tray has none (AWT's had `displayMessage`); phase 5's "update
+  available" needs Nucleus' notification modules or stays in the window.
 - **The language follows the system** until the Settings page offers the choice (phase 3).
 
 ## Not yet seen (phase 2)
 
-Built and tested headless only. To check on a real desktop, Windows and Linux (KDE, and GNOME with
-and without AppIndicator):
+Built and tested headless only, then tried once on Hyprland (window and pages fine; the AWT tray
+did not show, which led to Nucleus). To check on a real desktop, Windows and Linux (Hyprland with
+Waybar, KDE, and GNOME with and without AppIndicator):
 
 - The window: rail, Connect page (addresses, QR code scans on a tablet, Copy says "Copied", Open
   starts the browser), Logs page (follow, filter, copy, open folder), light and dark palette.
-- The tray: menu entries, left click / double click shows the window, closing hides it and the
-  notification appears once; without a tray, closing minimises.
+- The tray: the icon shows, its menu entries work, a click shows the window. The first close asks;
+  "Keep running" hides the window, "Quit" stops. Without a tray the question says so, and starting
+  VDTerminal again brings the window back.
 - A second start brings the running window forward and exits.
 - A taken port: the Connect page shows the failure, and the log says why.
 - The packaged image on Windows (`--icon`, no console window, `.ico` sizes in the title bar, the

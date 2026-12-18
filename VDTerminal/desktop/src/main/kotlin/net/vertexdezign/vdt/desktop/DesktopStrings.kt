@@ -67,8 +67,12 @@ interface DesktopStrings {
   val trayShowWindow: String
   val trayOpenDashboard: String
   val trayCopyTabletAddress: String
-  val stillRunningTitle: String
-  val stillRunningMessage: String
+
+  // Closing the window, asked once per run
+  val closeTitle: String
+  val closeMessageWithTray: String
+  val closeMessageWithoutTray: String
+  val keepRunning: String
 
   companion object {
     /** The catalogue for the system's language: German for any German locale, else English. */
@@ -147,8 +151,14 @@ object EnglishDesktop : DesktopStrings {
   override val trayShowWindow = "Show window"
   override val trayOpenDashboard = "Open dashboard"
   override val trayCopyTabletAddress = "Copy tablet address"
-  override val stillRunningTitle = "VDTerminal is still running"
-  override val stillRunningMessage = "Closing the window keeps the dashboards connected. Quit from the tray icon."
+  override val closeTitle = "Keep VDTerminal running?"
+  override val closeMessageWithTray =
+    "Without the window the server keeps running and the dashboards stay connected. " +
+      "The tray icon brings the window back."
+  override val closeMessageWithoutTray =
+    "This desktop shows no tray icon. Without the window the server still keeps running and the " +
+      "dashboards stay connected — start VDTerminal again to bring the window back."
+  override val keepRunning = "Keep running"
 }
 
 object GermanDesktop : DesktopStrings {
@@ -217,9 +227,14 @@ object GermanDesktop : DesktopStrings {
   override val trayShowWindow = "Fenster anzeigen"
   override val trayOpenDashboard = "Dashboard öffnen"
   override val trayCopyTabletAddress = "Tablet-Adresse kopieren"
-  override val stillRunningTitle = "VDTerminal läuft weiter"
-  override val stillRunningMessage =
-    "Das Schließen des Fensters trennt keine Dashboards. Beenden über das Symbol im Infobereich."
+  override val closeTitle = "VDTerminal weiterlaufen lassen?"
+  override val closeMessageWithTray =
+    "Ohne Fenster läuft der Server weiter, die Dashboards bleiben verbunden. " +
+      "Das Fenster kommt über das Symbol im Infobereich zurück."
+  override val closeMessageWithoutTray =
+    "Dieser Desktop zeigt kein Symbol im Infobereich. Ohne Fenster läuft der Server trotzdem weiter, " +
+      "die Dashboards bleiben verbunden – ein erneuter Start von VDTerminal holt das Fenster zurück."
+  override val keepRunning = "Weiterlaufen"
 }
 
 /** The catalogue in scope; provided at the window's root. English outside a provider, so tests render. */
