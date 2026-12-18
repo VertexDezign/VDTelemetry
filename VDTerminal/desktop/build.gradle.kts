@@ -27,6 +27,11 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logback.classic)
   implementation(libs.qrcodegen)
+  // The tray, on all three systems. Not Compose's own `Tray`: that is AWT's, which on Linux speaks
+  // only the old XEmbed protocol — no Wayland compositor's bar (Waybar on Hyprland, sway) offers it,
+  // so the icon never appeared there. Nucleus registers a StatusNotifierItem with a DBusMenu, and
+  // falls back to XEmbed itself. Its JNI library is in the jar; on Linux it needs libsystemd.
+  implementation(libs.nucleus.tray)
 
   testImplementation(kotlin("test"))
 }

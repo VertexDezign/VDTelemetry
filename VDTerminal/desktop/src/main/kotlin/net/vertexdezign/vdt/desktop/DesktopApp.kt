@@ -1,6 +1,8 @@
 package net.vertexdezign.vdt.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -8,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -15,12 +18,13 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
-import androidx.compose.ui.window.Notification
-import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.isTraySupported
-import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import dev.nucleusframework.tray.Tray
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.app.theme.VdtPalette
 import net.vertexdezign.vdt.app.theme.VdtTheme
 import java.awt.Dimension
@@ -32,17 +36,26 @@ private fun loadIcon(): ImageBitmap = ServerController::class.java
   .use { ImageIO.read(it) }
   .toComposeImageBitmap()
 
+/** What closing the window would do, asked once per run (see [DesktopApp]). */
+private enum class CloseQuestion { None, WithTray, WithoutTray }
+
 /**
  * The window and the tray icon around one [ServerController].
  *
  * Closing the window hides it and the server keeps running — the dashboards on the tablet are the
- * point of this program, not the window. The first close says so with a tray notification, since a
- * window that vanishes while the program "keeps running somewhere" is otherwise a mystery. Quit is in
- * the tray menu and at the foot of the rail.
+ * point of this program, not the window. The first close asks, since a window that vanishes while the
+ * program "keeps running somewhere" is otherwise a mystery; after that it just hides. Quit is in the
+ * tray menu and at the foot of the rail.
  *
- * Where the desktop has no tray (stock GNOME without the AppIndicator extension), hiding the window
- * would leave no way back to it, so closing minimises instead.
+ * The tray is `nucleus.tray` rather than AWT's: AWT knows only the old XEmbed tray, which Wayland
+ * compositors' bars (Waybar on Hyprland, sway) don't offer, so the icon never appeared there. Nucleus
+ * registers a StatusNotifierItem and falls back to XEmbed itself. Whether anything shows it is asked
+ * at the moment of closing ([Platform.trayAvailable]) — a bar started after VDTerminal counts. Without
+ * one the question says so: hidden, the window comes back by starting VDTerminal again (see
+ * [SingleInstance]). Minimising is no fallback — a tiling compositor has no such thing and ignores it.
  */
+// The application's root: it places a window and a tray icon, which no caller lays out.
+@Suppress("ktlint:compose:modifier-missing-check")
 @Composable
 fun ApplicationScope.DesktopApp(
   controller: ServerController,
@@ -53,11 +66,12 @@ fun ApplicationScope.DesktopApp(
   val strings = remember { DesktopStrings.forSystem() }
   val icon = remember { BitmapPainter(loadIcon()) }
   val windowState = rememberWindowState(size = DpSize(1120.dp, 760.dp))
-  val trayState = rememberTrayState()
+  val scope = rememberCoroutineScope()
   var visible by remember { mutableStateOf(true) }
   // Bumped to bring the window to the front; a counter, so the same request twice still fires.
   var raise by remember { mutableIntStateOf(0) }
-  var hintShown by remember { mutableStateOf(false) }
+  var asked by remember { mutableStateOf(false) }
+  var question by remember { mutableStateOf(CloseQuestion.None) }
 
   val show: () -> Unit = {
     visible = true
@@ -68,36 +82,26 @@ fun ApplicationScope.DesktopApp(
   LaunchedEffect(instance) { instance.showRequests.collect { show() } }
 
   CompositionLocalProvider(LocalDesktopStrings provides strings) {
-    if (isTraySupported) {
-      Tray(
-        icon = icon,
-        state = trayState,
-        tooltip = strings.appName,
-        onAction = show,
-      ) {
-        Item(strings.trayShowWindow, onClick = show)
-        Item(strings.trayOpenDashboard, onClick = { controller.addresses()?.let { Platform.openUrl(it.local) } })
-        Item(
-          strings.trayCopyTabletAddress,
-          onClick = { controller.addresses()?.forTablets?.firstOrNull()?.let(Platform::copy) },
-        )
-        Separator()
-        Item(strings.quit, onClick = onQuit)
-      }
+    Tray(icon = icon, tooltip = strings.appName, primaryAction = show) {
+      Item(strings.trayShowWindow, onClick = show)
+      Item(strings.trayOpenDashboard, onClick = { controller.addresses()?.let { Platform.openUrl(it.local) } })
+      Item(
+        strings.trayCopyTabletAddress,
+        onClick = { controller.addresses()?.forTablets?.firstOrNull()?.let(Platform::copy) },
+      )
+      Divider()
+      Item(strings.quit, onClick = onQuit)
     }
 
     Window(
       onCloseRequest = {
-        if (isTraySupported) {
+        if (asked) {
           visible = false
-          if (!hintShown) {
-            hintShown = true
-            trayState.sendNotification(
-              Notification(strings.stillRunningTitle, strings.stillRunningMessage, Notification.Type.Info),
-            )
-          }
         } else {
-          windowState.isMinimized = true
+          scope.launch {
+            val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
+            question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
+          }
         }
       },
       state = windowState,
@@ -115,7 +119,35 @@ fun ApplicationScope.DesktopApp(
       val palette = if (isSystemInDarkTheme()) VdtPalette.Dark else VdtPalette.Light
       VdtTheme(palette) {
         DesktopShell(controller = controller, log = log, icon = icon, onQuit = onQuit)
+        if (question != CloseQuestion.None) {
+          CloseDialog(
+            withTray = question == CloseQuestion.WithTray,
+            onKeepRunning = {
+              question = CloseQuestion.None
+              asked = true
+              visible = false
+            },
+            onQuit = onQuit,
+            onDismiss = { question = CloseQuestion.None },
+          )
+        }
       }
     }
   }
+}
+
+/** The first close's question: keep the server running without the window, or stop it. */
+@Composable
+private fun CloseDialog(withTray: Boolean, onKeepRunning: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
+  val strings = LocalDesktopStrings.current
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(strings.closeTitle) },
+    text = { Text(if (withTray) strings.closeMessageWithTray else strings.closeMessageWithoutTray) },
+    confirmButton = { ActionButton(strings.keepRunning, icon = null, onClick = onKeepRunning, primary = true) },
+    dismissButton = { ActionButton(strings.quit, icon = null, onClick = onQuit) },
+    containerColor = VdtColors.Surface,
+    titleContentColor = VdtColors.TextDark,
+    textContentColor = VdtColors.TextDark,
+  )
 }
