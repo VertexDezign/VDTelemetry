@@ -1,6 +1,7 @@
 package net.vertexdezign.vdt.server
 
 import org.slf4j.LoggerFactory
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
@@ -63,7 +64,15 @@ object Config {
    * tablet would be shown the warning again. `VDT_DATA_DIR` overrides it.
    */
   fun dataDir(): Path {
-    System.getenv("VDT_DATA_DIR")?.takeIf { it.isNotBlank() }?.let { return Path(it).toAbsolutePath().normalize() }
+    // Resolved before anything starts, so a value that isn't a path at all (`C:\bad|dir`) falls back to
+    // the default with a warning: it only ever cost the HTTPS certificate, never the plain listener.
+    System.getenv("VDT_DATA_DIR")?.takeIf { it.isNotBlank() }?.let {
+      try {
+        return Path(it).toAbsolutePath().normalize()
+      } catch (e: InvalidPathException) {
+        log.warn("VDT_DATA_DIR is not a usable path ({}), using the default instead", e.message)
+      }
+    }
     val home = System.getProperty("user.home")
     val os = System.getProperty("os.name").lowercase()
     if (os.contains("win")) {

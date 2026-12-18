@@ -109,7 +109,11 @@ fun CoroutineScope.launchUpdateChecks(into: MutableStateFlow<UpdateCheck?>, enab
   launch(Dispatchers.IO) {
     var announced: String? = null
     while (isActive) {
-      checker.check()?.let { result ->
+      val answer = checker.check()
+      // The request can't be interrupted, so a stop that gave up waiting for it may have come and
+      // gone meanwhile; a stopped server has no one to tell.
+      if (!isActive) break
+      answer?.let { result ->
         into.value = result
         if (result.latest != null && result.latest != announced) {
           announced = result.latest

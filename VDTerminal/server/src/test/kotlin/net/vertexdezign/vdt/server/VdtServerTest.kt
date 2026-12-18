@@ -11,6 +11,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 /**
  * The server's lifecycle, which the desktop app's "Apply and restart server" stands on: a stopped
@@ -76,6 +77,28 @@ class VdtServerTest {
     } finally {
       server.stop()
     }
+  }
+
+  @Test
+  fun theAddressesAreThereOnlyWhileTheListenersAre() {
+    val dir = createTempDirectory("vdt-server")
+    val settings = settings(dir, freePort(), httpsPort = null)
+    val server = VdtServer(settings)
+    assertNull(server.addresses.value)
+    server.start()
+    try {
+      assertEquals(settings.port, server.addresses.value?.port)
+    } finally {
+      server.stop()
+    }
+    assertNull(server.addresses.value)
+  }
+
+  @Test
+  fun portZeroIsRefused() {
+    val dir = createTempDirectory("vdt-server")
+    assertFailsWith<IllegalArgumentException> { settings(dir, 0, httpsPort = null) }
+    assertFailsWith<IllegalArgumentException> { settings(dir, freePort(), httpsPort = 0) }
   }
 
   @Test

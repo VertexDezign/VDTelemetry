@@ -37,6 +37,15 @@ data class ServerSettings(
   /** Whether to ask GitHub for a newer release, see [UpdateChecker]. */
   val updateCheck: Boolean,
 ) {
+  // Port 0 would bind somewhere Netty picks, while every address this server hands out — the console,
+  // the QR code, /api/https-port, the desktop app — says 0. A tablet needs an address that holds.
+  init {
+    require(port in 1..65535) { "Port $port is not a port the dashboard can be opened on (VDT_PORT)" }
+    require(httpsPort == null || httpsPort in 1..65535) {
+      "HTTPS port $httpsPort is not a port the dashboard can be opened on (VDT_HTTPS_PORT; 0 switches it off)"
+    }
+  }
+
   companion object {
     fun fromEnvironment(): ServerSettings = ServerSettings(
       port = Config.port,

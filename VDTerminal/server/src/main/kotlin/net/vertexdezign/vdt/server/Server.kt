@@ -185,6 +185,8 @@ class VdtServer(private val settings: ServerSettings) {
 
   @Volatile private var engine: EmbeddedServer<*, *>? = null
 
+  @Volatile private var commandWriter: CommandWriter? = null
+
   private val channelStatsState = MutableStateFlow(ChannelStatsData(serverNowEpochMs = 0, channels = emptyList()))
 
   /** Every channel's observed write cadence, refreshed every second while the server runs. */
@@ -197,7 +199,7 @@ class VdtServer(private val settings: ServerSettings) {
 
   private val addressesState = MutableStateFlow<ServerAddresses?>(null)
 
-  /** Where the dashboard can be opened; null until [start] has worked them out. */
+  /** Where the dashboard can be opened; null until [start] has bound the listeners, and again once stopped. */
   val addresses: StateFlow<ServerAddresses?> = addressesState.asStateFlow()
 
   private val dashboardsState = MutableStateFlow(0)
@@ -231,8 +233,13 @@ class VdtServer(private val settings: ServerSettings) {
       if (stopping) return
       stopping = true
       engine?.stop(STOP_GRACE_MS, STOP_TIMEOUT_MS)
+      addressesState.value = null
       val job = appScope.coroutineContext.job
       job.cancel()
+      // Not left to the bounded join below: a write already under way can't be cancelled, and a
+      // replacement server must not seed its command ids while this one can still write the file. So
+      // wait for that write, however long, and refuse every one after it.
+      commandWriter?.close()
       // In a finally because an interrupted join throws out of runBlocking: everything is stopped by
       // then, and with `stopping` already set no later stop() would get here to release awaitStop().
       try {
@@ -426,7 +433,7 @@ class VdtServer(private val settings: ServerSettings) {
     appScope.launchUpdateChecks(updateState, settings.updateCheck)
 
     val commandPath = settings.commandPath
-    val commandWriter = CommandWriter(commandPath)
+    val commandWriter = CommandWriter(commandPath).also { this.commandWriter = it }
     log.info("Command file: {}", commandPath)
 
     // Which ground-layer planes the connected dashboards are showing; the mod sweeps only those.
@@ -460,7 +467,6 @@ class VdtServer(private val settings: ServerSettings) {
     // Null whenever there is no listener, which is what the app's /api/https-port is told.
     val httpsPort = settings.httpsPort.takeIf { httpsKeys != null }
     val addresses = ServerAddresses.of(settings.port, httpsPort, lan.mapNotNull { it.hostAddress })
-    addressesState.value = addresses
 
     log.info("Server starting on port {}", settings.port)
     log.info("Dashboard: http://localhost:{}", settings.port)
@@ -846,6 +852,10 @@ class VdtServer(private val settings: ServerSettings) {
     // Kept before it binds, so a bind that fails half-way (HTTP up, HTTPS refused) is still stopped.
     engine = server
     server.start(wait = false)
+    // Only now, with the listeners up: a failed bind must not leave an address behind that nothing
+    // answers on. Published after the engine is kept, so even a stop() it set off on this very thread
+    // would find the engine to stop.
+    addressesState.value = addresses
   }
 }
 
