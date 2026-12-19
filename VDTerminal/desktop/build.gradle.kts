@@ -22,6 +22,8 @@ dependencies {
 
   implementation(compose.desktop.currentOs)
   implementation(compose.material3)
+  // The icons are Material Symbols as vector resources (see DesktopIcons.kt).
+  implementation(libs.compose.components.resources)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logback.classic)
   implementation(libs.qrcodegen)
@@ -63,6 +65,10 @@ configurations.runtimeClasspath {
       because("a download carries the renderer for its own platform only")
     }
   }
+}
+
+compose.resources {
+  packageOfResClass = "net.vertexdezign.vdt.desktop.resources"
 }
 
 // Pinned like the server: see the comment in `server/build.gradle.kts`.
