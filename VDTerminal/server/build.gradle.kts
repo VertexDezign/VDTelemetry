@@ -19,6 +19,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logback.classic)
   implementation(libs.qrcodegen)
+  implementation(libs.kaml)
 
   testImplementation(kotlin("test"))
   testImplementation(libs.ktor.server.test.host)

@@ -277,7 +277,10 @@ class VdtServer(private val settings: ServerSettings) {
     if (!gameDir.isDirectory()) {
       log.warn("Game directory not found: {}", gameDir)
       settings.gameDirCandidates.forEach { log.warn("  looked in: {}", it) }
-      log.warn("Set VDT_GAME_DIR to the folder holding your FS25 profile (the one with modSettings/ in it).")
+      log.warn(
+        "Choose the folder holding your FS25 profile (the one with modSettings/ in it) in VDTerminal's " +
+          "Settings, or set VDT_GAME_DIR to it.",
+      )
     }
 
     // One watcher over the telemetry directory feeds a StateFlow per file. taskList.json and
@@ -859,9 +862,15 @@ class VdtServer(private val settings: ServerSettings) {
   }
 }
 
-/** The headless terminal: one server from the environment, running until the process is stopped. */
+/**
+ * The headless terminal: one server from `settings.yml` and the environment, running until the
+ * process is stopped.
+ */
 fun main() {
-  val server = VdtServer(ServerSettings.fromEnvironment())
+  val dataDir = Config.dataDir()
+  val stored = SettingsFile.read(dataDir)
+  LogLevels.apply(stored.logLevel)
+  val server = VdtServer(ServerSettings.resolve(stored, dataDir))
   server.start()
   server.awaitStop()
 }
