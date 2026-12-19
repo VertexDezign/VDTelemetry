@@ -101,6 +101,7 @@ object GermanDesktop : DesktopStrings {
     ms < 60_000 -> "vor %.1f s".format(java.util.Locale.GERMAN, ms / 1000.0)
     ms < 3_600_000 -> "vor ${ms / 60_000} min"
     ms < 86_400_000 -> "vor ${ms / 3_600_000} h"
+    ms < 2 * 86_400_000L -> "vor 1 Tag"
     else -> "vor ${ms / 86_400_000} Tagen"
   }
 
@@ -153,6 +154,11 @@ object GermanDesktop : DesktopStrings {
 
   override fun errorRestartFailed(reason: String) =
     "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). Die bisherigen gelten wieder."
+
+  override fun errorRestartFailedNotRestored(reason: String) =
+    "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). Er läuft wieder mit den " +
+      "bisherigen, aber die konnten nicht zurückgespeichert werden (das Protokoll sagt, warum): Übernimm " +
+      "funktionierende Einstellungen, bevor du beendest."
 
   override val applying = "Wird übernommen…"
   override val portMoveHelp = "Auf anderen Geräten geöffnete Dashboards musst du danach unter der neuen Adresse öffnen."

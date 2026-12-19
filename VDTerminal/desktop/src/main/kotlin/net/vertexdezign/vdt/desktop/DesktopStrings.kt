@@ -136,6 +136,8 @@ interface DesktopStrings {
 
   fun errorRestartFailed(reason: String): String
 
+  fun errorRestartFailedNotRestored(reason: String): String
+
   val applying: String
   val portMoveHelp: String
   val closeChoiceNotSaved: String

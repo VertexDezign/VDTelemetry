@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,13 +64,16 @@ fun DesktopShell(
 ) {
   var page by rememberSaveable { mutableStateOf(Page.Connect) }
   val state by controller.state.collectAsState()
+  // Outlives the Settings page, so an Apply finishes — rollback included — when the player moves on.
+  val scope = rememberCoroutineScope()
+  val settingsApply = remember { SettingsApply(scope) }
   Row(modifier.fillMaxSize().background(VdtColors.Light)) {
     Rail(page = page, onPage = { page = it }, state = state, icon = icon, onQuit = onQuit)
     Box(Modifier.weight(1f).fillMaxHeight()) {
       when (page) {
         Page.Connect -> ConnectPage(state)
         Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
-        Page.Settings -> SettingsPage(controller, store, parent = window)
+        Page.Settings -> SettingsPage(controller, store, settingsApply, parent = window)
       }
     }
   }

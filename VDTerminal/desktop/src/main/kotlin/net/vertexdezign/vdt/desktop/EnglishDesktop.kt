@@ -98,6 +98,7 @@ object EnglishDesktop : DesktopStrings {
     ms < 60_000 -> "%.1f s ago".format(java.util.Locale.ROOT, ms / 1000.0)
     ms < 3_600_000 -> "${ms / 60_000} min ago"
     ms < 86_400_000 -> "${ms / 3_600_000} h ago"
+    ms < 2 * 86_400_000L -> "1 day ago"
     else -> "${ms / 86_400_000} days ago"
   }
 
@@ -147,6 +148,10 @@ object EnglishDesktop : DesktopStrings {
 
   override fun errorRestartFailed(reason: String) =
     "The server did not start with the new settings ($reason). The previous settings were put back."
+
+  override fun errorRestartFailedNotRestored(reason: String) =
+    "The server did not start with the new settings ($reason). It runs on the previous ones again, but " +
+      "they could not be saved back (the log says why): apply settings that work before quitting."
 
   override val applying = "Applying…"
   override val portMoveHelp = "Dashboards open on other devices must then be opened at the new address."

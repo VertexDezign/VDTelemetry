@@ -137,14 +137,15 @@ fun ApplicationScope.DesktopApp(
           else -> {
             // Hiding was chosen — in the settings, or answered this run. Safe at once when a second start
             // can bring the window back; otherwise only once a tray is seen.
-            val decided = stored.window.onClose == CloseAction.KeepRunning || asked
-            if (decided && instance.reachable) {
+            if ((stored.window.onClose == CloseAction.KeepRunning || asked) && instance.reachable) {
               visible = false
             } else {
               checking = true
               scope.launch {
                 val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
                 checking = false
+                // Read again: the choice may have been set back to Ask while the check ran.
+                val decided = stored.window.onClose == CloseAction.KeepRunning || asked
                 when {
                   !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
                   decided -> visible = false
