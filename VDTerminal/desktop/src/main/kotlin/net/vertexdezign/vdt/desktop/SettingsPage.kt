@@ -59,6 +59,7 @@ import net.vertexdezign.vdt.server.CloseAction
 import net.vertexdezign.vdt.server.Config
 import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
+import net.vertexdezign.vdt.server.StoredSettings
 import org.slf4j.LoggerFactory
 import java.awt.Window
 import java.io.File
@@ -76,6 +77,11 @@ private const val FOLDER_RECHECK_MS = 2000L
  * Nothing applies until Apply, which saves the file and then does what the change needs: the log level
  * and the window's choices take effect at once, and a change the server is built from — the folder, a
  * port, the update check — restarts it. The button says which of the two it will do.
+ *
+ * What is saved is what runs. A file that can't be written changes nothing (see [SettingsStore.save]).
+ * A restart that fails — a port another program holds — puts the previous settings back, in the file
+ * and in a server started from them, and leaves the attempted values in the form to correct and apply
+ * again: saving a port the server can't bind would only make the next start fail the same way.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,9 +90,13 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Win
   val stored by store.stored.collectAsState()
   val effective by controller.settings.collectAsState()
   val locks = remember { Locks.from() }
+  val scope = rememberCoroutineScope()
   val base = remember(stored, effective) { SettingsForm.of(stored, effective) }
-  var form by remember(base) { mutableStateOf(base) }
-  var saveFailed by remember { mutableStateOf(false) }
+  // An attempt that was rolled back: the form shows it again instead of the restored baseline.
+  var retry by remember { mutableStateOf<SettingsForm?>(null) }
+  var form by remember(base) { mutableStateOf(retry ?: base) }
+  var problem by remember { mutableStateOf<ApplyProblem?>(null) }
+  var applying by remember { mutableStateOf(false) }
 
   val errors = form.errors()
   val probed = remember { Config.probedGameDir() }
@@ -124,6 +134,8 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Win
               error = (FormError.InvalidPort in errors).then(strings.errorInvalidPort),
             )
             locks.port?.let { LockNote(it) }
+            // A dashboard reconnects to the address it was opened at, so a new port is a new address.
+            if (form.port.trim() != base.port) Help(strings.portMoveHelp)
           }
           Column(Modifier.widthIn(min = 240.dp, max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LabeledCheckbox(
@@ -208,19 +220,67 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Win
       changes = changes,
       blocked = errors.isNotEmpty(),
       restart = restart,
-      saveFailed = saveFailed,
+      problem = problem,
+      applying = applying,
       onDiscard = {
+        retry = null
         form = base
-        saveFailed = false
+        problem = null
       },
       onApply = {
-        val saved = form.toStored(stored, locks, probed)
-        saveFailed = !store.save(saved)
-        LogLevels.apply(saved.logLevel)
-        if (next != null && next != effective) controller.restart(next)
+        val attempt = form
+        val previous = stored
+        val previousServer = effective
+        val saved = attempt.toStored(previous, locks, probed)
+        val target = next
+        applying = true
+        problem = null
+        scope.launch {
+          problem =
+            applySettings(controller, store, saved, previous, target, previousServer) {
+              // Shown again once the restored baseline arrives.
+              retry = attempt
+            }
+          if (problem == null) retry = null
+          applying = false
+        }
       },
     )
   }
+}
+
+/** Why the last Apply did not take. */
+sealed interface ApplyProblem {
+  data object NotSaved : ApplyProblem
+
+  /** The new server did not start ([reason]); the previous settings were put back. */
+  data class NotStarted(val reason: String) : ApplyProblem
+}
+
+/**
+ * Saves [saved], then restarts the server on [target] when that differs from [previousServer]. A
+ * restart that fails puts [previous] back in the file and [previousServer] back running, after
+ * [onRollback]. Null when everything took.
+ */
+private suspend fun applySettings(
+  controller: ServerController,
+  store: SettingsStore,
+  saved: StoredSettings,
+  previous: StoredSettings,
+  target: ServerSettings?,
+  previousServer: ServerSettings,
+  onRollback: () -> Unit,
+): ApplyProblem? {
+  if (!store.save(saved)) return ApplyProblem.NotSaved
+  LogLevels.apply(saved.logLevel)
+  if (target == null || target == previousServer) return null
+  val result = controller.restartAndWait(target)
+  if (result is ServerState.Running) return null
+  onRollback()
+  store.save(previous)
+  LogLevels.apply(previous.logLevel)
+  controller.restartAndWait(previousServer)
+  return ApplyProblem.NotStarted((result as? ServerState.Failed)?.reason ?: result.toString())
 }
 
 /** How many fields [form] changed from [base]. */
@@ -254,7 +314,7 @@ private fun GameSection(
   val folder = form.gameDir.trim()
   val status by produceState<GameFolderStatus?>(null, folder) {
     while (true) {
-      value = withContext(Dispatchers.IO) { if (folder.isBlank()) null else GameFolderStatus.of(Path(folder)) }
+      value = withContext(Dispatchers.IO) { folderOrNull(folder)?.let { GameFolderStatus.of(it) } }
       delay(FOLDER_RECHECK_MS)
     }
   }
@@ -268,23 +328,32 @@ private fun GameSection(
         onValue = onFolder,
         enabled = locks.gameDir == null,
         mono = true,
-        error = (FormError.EmptyFolder in errors).then(strings.errorEmptyFolder),
+        error =
+        when {
+          FormError.EmptyFolder in errors -> strings.errorEmptyFolder
+          FormError.InvalidFolder in errors -> strings.errorInvalidFolder
+          else -> null
+        },
         modifier = Modifier.weight(1f),
       )
-      ActionButton(
-        strings.browse,
-        DesktopIcons.FolderOpen,
-        onClick = {
-          if (!choosing) {
-            choosing = true
-            scope.launch {
-              chooseFolder(folder, strings.gameFolder, parent)?.let(onFolder)
-              choosing = false
+      // Not while an environment variable decides the folder: what Browse picked would be shown, and
+      // then never used.
+      if (locks.gameDir == null) {
+        ActionButton(
+          strings.browse,
+          DesktopIcons.FolderOpen,
+          onClick = {
+            if (!choosing) {
+              choosing = true
+              scope.launch {
+                chooseFolder(folder, strings.gameFolder, parent)?.let(onFolder)
+                choosing = false
+              }
             }
-          }
-        },
-        modifier = Modifier.padding(top = 2.dp),
-      )
+          },
+          modifier = Modifier.padding(top = 2.dp),
+        )
+      }
     }
     locks.gameDir?.let { LockNote(it) }
     status?.let { FolderStatusLine(it) }
@@ -330,14 +399,6 @@ private fun FolderStatusLine(status: GameFolderStatus) {
   StatusLine(icon, tint, text)
 }
 
-@Composable
-private fun StatusLine(icon: ImageVector, tint: Color, text: String) {
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
-  }
-}
-
 /** The folders VDTerminal guesses at, and which of them exist. */
 @Composable
 private fun Candidates() {
@@ -365,7 +426,8 @@ private fun ApplyBar(
   changes: Int,
   blocked: Boolean,
   restart: Boolean,
-  saveFailed: Boolean,
+  problem: ApplyProblem?,
+  applying: Boolean,
   onDiscard: () -> Unit,
   onApply: () -> Unit,
 ) {
@@ -379,14 +441,31 @@ private fun ApplyBar(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Column(Modifier.weight(1f)) {
-      if (saveFailed) {
-        StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, strings.errorSaveFailed)
-      } else if (changes > 0) {
-        Text(strings.unapplied(changes), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = VdtColors.TextDark)
+      when {
+        applying -> StatusLine(DesktopIcons.HourglassTop, VdtColors.DarkGray, strings.applying)
+
+        problem is ApplyProblem.NotSaved -> StatusLine(
+          DesktopIcons.ErrorOutline,
+          VdtColors.Red,
+          strings.errorSaveFailed,
+        )
+
+        problem is ApplyProblem.NotStarted ->
+          StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, strings.errorRestartFailed(problem.reason))
+
+        changes > 0 -> {
+          Text(
+            strings.unapplied(changes),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = VdtColors.TextDark,
+          )
+        }
       }
       Text(strings.savedTo(file.toString()), fontSize = 12.sp, color = VdtColors.DarkGray)
     }
-    if (changes > 0) {
+    // Still offered after a refused Apply, so the same request can be tried again.
+    if ((changes > 0 || problem != null) && !applying) {
       ActionButton(strings.discard, icon = null, onClick = onDiscard)
       // Disabled while a field is refused: the field says why.
       if (!blocked) {

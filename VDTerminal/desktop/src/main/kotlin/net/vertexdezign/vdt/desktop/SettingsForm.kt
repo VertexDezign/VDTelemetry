@@ -40,7 +40,14 @@ data class Locks(
 }
 
 /** A field the form can refuse. */
-enum class FormError { EmptyFolder, InvalidPort, InvalidSecurePort, SamePorts }
+enum class FormError { EmptyFolder, InvalidFolder, InvalidPort, InvalidSecurePort, SamePorts }
+
+/**
+ * [text] as a folder path, or null when it is not one at all — `C:\bad|dir` on Windows. A path that
+ * merely does not exist yet is fine: the status line says so.
+ */
+internal fun folderOrNull(text: String): Path? =
+  runCatching { Path(text.trim()).toAbsolutePath().normalize() }.getOrNull()
 
 /**
  * The Settings page's fields as the player edits them: text where they type, the rest as chosen.
@@ -64,7 +71,11 @@ data class SettingsForm(
 ) {
   /** What stops this form from being saved; empty when it can be. */
   fun errors(): Set<FormError> = buildSet {
-    if (gameDir.isBlank()) add(FormError.EmptyFolder)
+    if (gameDir.isBlank()) {
+      add(FormError.EmptyFolder)
+    } else if (folderOrNull(gameDir) == null) {
+      add(FormError.InvalidFolder)
+    }
     val plain = port.toPortOrNull()
     val secure = httpsPort.toPortOrNull()
     if (plain == null) add(FormError.InvalidPort)
@@ -79,7 +90,8 @@ data class SettingsForm(
   fun toStored(previous: StoredSettings, locks: Locks, probedGameDir: Path): StoredSettings {
     fun <T> keepDefault(value: T, default: T, before: T?): T? = if (value == default && before == null) null else value
 
-    val folder = Path(gameDir.trim()).toAbsolutePath().normalize()
+    // Only called on a form without errors (see errors()), so the folder parses.
+    val folder = checkNotNull(folderOrNull(gameDir)) { "not a folder: $gameDir" }
     return StoredSettings(
       gameDir =
       if (locks.gameDir != null) {

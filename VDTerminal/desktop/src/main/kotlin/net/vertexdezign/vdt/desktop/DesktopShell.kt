@@ -181,6 +181,15 @@ private fun QuitButton(onQuit: () -> Unit) {
 
 // --- Building blocks the pages share ------------------------------------------------------------
 
+/** A state in an icon and words; the colour only reinforces them. */
+@Composable
+fun StatusLine(icon: ImageVector, tint: Color, text: String, modifier: Modifier = Modifier) {
+  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
+  }
+}
+
 /** A raised panel: the window's card. */
 @Composable
 fun Card(

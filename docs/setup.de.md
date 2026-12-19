@@ -227,8 +227,8 @@ Alles Weitere stellst du im Terminal selbst ein oder in
 - **„UPDATE VERFÜGBAR"?** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer
   neueren Version und zeigt auf der Seite **Protokoll** den Download-Link, wenn es eine gibt. Eine Beta erfährt
   auch von neuen Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
-  Adresse deines PCs; abschalten lässt sich das in den Einstellungen von VDTerminal mit
-  **Auf GitHub nach Updates suchen**.
+  Adresse deines PCs; abschalten lässt sich das in den Einstellungen von VDTerminal: Haken bei
+  **Auf GitHub nach Updates suchen** entfernen und **Übernehmen und Server neu starten** drücken.
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:

@@ -132,6 +132,13 @@ interface DesktopStrings {
   val errorInvalidPort: String
   val errorSamePorts: String
   val errorSaveFailed: String
+  val errorInvalidFolder: String
+
+  fun errorRestartFailed(reason: String): String
+
+  val applying: String
+  val portMoveHelp: String
+  val closeChoiceNotSaved: String
 
   companion object {
     /** The catalogue for the system's language: German for any German locale, else English. */

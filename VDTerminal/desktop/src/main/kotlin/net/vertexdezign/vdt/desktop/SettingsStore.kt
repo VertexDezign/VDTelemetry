@@ -20,12 +20,18 @@ class SettingsStore(private val dataDir: Path, initial: StoredSettings = Setting
 
   val file: Path get() = SettingsFile.path(dataDir)
 
-  /** Saves [settings]; false, and logged, when the file could not be written. Kept in memory either way. */
+  /**
+   * Saves [settings]; false, and logged, when the file could not be written — and then nothing changes,
+   * in memory either: a setting that took effect only until the next start would be worse than one
+   * that visibly did not take. The caller keeps the request and can offer it again.
+   */
   fun save(settings: StoredSettings): Boolean {
-    state.value = settings
-    return runCatching { SettingsFile.write(dataDir, settings) }
-      .onFailure { log.error("Could not write {}", file, it) }
-      .isSuccess
+    val written =
+      runCatching { SettingsFile.write(dataDir, settings) }
+        .onFailure { log.error("Could not write {}", file, it) }
+        .isSuccess
+    if (written) state.value = settings
+    return written
   }
 
   fun update(change: (StoredSettings) -> StoredSettings): Boolean = save(change(state.value))

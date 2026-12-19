@@ -147,5 +147,16 @@ object GermanDesktop : DesktopStrings {
   override val errorEmptyFolder = "Wähle den Spielordner"
   override val errorInvalidPort = "Ein Port ist eine Zahl von 1 bis 65535"
   override val errorSamePorts = "Die beiden Ports müssen sich unterscheiden"
-  override val errorSaveFailed = "Die Einstellungen konnten nicht gespeichert werden; das Protokoll sagt, warum."
+  override val errorSaveFailed =
+    "Die Einstellungen konnten nicht gespeichert werden, es hat sich also nichts geändert; das Protokoll sagt, warum."
+  override val errorInvalidFolder = "Das ist kein Ordnerpfad"
+
+  override fun errorRestartFailed(reason: String) =
+    "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). Die bisherigen gelten wieder."
+
+  override val applying = "Wird übernommen…"
+  override val portMoveHelp = "Auf anderen Geräten geöffnete Dashboards musst du danach unter der neuen Adresse öffnen."
+  override val closeChoiceNotSaved =
+    "Deine Auswahl konnte nicht gespeichert werden (das Protokoll sagt, warum). Entferne den Haken bei " +
+      "\u201eAuswahl merken\u201c, um ohne sie weiterzumachen."
 }

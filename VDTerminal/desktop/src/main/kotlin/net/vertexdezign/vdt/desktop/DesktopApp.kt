@@ -107,6 +107,8 @@ fun ApplicationScope.DesktopApp(
   }
 
   LaunchedEffect(instance) { instance.showRequests.collect { show() } }
+  // This run's answer stands for this run's setting only: choosing "Ask" again in the settings asks.
+  LaunchedEffect(stored.window.onClose) { asked = false }
 
   CompositionLocalProvider(LocalDesktopStrings provides strings) {
     Tray(icon = icon, tooltip = strings.appName, primaryAction = show) {
@@ -173,15 +175,22 @@ fun ApplicationScope.DesktopApp(
         } else if (question != CloseQuestion.None) {
           CloseDialog(
             withTray = question == CloseQuestion.WithTray,
+            // Each returns false when the choice was to be remembered and could not be: the dialog
+            // stays and says so, rather than act on a choice that the next start will have forgotten.
             onKeepRunning = { remember ->
-              if (remember) store.update { it.copy(window = it.window.copy(onClose = CloseAction.KeepRunning)) }
-              question = CloseQuestion.None
-              asked = true
-              visible = false
+              val kept =
+                !remember || store.update { it.copy(window = it.window.copy(onClose = CloseAction.KeepRunning)) }
+              if (kept) {
+                question = CloseQuestion.None
+                asked = true
+                visible = false
+              }
+              kept
             },
             onQuit = { remember ->
-              if (remember) store.update { it.copy(window = it.window.copy(onClose = CloseAction.Quit)) }
-              onQuit()
+              val kept = !remember || store.update { it.copy(window = it.window.copy(onClose = CloseAction.Quit)) }
+              if (kept) onQuit()
+              kept
             },
             onDismiss = { question = CloseQuestion.None },
           )
@@ -218,12 +227,13 @@ private fun NoWayBackDialog(onQuit: () -> Unit, onCancel: () -> Unit) {
 @Composable
 private fun CloseDialog(
   withTray: Boolean,
-  onKeepRunning: (remember: Boolean) -> Unit,
-  onQuit: (remember: Boolean) -> Unit,
+  onKeepRunning: (remember: Boolean) -> Boolean,
+  onQuit: (remember: Boolean) -> Boolean,
   onDismiss: () -> Unit,
 ) {
   val strings = LocalDesktopStrings.current
   var remember by remember { mutableStateOf(false) }
+  var notSaved by remember { mutableStateOf(false) }
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(strings.closeTitle) },
@@ -241,12 +251,13 @@ private fun CloseDialog(
           )
           Text(strings.rememberChoice, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
         }
+        if (notSaved) StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, strings.closeChoiceNotSaved)
       }
     },
     confirmButton = {
-      ActionButton(strings.keepRunning, icon = null, onClick = { onKeepRunning(remember) }, primary = true)
+      ActionButton(strings.keepRunning, icon = null, onClick = { notSaved = !onKeepRunning(remember) }, primary = true)
     },
-    dismissButton = { ActionButton(strings.quit, icon = null, onClick = { onQuit(remember) }) },
+    dismissButton = { ActionButton(strings.quit, icon = null, onClick = { notSaved = !onQuit(remember) }) },
     containerColor = VdtColors.Surface,
     titleContentColor = VdtColors.TextDark,
     textContentColor = VdtColors.TextDark,
