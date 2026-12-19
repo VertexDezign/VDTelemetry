@@ -142,5 +142,14 @@ object EnglishDesktop : DesktopStrings {
   override val errorEmptyFolder = "Choose the game folder"
   override val errorInvalidPort = "A port is a number from 1 to 65535"
   override val errorSamePorts = "The two ports must differ"
-  override val errorSaveFailed = "The settings could not be saved; the log says why."
+  override val errorSaveFailed = "The settings could not be saved, so nothing changed; the log says why."
+  override val errorInvalidFolder = "This is not a folder path"
+
+  override fun errorRestartFailed(reason: String) =
+    "The server did not start with the new settings ($reason). The previous settings were put back."
+
+  override val applying = "Applying…"
+  override val portMoveHelp = "Dashboards open on other devices must then be opened at the new address."
+  override val closeChoiceNotSaved =
+    "Your choice could not be saved (the log says why). Untick \u201cRemember my choice\u201d to go on without it."
 }

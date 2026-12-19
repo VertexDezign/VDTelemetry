@@ -18,7 +18,9 @@ import kotlin.test.assertTrue
 
 class SettingsFormTest {
   private val dataDir = Path("/data")
-  private val probed = Path("/home/you/Documents/My Games/FarmingSimulator2025")
+
+  // Absolute and normalized, as the probe and the form produce it; on Windows that adds a drive.
+  private val probed = Path("/home/you/Documents/My Games/FarmingSimulator2025").toAbsolutePath().normalize()
   private val noEnvironment: Environment = { null }
 
   private fun effective(stored: StoredSettings, environment: Environment = noEnvironment) =
@@ -91,6 +93,22 @@ class SettingsFormTest {
     assertEquals(setOf(FormError.SamePorts), form.copy(httpsPort = "3001").errors())
     // A switched-off secure port is not checked at all.
     assertEquals(emptySet(), form.copy(httpsEnabled = false, httpsPort = "3001").errors())
+    // Text that is no path at all is refused, not thrown while the page draws (`C:\bad|dir` on
+    // Windows; a NUL is refused everywhere). A folder that merely doesn't exist yet is fine.
+    assertEquals(setOf(FormError.InvalidFolder), form.copy(gameDir = "bad\u0000dir").errors())
+    assertEquals(emptySet(), form.copy(gameDir = "/not/there/yet").errors())
+  }
+}
+
+class SettingsStoreTest {
+  /** A save the file refused changes nothing, in memory either: the caller can offer it again. */
+  @Test
+  fun aRefusedSaveChangesNothing() {
+    // A data folder that is a file: the settings file inside it cannot be written.
+    val notAFolder = kotlin.io.path.createTempFile("vdt-store")
+    val store = SettingsStore(notAFolder, StoredSettings(port = 3001))
+    assertEquals(false, store.save(StoredSettings(port = 4001)))
+    assertEquals(3001, store.stored.value.port)
   }
 }
 

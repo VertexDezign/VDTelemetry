@@ -96,11 +96,27 @@ object SettingsFile {
       val text = file.readText()
       if (text.isBlank()) StoredSettings() else yaml.decodeFromString(StoredSettings.serializer(), text)
     } catch (e: Exception) {
-      val broken = file.resolveSibling("$FILE_NAME.broken")
-      log.warn("{} could not be read ({}); using the defaults, and keeping it as {}", file, e.message, broken)
-      runCatching { Files.move(file, broken, StandardCopyOption.REPLACE_EXISTING) }
+      log.warn("{} could not be read ({}); using the defaults", file, e.message)
+      setAside(file)
       StoredSettings()
     }
+  }
+
+  /**
+   * Moves an unreadable file out of the way, so the next save cannot overwrite the only copy of what
+   * someone wrote: to `settings.yml.broken`, or — when that name is taken by something that can't be
+   * replaced, a folder say — to one with the time in it.
+   */
+  private fun setAside(file: Path) {
+    val names = listOf("$FILE_NAME.broken", "$FILE_NAME.broken-${System.currentTimeMillis()}")
+    for (name in names) {
+      val target = file.resolveSibling(name)
+      if (runCatching { Files.move(file, target, StandardCopyOption.REPLACE_EXISTING) }.isSuccess) {
+        log.warn("Kept it as {}", target)
+        return
+      }
+    }
+    log.error("Could not set {} aside; it stays where it is, and the next save will replace it", file)
   }
 
   /** Writes [settings] whole, through a temporary file, so a crash mid-write leaves the old one. */

@@ -15,6 +15,9 @@ class ServerSettingsTest {
   private val dataDir = Path("/data")
   private val noEnvironment: Environment = { null }
 
+  /** [path] as resolve() makes it: absolute, normalized — on Windows that adds the current drive. */
+  private fun abs(path: String) = Path(path).toAbsolutePath().normalize()
+
   private fun environment(vararg pairs: Pair<String, String>): Environment = pairs.toMap()::get
 
   @Test
@@ -32,11 +35,11 @@ class ServerSettingsTest {
     val settings = ServerSettings.resolve(stored, dataDir, noEnvironment)
     assertEquals(4001, settings.port)
     assertEquals(4443, settings.httpsPort)
-    assertEquals(Path("/games/FS25"), settings.gameDir)
+    assertEquals(abs("/games/FS25"), settings.gameDir)
     assertFalse(settings.updateCheck)
     // Every path the server reads follows the chosen game folder.
-    assertEquals(Path("/games/FS25/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json"), settings.telemetryPath)
-    assertEquals(Path("/games/FS25/modSettings/FS25_vdTelemetry/commands/commands.xml"), settings.commandPath)
+    assertEquals(abs("/games/FS25/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json"), settings.telemetryPath)
+    assertEquals(abs("/games/FS25/modSettings/FS25_vdTelemetry/commands/commands.xml"), settings.commandPath)
   }
 
   @Test
@@ -52,7 +55,7 @@ class ServerSettingsTest {
     val settings = ServerSettings.resolve(stored, dataDir, environment)
     assertEquals(5001, settings.port)
     assertNull(settings.httpsPort, "0 switches the HTTPS listener off")
-    assertEquals(Path("/elsewhere/FS25"), settings.gameDir)
+    assertEquals(abs("/elsewhere/FS25"), settings.gameDir)
     assertFalse(settings.updateCheck)
   }
 
@@ -72,9 +75,9 @@ class ServerSettingsTest {
       dataDir,
       environment(EnvVar.FILE to "/tmp/telemetry/vdTelemetry.json"),
     )
-    assertEquals(Path("/games/FS25"), settings.gameDir)
-    assertEquals(Path("/tmp/telemetry/vdTelemetry.json"), settings.telemetryPath)
-    assertEquals(Path("/tmp/commands/commands.xml"), settings.commandPath)
+    assertEquals(abs("/games/FS25"), settings.gameDir)
+    assertEquals(abs("/tmp/telemetry/vdTelemetry.json"), settings.telemetryPath)
+    assertEquals(abs("/tmp/commands/commands.xml"), settings.commandPath)
   }
 }
 
@@ -122,5 +125,19 @@ class SettingsFileTest {
     assertEquals(StoredSettings(), SettingsFile.read(dir))
     assertTrue(dir.resolve("settings.yml.broken").toFile().exists())
     assertFalse(SettingsFile.path(dir).toFile().exists())
+  }
+
+  /** When the usual name is taken by something that can't be replaced, a dated name keeps the copy. */
+  @Test
+  fun aBrokenFileStillGetsSetAsideWhenTheUsualNameIsTaken() {
+    val dir = createTempDirectory("vdt-settings")
+    val blocked = dir.resolve("settings.yml.broken").also { it.toFile().mkdirs() }
+    blocked.resolve("something").writeText("x")
+    SettingsFile.path(dir).writeText("port: [not, a, number\n")
+    assertEquals(StoredSettings(), SettingsFile.read(dir))
+    assertFalse(SettingsFile.path(dir).toFile().exists())
+    val kept = dir.toFile().listFiles().orEmpty().filter { it.name.startsWith("settings.yml.broken-") }
+    assertEquals(1, kept.size)
+    assertEquals("port: [not, a, number\n", kept.single().readText())
   }
 }

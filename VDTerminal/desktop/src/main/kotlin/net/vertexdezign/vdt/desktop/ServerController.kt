@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.VdtServer
 import org.slf4j.LoggerFactory
@@ -33,6 +34,11 @@ sealed interface ServerState {
  * A server starts once (see [VdtServer]); a restart is a new one built from the new settings, which is
  * why the window reads the server through [state] rather than holding on to an instance. Start,
  * restart and stop take turns: a restart asked for while a start is still binding waits for it.
+ *
+ * The server this controller started is held in [current], apart from [state]: the state says what
+ * the window shows (and a restart shows Starting at once), while [current] is what has to be stopped.
+ * Reading the server back out of the state once let a restart lose the old one — still listening,
+ * still writing commands — the moment it showed Starting.
  */
 class ServerController(initial: ServerSettings) {
   private val log = LoggerFactory.getLogger(ServerController::class.java)
@@ -42,6 +48,9 @@ class ServerController(initial: ServerSettings) {
   // Set by stop() before it waits its turn: a start or restart still queued behind it must not bind
   // afterwards, when nobody is left to stop it.
   @Volatile private var stopping = false
+
+  // Touched only while holding [turns].
+  private var current: VdtServer? = null
 
   private val stateFlow = MutableStateFlow<ServerState>(ServerState.Stopped)
   val state: StateFlow<ServerState> = stateFlow.asStateFlow()
@@ -68,13 +77,18 @@ class ServerController(initial: ServerSettings) {
    */
   fun restart(settings: ServerSettings) {
     stateFlow.value = ServerState.Starting
-    scope.launch {
-      turns.withLock {
-        log.info("Restarting the server with new settings")
-        stopNow()
-        settingsFlow.value = settings
-        startNow()
-      }
+    scope.launch { restartAndWait(settings) }
+  }
+
+  /** [restart], returning once the new server is up or has failed: [ServerState.Running] or not. */
+  suspend fun restartAndWait(settings: ServerSettings): ServerState = withContext(Dispatchers.IO) {
+    stateFlow.value = ServerState.Starting
+    turns.withLock {
+      log.info("Restarting the server with new settings")
+      stopNow()
+      settingsFlow.value = settings
+      startNow()
+      stateFlow.value
     }
   }
 
@@ -91,6 +105,7 @@ class ServerController(initial: ServerSettings) {
     stateFlow.value =
       try {
         server.start()
+        current = server
         ServerState.Running(server)
       } catch (e: Exception) {
         log.error("The server did not start: {}", e.message, e)
@@ -99,7 +114,8 @@ class ServerController(initial: ServerSettings) {
   }
 
   private fun stopNow() {
-    (stateFlow.value as? ServerState.Running)?.server?.stop()
+    current?.stop()
+    current = null
     stateFlow.value = ServerState.Stopped
   }
 }
