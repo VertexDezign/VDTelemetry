@@ -64,6 +64,19 @@ object GermanDesktop : DesktopStrings {
   override fun logCount(shown: Int, total: Int, capacity: Int) =
     "$shown von $total Zeilen · das Fenster behält die letzten $capacity"
 
+  override fun updateTitle(latest: String) = "VDTerminal $latest ist da"
+
+  override fun updateText(current: String) =
+    "Dies ist $current. Die Release-Seite hat den Download und was sich geändert hat. Die Mod wird über " +
+      "den ModHub aktualisiert."
+
+  override val updateGet = "Update holen"
+  override val updateLater = "Später"
+
+  override fun updateOut(latest: String) = "$latest ist da"
+
+  override fun trayGetUpdate(latest: String) = "VDTerminal $latest holen"
+
   override val trayShowWindow = "Fenster anzeigen"
   override val trayOpenDashboard = "Dashboard öffnen"
   override val trayCopyTabletAddress = "Tablet-Adresse kopieren"

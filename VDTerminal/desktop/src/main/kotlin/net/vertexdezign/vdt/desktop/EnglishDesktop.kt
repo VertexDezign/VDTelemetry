@@ -63,6 +63,18 @@ object EnglishDesktop : DesktopStrings {
   override fun logCount(shown: Int, total: Int, capacity: Int) =
     "$shown of $total lines · the window keeps the last $capacity"
 
+  override fun updateTitle(latest: String) = "VDTerminal $latest is out"
+
+  override fun updateText(current: String) =
+    "This is $current. The release page has the download, and what changed. The mod updates through ModHub."
+
+  override val updateGet = "Get the update"
+  override val updateLater = "Later"
+
+  override fun updateOut(latest: String) = "$latest is out"
+
+  override fun trayGetUpdate(latest: String) = "Get VDTerminal $latest"
+
   override val trayShowWindow = "Show window"
   override val trayOpenDashboard = "Open dashboard"
   override val trayCopyTabletAddress = "Copy tablet address"

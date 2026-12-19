@@ -62,6 +62,18 @@ interface DesktopStrings {
 
   fun logCount(shown: Int, total: Int, capacity: Int): String
 
+  // A newer release: the banner, the rail's link and the tray entry
+  fun updateTitle(latest: String): String
+
+  fun updateText(current: String): String
+
+  val updateGet: String
+  val updateLater: String
+
+  fun updateOut(latest: String): String
+
+  fun trayGetUpdate(latest: String): String
+
   // Tray
   val trayShowWindow: String
   val trayOpenDashboard: String

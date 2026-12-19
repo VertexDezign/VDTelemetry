@@ -110,6 +110,7 @@ fun ApplicationScope.DesktopApp(
   // This run's answer stands for this run's setting only: choosing "Ask" again in the settings asks.
   LaunchedEffect(stored.window.onClose) { asked = false }
 
+  val update = availableUpdate(controller)
   CompositionLocalProvider(LocalDesktopStrings provides strings) {
     Tray(icon = icon, tooltip = strings.appName, primaryAction = show) {
       Item(strings.trayShowWindow, onClick = show)
@@ -118,6 +119,9 @@ fun ApplicationScope.DesktopApp(
         strings.trayCopyTabletAddress,
         onClick = { controller.addresses()?.forTablets?.firstOrNull()?.let(Platform::copy) },
       )
+      update?.let { check ->
+        Item(strings.trayGetUpdate(check.latest.orEmpty()), onClick = { check.url?.let(Platform::openUrl) })
+      }
       Divider()
       Item(strings.quit, onClick = onQuit)
     }
