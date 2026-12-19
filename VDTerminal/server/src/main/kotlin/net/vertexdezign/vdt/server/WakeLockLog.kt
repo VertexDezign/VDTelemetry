@@ -27,17 +27,18 @@ private const val MAX_ERROR_CHARS = 200
  * [text] as one harmless line: the error is the browser's words, but it reaches us from whoever
  * posts, and a newline in it would let them write a line of their own into the console.
  */
-private fun loggable(text: String): String {
+internal fun loggable(text: String): String {
   val flat = text.map { if (it.isISOControl()) ' ' else it }.joinToString("")
   return if (flat.length > MAX_ERROR_CHARS) flat.take(MAX_ERROR_CHARS) + "..." else flat
 }
 
 /**
- * Where a dashboard reports how it keeps its screen on (see [WakeLockReport]). Logged, nothing more:
- * the console is the one place a player can read which route a tablet took and whether it held, and
- * paste it into a bug report.
+ * Where a dashboard reports how it keeps its screen on (see [WakeLockReport]). Logged, so a player can
+ * read which route a tablet took and whether it held and paste it into a bug report, and handed to
+ * [onReport] with the address it came from, which is how the desktop app's Status page shows it beside
+ * that dashboard.
  */
-fun Route.wakeLockLogRoute() {
+fun Route.wakeLockLogRoute(onReport: (address: String, report: WakeLockReport) -> Unit = { _, _ -> }) {
   post("/api/wake-lock") {
     // Read no further than a report can be long: the dashboard has no password, so anything on the
     // LAN can post here, and an unbounded body would be read into memory whole.
@@ -53,9 +54,11 @@ fun Route.wakeLockLogRoute() {
       call.respond(HttpStatusCode.BadRequest)
       return@post
     }
-    val line = wakeLockLogLine(call.request.origin.remoteAddress, call.request.headers[HttpHeaders.UserAgent], report)
+    val remote = call.request.origin.remoteAddress
+    val line = wakeLockLogLine(remote, call.request.headers[HttpHeaders.UserAgent], report)
     // A refusal is the line someone will be looking for; everything else is the normal course.
     if (report.wanted && !report.held) log.warn(line) else log.info(line)
+    onReport(remote, report)
     call.respond(HttpStatusCode.NoContent)
   }
 }

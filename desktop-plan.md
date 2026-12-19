@@ -7,10 +7,11 @@ the web app, and the window hiding to the system tray while the server keeps run
 Visual design: the canvas at <https://claude.ai/artifact/KRyseTUkGAAFDBYTEr2riW> (Connect, Status,
 Logs, Settings, tray and notifications, and Connect in the dark palette).
 
-Status: **phases 1–3 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
+Status: **phases 1–4 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
 with window, tray, single instance, the Connect and Logs pages, `:ui-core`, and the release images
-switched to it; `settings.yml` with the Settings page and Apply/restart. Phase 2 has been seen on
-Hyprland; phase 3 is unit-tested but not yet looked at in a running window — see "Not yet seen".
+switched to it; `settings.yml` with the Settings page and Apply/restart; the Status page with the
+diagnostics and the bug report. Phase 2 has been seen on Hyprland; phases 3 and 4 are unit-tested but
+not yet looked at in a running window — see "Not yet seen".
 
 ## Decided with the user
 
@@ -53,7 +54,12 @@ Hyprland; phase 3 is unit-tested but not yet looked at in a running window — s
 4. **Status and diagnostics** — game folder / mod / command file checks, the channel table, the
    connected dashboards with their wake-lock reports (today only a log line), "Copy diagnostics" and
    "Save bug report" (a zip of version, OS/JRE, resolved paths and probe results, channel stats,
-   sessions and recent log lines).
+   sessions and recent log lines). *Built:* the server keeps its dashboards as `DashboardSessions`
+   (a wake-lock report is joined to them by address — it arrives over plain HTTP, not the socket) and
+   publishes every channel's declared format version; the page judges a channel *Live* within three of
+   its own intervals (5 s at least), else *Quiet* — not "stalled", since most channels write only on
+   change. The diagnostics text is English whatever the window's language, with the home folder
+   written `~`; the bug report zips it with `settings.yml` and the two newest log files.
 5. **Update check moved, docs** — banner and tray notification in the desktop, the web side removed
    (see above). `docs/setup.en.md` / `setup.de.md`: the `start.bat` + `VDT_GAME_DIR` recipe becomes
    the folder picker, `VDT_UPDATE_CHECK` a checkbox, and the update notice moves from the Logs page to
@@ -89,6 +95,14 @@ One per phase, stacked: `vdtelemetry-225-server-refactor` (phase 1 plus the serv
   available" needs Nucleus' notification modules or stays in the window.
 - **The setup guides' game-folder recipe** moved to the Settings page in phase 3 rather than 5, with
   the feature; `VDT_GAME_DIR` is mentioned as the alternative that wins.
+
+## Not yet seen (phase 4)
+
+- The Status page with a game running: the three cards, the channel table going Live/Quiet as the mod
+  writes, a format mismatch (an older mod), the dashboards table with a tablet on the secure and on
+  the plain address (Held / Video playing), and a refused wake lock showing the browser's error.
+- Copy diagnostics, and Save bug report through FileKit's save dialog (the XDG portal on Linux) — the
+  zip opens, and the dialog adds `.zip` or the page does.
 
 ## Not yet seen (phase 3)
 
