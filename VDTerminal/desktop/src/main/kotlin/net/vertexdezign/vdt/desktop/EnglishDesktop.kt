@@ -164,4 +164,75 @@ object EnglishDesktop : DesktopStrings {
   override val portMoveHelp = "Dashboards open on other devices must then be opened at the new address."
   override val closeChoiceNotSaved =
     "Your choice could not be saved (the log says why). Untick \u201cRemember my choice\u201d to go on without it."
+
+  override val navStatus = "Status"
+  override val statusTitle = "Status"
+  override val statusIntro = "Whether the terminal can see the game, and how fresh each file from the mod is."
+  override val copyDiagnostics = "Copy diagnostics"
+  override val saveBugReport = "Save bug report"
+  override val savingBugReport = "Saving\u2026"
+
+  override fun bugReportSaved(path: String) = "Bug report saved to $path"
+
+  override val bugReportFailed = "The bug report could not be saved; the log says why."
+  override val diagnosticsPrivacy =
+    "Both hold folder paths and this PC's network addresses (your home folder is written ~); the bug report " +
+      "adds settings.yml and the newest log files. Look them over before posting them in public."
+  override val cardGameFolder = "Game folder"
+  override val openFolder = "Open folder"
+  override val cardMod = "Mod"
+  override val modWriting = "Writing"
+  override val modIdle = "Not writing"
+  override val modIdleHint = "Is the game running with a savegame loaded?"
+  override val modNotWritten = "No telemetry yet"
+  override val modNotWrittenHint = "Start the game and load a savegame; the export must be on in the game's settings."
+
+  override fun lastWrite(ageMs: Long) = "Last write ${ago(ageMs)}"
+
+  override fun formatLine(version: String, expected: Int) = "Format $version \u00b7 terminal reads $expected"
+
+  override val updateTheMod = "Some files are older than this terminal reads: update the mod."
+  override val updateTheTerminal = "Some files are newer than this terminal reads: update VDTerminal."
+  override val openTelemetryFolder = "Open telemetry folder"
+  override val cardCommands = "Commands"
+
+  override fun commandsSent(ageMs: Long) = "Sent ${ago(ageMs)}"
+
+  override val commandsNone = "Nothing waiting"
+  override val commandsNoneHint = "The mod takes the file when it loads a map; the dashboard writes it again."
+  override val channelsCaption = "Channels"
+  override val channelsMeasured = "Measured by the terminal, refreshed every second"
+  override val colChannel = "File"
+  override val colFormat = "Format"
+  override val colEvery = "Every"
+  override val colLastWrite = "Last write"
+  override val colState = "State"
+
+  override fun interval(ms: Long) = if (ms < 1_000) "$ms ms" else "%.1f s".format(java.util.Locale.ROOT, ms / 1000.0)
+
+  override fun ago(ms: Long) = age(ms)
+
+  override fun duration(ms: Long) = when {
+    ms < 60_000 -> "${ms / 1_000} s"
+    ms < 3_600_000 -> "${ms / 60_000} min"
+    else -> "${ms / 3_600_000} h"
+  }
+
+  override val healthLive = "Live"
+  override val healthQuiet = "Quiet"
+  override val healthNotWritten = "Not written"
+  override val noChannels = "The server is not running."
+  override val dashboardsCaption = "Connected dashboards"
+  override val noDashboards = "No dashboard is connected. The Connect page has the addresses."
+  override val colBrowser = "Browser"
+  override val colAddress = "Address"
+  override val colConnected = "Connected for"
+  override val colScreen = "Screen kept on"
+  override val unknownBrowser = "Unknown browser"
+  override val screenNotReported = "Not reported"
+  override val screenOff = "Switched off"
+  override val screenHeld = "Held"
+  override val screenVideo = "Video playing (iPad only)"
+  override val screenVideoMuted = "Video muted: sleeps until touched"
+  override val screenNotHeld = "Not held"
 }

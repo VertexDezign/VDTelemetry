@@ -115,9 +115,10 @@ the connection itself is encrypted.
 If you added the dashboard to the home screen before, add it again from the secure address: the old
 icon still opens the plain one.
 
-The **Logs** page says how each device keeps its screen on, which is worth pasting into a bug report:
-`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* is the
-plain-address route; *screen API* is the proper one.
+The **Status** page lists every connected dashboard and whether it keeps its screen on: *Held* is the
+proper route, *Video playing* the plain-address one, which only an iPad honours. The **Logs** page has
+the same as a line, worth pasting into a bug report:
+`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`.
 
 The setting that always works, and is worth doing on a tablet that lives in the cab: *Settings →
 Display & Brightness → Auto-Lock → Never* on iOS, *Settings → Display → Screen timeout* on Android.
@@ -139,7 +140,8 @@ cost, since each client writes its own files on its own machine.
 
 Load a savegame and get into a vehicle. The dashboard should fill within a second or two.
 
-If it does, you're done — the rest of this page is only needed when something is missing.
+If it does, you're done — the rest of this page is only needed when something is missing. The
+**Status** page in VDTerminal's window shows the mod as *Writing* once data arrives.
 
 ## When the dashboard stays empty
 
@@ -162,11 +164,12 @@ Work down this list; it's ordered by how often each one is the answer.
    silently — there is no in-game message yet. Check the game's `log.txt` for:
    `FS25_additionalInputs is required but not present`.
    The log is next to your savegames, in the `FarmingSimulator2025` folder.
-3. **Did VDTerminal find your game folder?** Look at the **Logs** page for:
+3. **Did VDTerminal find your game folder?** The **Status** page says so in its *Game folder* card,
+   and whether the mod writes in its *Mod* card. The **Logs** page has it as:
    ```text
    Game directory not found: C:\Users\you\Documents\My Games\FarmingSimulator2025
    ```
-   If you see that, point it at the right folder yourself (see below).
+   If the folder is wrong, point it at the right one yourself (see below).
 
 **Telling VDTerminal where the game folder is**
 
@@ -218,7 +221,9 @@ Everything else is tuned from the terminal itself or from
   runs their own copy. On a dedicated server there is nothing to install.
 - **The log** is also kept in a file, which is the thing to attach to a bug report:
   `%APPDATA%\VDTerminal\logs\vdterminal.log` on Windows, `~/.config/VDTerminal/logs/vdterminal.log`
-  on Linux. The **Open log folder** button on the Logs page takes you there. It contains your PC's
-  folder paths and network addresses, so look it over before you attach it.
+  on Linux. The **Open log folder** button on the Logs page takes you there. Easier still: **Save bug
+  report** on the Status page puts what VDTerminal sees, your `settings.yml` and the newest log files
+  in one zip, and **Copy diagnostics** puts the first part on the clipboard for pasting into an issue.
+  All of it contains your PC's folder paths and network addresses, so look it over before you attach it.
 - Found a bug, or something in this guide that didn't match what you saw? Please open an issue at
   <https://github.com/VertexDezign/VDTelemetry/issues>.

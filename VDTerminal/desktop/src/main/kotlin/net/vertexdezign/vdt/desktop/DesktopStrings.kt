@@ -8,8 +8,7 @@ import java.util.Locale
  * dashboard's `Strings`: an interface per catalogue, so a missing translation is a compile error
  * rather than an English word in a German window.
  *
- * The language follows the system's until the settings page lets the player choose (`desktop-plan.md`,
- * phase 3).
+ * The language is the player's choice on the Settings page, or the system's.
  */
 interface DesktopStrings {
   val appName: String get() = "VDTerminal"
@@ -140,6 +139,75 @@ interface DesktopStrings {
   val applying: String
   val portMoveHelp: String
   val closeChoiceNotSaved: String
+
+  // Status
+  val navStatus: String
+  val statusTitle: String
+  val statusIntro: String
+  val copyDiagnostics: String
+  val saveBugReport: String
+  val savingBugReport: String
+
+  fun bugReportSaved(path: String): String
+
+  val bugReportFailed: String
+  val diagnosticsPrivacy: String
+  val cardGameFolder: String
+  val openFolder: String
+  val cardMod: String
+  val modWriting: String
+  val modIdle: String
+  val modIdleHint: String
+  val modNotWritten: String
+  val modNotWrittenHint: String
+
+  fun lastWrite(ageMs: Long): String
+
+  fun formatLine(version: String, expected: Int): String
+
+  val updateTheMod: String
+  val updateTheTerminal: String
+  val openTelemetryFolder: String
+  val cardCommands: String
+
+  fun commandsSent(ageMs: Long): String
+
+  val commandsNone: String
+  val commandsNoneHint: String
+  val channelsCaption: String
+  val channelsMeasured: String
+  val colChannel: String
+  val colFormat: String
+  val colEvery: String
+  val colLastWrite: String
+  val colState: String
+
+  /** A write interval: `100 ms`, `2.0 s`. */
+  fun interval(ms: Long): String
+
+  /** How long ago something was: `0.4 s ago`, `3 min ago`. */
+  fun ago(ms: Long): String
+
+  /** How long something has lasted: `12 s`, `3 min`, `2 h`. */
+  fun duration(ms: Long): String
+
+  val healthLive: String
+  val healthQuiet: String
+  val healthNotWritten: String
+  val noChannels: String
+  val dashboardsCaption: String
+  val noDashboards: String
+  val colBrowser: String
+  val colAddress: String
+  val colConnected: String
+  val colScreen: String
+  val unknownBrowser: String
+  val screenNotReported: String
+  val screenOff: String
+  val screenHeld: String
+  val screenVideo: String
+  val screenVideoMuted: String
+  val screenNotHeld: String
 
   companion object {
     /** The catalogue for the system's language: German for any German locale, else English. */

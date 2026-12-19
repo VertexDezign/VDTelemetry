@@ -446,9 +446,9 @@ private fun GameSection(
   }
 }
 
-/** The folder's state in an icon and words; the colour only reinforces them. */
+/** The folder's state in an icon and words; the colour only reinforces them. Also on the Status page. */
 @Composable
-private fun FolderStatusLine(status: GameFolderStatus) {
+internal fun FolderStatusLine(status: GameFolderStatus) {
   val strings = LocalDesktopStrings.current
   val (icon, tint, text) =
     when (status) {
