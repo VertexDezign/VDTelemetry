@@ -75,16 +75,72 @@ interface DesktopStrings {
   val keepRunning: String
   val closeMessageNoWayBack: String
   val cancel: String
+  val rememberChoice: String
+
+  // Settings
+  val navSettings: String
+  val settingsTitle: String
+  val settingsIntro: String
+  val sectionGame: String
+  val gameFolder: String
+  val browse: String
+  val restartsServer: String
+  val folderMissing: String
+  val folderNotAProfile: String
+  val folderNoTelemetry: String
+
+  fun folderWritten(ageMs: Long): String
+
+  val whereLooked: String
+  val candidateFound: String
+  val candidateMissing: String
+  val sectionNetwork: String
+  val dashboardPort: String
+  val secureAddress: String
+  val secureAddressHelp: String
+  val securePort: String
+
+  fun lockedBy(variable: String): String
+
+  val sectionApp: String
+  val language: String
+  val languageSystem: String
+  val startMinimized: String
+  val startMinimizedHelp: String
+  val whenClosed: String
+  val closeAsk: String
+  val closeKeepRunning: String
+  val closeQuit: String
+  val updateCheck: String
+  val updateCheckHelp: String
+  val sectionTroubleshooting: String
+  val logDetail: String
+  val logDebug: String
+  val logInfo: String
+  val logWarn: String
+  val logDetailHelp: String
+  val openSettingsFolder: String
+
+  fun savedTo(path: String): String
+
+  fun unapplied(count: Int): String
+
+  val discard: String
+  val apply: String
+  val applyAndRestart: String
+  val errorEmptyFolder: String
+  val errorInvalidPort: String
+  val errorSamePorts: String
+  val errorSaveFailed: String
 
   companion object {
     /** The catalogue for the system's language: German for any German locale, else English. */
-    fun forSystem(locale: Locale = Locale.getDefault()): DesktopStrings = if (locale.language ==
-      "de"
-    ) {
-      GermanDesktop
-    } else {
-      EnglishDesktop
-    }
+    fun forSystem(locale: Locale = Locale.getDefault()): DesktopStrings = forCode(locale.language)
+
+    /** The catalogue the player chose ([code] `en` or `de`), or the system's when there is no choice. */
+    fun of(code: String?): DesktopStrings = if (code == null) forSystem() else forCode(code)
+
+    private fun forCode(code: String): DesktopStrings = if (code == "de") GermanDesktop else EnglishDesktop
   }
 }
 

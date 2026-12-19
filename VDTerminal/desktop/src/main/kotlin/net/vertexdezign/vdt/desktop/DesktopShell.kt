@@ -46,13 +46,14 @@ import androidx.compose.ui.unit.sp
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.server.TerminalVersion
 
-/** The window's pages, in rail order. Status and Settings join in later phases (`desktop-plan.md`). */
-enum class Page { Connect, Logs }
+/** The window's pages, in rail order. Status joins in a later phase (`desktop-plan.md`). */
+enum class Page { Connect, Logs, Settings }
 
 /** The whole window: the rail on the left, the chosen page beside it. */
 @Composable
 fun DesktopShell(
   controller: ServerController,
+  store: SettingsStore,
   log: LogBuffer,
   icon: Painter,
   onQuit: () -> Unit,
@@ -66,6 +67,7 @@ fun DesktopShell(
       when (page) {
         Page.Connect -> ConnectPage(state)
         Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
+        Page.Settings -> SettingsPage(controller, store)
       }
     }
   }
@@ -89,6 +91,7 @@ private fun Rail(page: Page, onPage: (Page) -> Unit, state: ServerState, icon: P
     }
     NavItem(strings.navConnect, DesktopIcons.Link, selected = page == Page.Connect) { onPage(Page.Connect) }
     NavItem(strings.navLogs, DesktopIcons.ListAlt, selected = page == Page.Logs) { onPage(Page.Logs) }
+    NavItem(strings.navSettings, DesktopIcons.Settings, selected = page == Page.Settings) { onPage(Page.Settings) }
     Spacer(Modifier.weight(1f))
     ServerStatusCard(state)
     Text(

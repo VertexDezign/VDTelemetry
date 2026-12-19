@@ -1,0 +1,180 @@
+package net.vertexdezign.vdt.desktop
+
+import net.vertexdezign.vdt.server.CloseAction
+import net.vertexdezign.vdt.server.Config
+import net.vertexdezign.vdt.server.EnvVar
+import net.vertexdezign.vdt.server.Environment
+import net.vertexdezign.vdt.server.LogLevels
+import net.vertexdezign.vdt.server.ServerSettings
+import net.vertexdezign.vdt.server.StoredSettings
+import net.vertexdezign.vdt.server.WindowSettings
+import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.exists
+import kotlin.io.path.getLastModifiedTime
+import kotlin.io.path.isDirectory
+
+/**
+ * The settings an environment variable decides, each named by its variable — the page shows those
+ * fields locked, saying which variable to remove to change them here.
+ */
+data class Locks(
+  val gameDir: String? = null,
+  val port: String? = null,
+  val httpsPort: String? = null,
+  val updateCheck: String? = null,
+  val logLevel: String? = null,
+) {
+  companion object {
+    fun from(environment: Environment = System::getenv): Locks {
+      fun lock(name: String) = name.takeIf { Config.env(it, environment) != null }
+      return Locks(
+        gameDir = lock(EnvVar.GAME_DIR),
+        port = lock(EnvVar.PORT),
+        httpsPort = lock(EnvVar.HTTPS_PORT),
+        updateCheck = lock(EnvVar.UPDATE_CHECK),
+        logLevel = lock(EnvVar.LOG_LEVEL),
+      )
+    }
+  }
+}
+
+/** A field the form can refuse. */
+enum class FormError { EmptyFolder, InvalidPort, InvalidSecurePort, SamePorts }
+
+/**
+ * The Settings page's fields as the player edits them: text where they type, the rest as chosen.
+ *
+ * Built from what the server runs with ([of]) — so a field shows the value in force, including one an
+ * environment variable sets — and turned back into `settings.yml` with [toStored], which writes a
+ * server setting only when it differs from its default or was written before. A default the player
+ * never touched stays unwritten, and the next version's better default still reaches them.
+ */
+data class SettingsForm(
+  val gameDir: String,
+  val port: String,
+  val httpsEnabled: Boolean,
+  val httpsPort: String,
+  val updateCheck: Boolean,
+  val logLevel: String,
+  /** `en`, `de`, or null for the system's language. */
+  val language: String?,
+  val startMinimized: Boolean,
+  val onClose: CloseAction,
+) {
+  /** What stops this form from being saved; empty when it can be. */
+  fun errors(): Set<FormError> = buildSet {
+    if (gameDir.isBlank()) add(FormError.EmptyFolder)
+    val plain = port.toPortOrNull()
+    val secure = httpsPort.toPortOrNull()
+    if (plain == null) add(FormError.InvalidPort)
+    if (httpsEnabled && secure == null) add(FormError.InvalidSecurePort)
+    if (httpsEnabled && plain != null && plain == secure) add(FormError.SamePorts)
+  }
+
+  /**
+   * This form as `settings.yml`, over [previous]: a locked field keeps what the file had (the
+   * environment decides it anyway), and an untouched default stays unwritten.
+   */
+  fun toStored(previous: StoredSettings, locks: Locks, probedGameDir: Path): StoredSettings {
+    fun <T> keepDefault(value: T, default: T, before: T?): T? = if (value == default && before == null) null else value
+
+    val folder = Path(gameDir.trim()).toAbsolutePath().normalize()
+    return StoredSettings(
+      gameDir =
+      if (locks.gameDir != null) {
+        previous.gameDir
+      } else {
+        keepDefault(folder, probedGameDir, previous.gameDir?.let(::Path))?.toString()
+      },
+      port =
+      if (locks.port != null) {
+        previous.port
+      } else {
+        keepDefault(port.trim().toInt(), Config.DEFAULT_PORT, previous.port)
+      },
+      httpsPort =
+      when {
+        locks.httpsPort != null -> previous.httpsPort
+
+        !httpsEnabled -> 0
+
+        else -> {
+          val before = previous.httpsPort?.takeIf { it > 0 }
+          keepDefault(httpsPort.trim().toInt(), Config.DEFAULT_HTTPS_PORT, before)
+        }
+      },
+      updateCheck =
+      if (locks.updateCheck != null) {
+        previous.updateCheck
+      } else {
+        keepDefault(updateCheck, true, previous.updateCheck)
+      },
+      logLevel =
+      if (locks.logLevel != null) {
+        previous.logLevel
+      } else {
+        keepDefault(logLevel, LogLevels.DEFAULT, previous.logLevel)
+      },
+      window = WindowSettings(language = language, startMinimized = startMinimized, onClose = onClose),
+    )
+  }
+
+  companion object {
+    fun of(
+      stored: StoredSettings,
+      effective: ServerSettings,
+      environment: Environment = System::getenv,
+    ): SettingsForm = SettingsForm(
+      gameDir = effective.gameDir.toString(),
+      port = effective.port.toString(),
+      httpsEnabled = effective.httpsPort != null,
+      // Switched off, the field still offers the port it would use when switched back on.
+      httpsPort = (effective.httpsPort ?: stored.httpsPort?.takeIf { it > 0 } ?: Config.DEFAULT_HTTPS_PORT).toString(),
+      updateCheck = effective.updateCheck,
+      logLevel =
+      (Config.env(EnvVar.LOG_LEVEL, environment) ?: stored.logLevel)
+        ?.uppercase()
+        ?.takeIf { it in LogLevels.offered } ?: LogLevels.DEFAULT,
+      language = stored.window.language,
+      startMinimized = stored.window.startMinimized,
+      onClose = stored.window.onClose,
+    )
+
+    private fun String.toPortOrNull(): Int? = trim().toIntOrNull()?.takeIf { it in 1..65535 }
+  }
+}
+
+/** What a chosen game folder holds, as far as VDTerminal is concerned. */
+sealed interface GameFolderStatus {
+  /** No such folder. */
+  data object Missing : GameFolderStatus
+
+  /** A folder, but not an FS25 profile: there is no `modSettings` in it. */
+  data object NotAProfile : GameFolderStatus
+
+  /** The profile, but the mod has not written here yet — the export is off, or the game not run. */
+  data object NoTelemetryYet : GameFolderStatus
+
+  /** The mod writes here; its last write was [ageMs] ago. */
+  data class Written(val ageMs: Long) : GameFolderStatus
+
+  companion object {
+    fun of(folder: Path, nowMs: Long = System.currentTimeMillis()): GameFolderStatus = runCatching {
+      when {
+        !folder.isDirectory() -> Missing
+
+        !folder.resolve("modSettings").isDirectory() -> NotAProfile
+
+        else -> {
+          val telemetry = Config.telemetryPathIn(folder)
+          if (telemetry.exists()) {
+            Written((nowMs - telemetry.getLastModifiedTime().toMillis()).coerceAtLeast(0))
+          } else {
+            NoTelemetryYet
+          }
+        }
+      }
+    }.getOrDefault(Missing)
+  }
+}

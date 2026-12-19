@@ -180,20 +180,16 @@ die Ursache ist.
 
 **VDTerminal den Spielordner mitteilen**
 
-Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen. Beende VDTerminal
-vorher (**VDTerminal beenden** im Menü des Symbols im Infobereich oder unten im Fenster): Ein erneuter
-Start, während es läuft, holt nur sein Fenster nach vorne, und der neue Ordner würde nicht verwendet.
+Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen. Öffne im Fenster von
+VDTerminal die **Einstellungen**, wähle unter *Spiel* den Ordner mit **Durchsuchen…** und drücke
+**Übernehmen und Server neu starten**. Die Zeile unter dem Feld sagt, ob der Ordner stimmt: *Die Mod
+hat hier … geschrieben* heißt ja, und dass der Export an ist. *Wo VDTerminal sucht* zeigt die Orte,
+die es von sich aus prüft.
 
-- **Windows** — leg neben `VDTerminal.exe` eine Textdatei namens `start.bat` an, mit diesem Inhalt:
-  ```bat
-  set VDT_GAME_DIR=D:\Irgendwo\FarmingSimulator2025
-  VDTerminal.exe
-  ```
-  Starte ab dann `start.bat` statt der `.exe`.
-- **Linux** —
-  ```bash
-  VDT_GAME_DIR="/pfad/zu/FarmingSimulator2025" ./VDTerminal/bin/VDTerminal
-  ```
+(Die Umgebungsvariable `VDT_GAME_DIR` funktioniert weiterhin und hat dann Vorrang vor den
+Einstellungen, die das Feld gesperrt anzeigen. Beende VDTerminal, bevor du es mit der Variable
+startest: Ein erneuter Start, während es läuft, holt nur sein Fenster nach vorne, und die Variable
+würde nicht verwendet.)
 
 ## Einstellungen, die sich lohnen
 
@@ -231,8 +227,8 @@ Alles Weitere stellst du im Terminal selbst ein oder in
 - **„UPDATE VERFÜGBAR"?** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer
   neueren Version und zeigt auf der Seite **Protokoll** den Download-Link, wenn es eine gibt. Eine Beta erfährt
   auch von neuen Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
-  Adresse deines PCs; abschalten lässt sich das, indem du VDTerminal beendest und mit
-  `VDT_UPDATE_CHECK=off` startest (genauso wie `VDT_GAME_DIR` oben).
+  Adresse deines PCs; abschalten lässt sich das in den Einstellungen von VDTerminal mit
+  **Auf GitHub nach Updates suchen**.
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:

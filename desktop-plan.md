@@ -7,10 +7,10 @@ the web app, and the window hiding to the system tray while the server keeps run
 Visual design: the canvas at <https://claude.ai/artifact/KRyseTUkGAAFDBYTEr2riW> (Connect, Status,
 Logs, Settings, tray and notifications, and Connect in the dark palette).
 
-Status: **phases 1 and 2 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
+Status: **phases 1–3 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
 with window, tray, single instance, the Connect and Logs pages, `:ui-core`, and the release images
-switched to it. Phase 2 has been seen working on CachyOS / Hyprland; Windows, KDE and GNOME are
-still to check — see "Not yet seen" below.
+switched to it; `settings.yml` with the Settings page and Apply/restart. Phase 2 has been seen on
+Hyprland; phase 3 is unit-tested but not yet looked at in a running window — see "Not yet seen".
 
 ## Decided with the user
 
@@ -63,8 +63,8 @@ still to check — see "Not yet seen" below.
 ## Pull requests
 
 One per phase, stacked: `vdtelemetry-225-server-refactor` (phase 1 plus the server's addresses),
-`vdtelemetry-225-desktop-app` (phase 2, with the setup guides it needs), then one branch each for
-phases 3–5 on top.
+`vdtelemetry-225-desktop-app` (phase 2, with the setup guides it needs), `vdtelemetry-225-settings`
+(phase 3), then one branch each for phases 4 and 5 on top.
 
 ## Open points to settle while building
 
@@ -83,11 +83,22 @@ phases 3–5 on top.
 - **Image size.** Compose adds about 38 MB to the bundled-JRE downloads (the Linux archive is
   119 MB), after the build keeps only its own platform's skiko and copies 13 icons instead of
   shipping Material Icons Extended. Netty's QUIC natives for four platforms (~10 MB) predate this.
-- **The close question is asked once per run**, not once ever: there is nowhere to remember the
-  answer until `settings.yml` (phase 3), which should carry it ("don't ask again").
+- **The close question** (phase 3): asked once per run unless answered with "Remember my choice",
+  which writes `window.onClose` to `settings.yml`; the Settings page can set it back to Ask.
 - **No tray notifications.** Nucleus' tray has none (AWT's had `displayMessage`); phase 5's "update
   available" needs Nucleus' notification modules or stays in the window.
-- **The language follows the system** until the Settings page offers the choice (phase 3).
+- **The setup guides' game-folder recipe** moved to the Settings page in phase 3 rather than 5, with
+  the feature; `VDT_GAME_DIR` is mentioned as the alternative that wins.
+
+## Not yet seen (phase 3)
+
+- The Settings page: the folder field's status line as you type, Browse… (Swing's chooser — on
+  Wayland it runs under XWayland), the candidate list, ports and the secure-port switch, a locked
+  field (start with e.g. `VDT_PORT` set), Discard, and the Apply button saying when it restarts.
+- Apply: the server restarts (the rail's status card goes Starting → Running), dashboards reconnect;
+  language switches at once; log detail changes the Logs page's output without a restart.
+- "Start in the tray" on the next start; "Remember my choice" in the close dialog, and setting it back.
+- A hand-edited or broken `settings.yml` (set aside as `.broken`).
 
 ## Not yet seen (phase 2)
 
