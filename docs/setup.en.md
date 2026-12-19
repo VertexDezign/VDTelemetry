@@ -70,7 +70,8 @@ running window back.
 
 On Linux the tray icon needs a desktop that shows one: KDE and most Wayland bars (e.g. Waybar) do;
 stock GNOME needs the *AppIndicator* extension. Without a tray, starting VDTerminal again is the way
-back to a closed window.
+back to a closed window. In the rare case that VDTerminal could not set up that way back either, it
+does not hide the window at all: closing it then asks whether to quit.
 
 ## 3. Open the dashboard
 

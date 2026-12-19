@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -134,7 +132,7 @@ private fun ServerStatusCard(state: ServerState) {
   val strings = LocalDesktopStrings.current
   val (icon, label, tint) =
     when (state) {
-      is ServerState.Running -> Triple(Icons.Outlined.CheckCircle, strings.serverRunning, VdtColors.Green)
+      is ServerState.Running -> Triple(DesktopIcons.CheckCircle, strings.serverRunning, VdtColors.Green)
       ServerState.Starting -> Triple(DesktopIcons.HourglassTop, strings.serverStarting, VdtColors.DarkGray)
       is ServerState.Failed -> Triple(DesktopIcons.ErrorOutline, strings.serverFailed, VdtColors.Red)
       ServerState.Stopped -> Triple(DesktopIcons.StopCircle, strings.serverStopped, VdtColors.DarkGray)

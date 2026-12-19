@@ -22,8 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -116,7 +114,7 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
         value = text,
         onValueChange = { text = it },
         placeholder = { Text(strings.filterLines, fontSize = 13.sp) },
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+        leadingIcon = { Icon(DesktopIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
         singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
         colors = OutlinedTextFieldDefaults.colors(
