@@ -73,7 +73,9 @@ einfach das laufende Fenster wieder nach vorne.
 
 Unter Linux braucht das Symbol einen Desktop, der es anzeigt: KDE und die meisten Wayland-Leisten
 (z. B. Waybar) tun das, ein unverändertes GNOME braucht die Erweiterung *AppIndicator*. Ohne
-Infobereich holt ein erneuter Start von VDTerminal das geschlossene Fenster zurück.
+Infobereich holt ein erneuter Start von VDTerminal das geschlossene Fenster zurück. Konnte VDTerminal
+in seltenen Fällen auch diesen Weg nicht einrichten, versteckt es das Fenster gar nicht: Das Schließen
+fragt dann, ob es beendet werden soll.
 
 ## 3. Das Dashboard öffnen
 

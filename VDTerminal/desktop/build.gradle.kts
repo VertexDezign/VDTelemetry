@@ -22,8 +22,6 @@ dependencies {
 
   implementation(compose.desktop.currentOs)
   implementation(compose.material3)
-  // Core only; the few extended icons the window draws are copied in (see DesktopIcons.kt).
-  implementation(libs.compose.material.icons.core)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logback.classic)
   implementation(libs.qrcodegen)

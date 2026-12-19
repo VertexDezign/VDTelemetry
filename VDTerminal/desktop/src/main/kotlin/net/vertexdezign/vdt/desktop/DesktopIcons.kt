@@ -1,6 +1,7 @@
 /*
- * The vector icons below are copied from Material Icons Extended 1.7.3
- * (org.jetbrains.compose.material:material-icons-extended), which carries this notice:
+ * The vector icons below are copied from Material Icons 1.7.3
+ * (org.jetbrains.compose.material:material-icons-core and material-icons-extended), which carry this
+ * notice:
  *
  * Copyright 2024 The Android Open Source Project
  *
@@ -19,21 +20,29 @@
 
 package net.vertexdezign.vdt.desktop
 
-import androidx.compose.material.icons.materialIcon
-import androidx.compose.material.icons.materialPath
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 
 /**
- * The outlined Material icons the window uses beyond Material Icons Core, copied rather than taken
- * from Material Icons Extended: that artifact is a single 38 MB jar of several thousand icons, which
- * would have been the largest library in the download for these thirteen. The dashboard (wasm) keeps
- * using the artifact itself, where the bundler leaves out what isn't drawn.
+ * Every Material icon the window draws, copied in rather than taken from a Material Icons artifact.
+ * Both artifacts stopped at 1.7.3 and are no longer released with Compose; Extended is besides a single
+ * 38 MB jar of several thousand icons, which would have been the largest library in the download for
+ * the handful used here. The dashboard (wasm) keeps using Extended itself, where the bundler leaves out
+ * what isn't drawn.
  *
- * Copy another from the same artifact's sources (`icons/outlined/<Name>.kt`) when one is needed.
+ * Copy another from the same artifacts' sources (`icons/outlined/<Name>.kt`) when one is needed — its
+ * `materialIcon(...)` becomes [icon]; the path commands stay as they are.
  */
 object DesktopIcons {
   val Link: ImageVector by lazy {
-    materialIcon(name = "Outlined.Link") {
+    icon(name = "Outlined.Link") {
       materialPath {
         moveTo(17.0f, 7.0f)
         horizontalLineToRelative(-4.0f)
@@ -69,7 +78,7 @@ object DesktopIcons {
   }
 
   val ListAlt: ImageVector by lazy {
-    materialIcon(name = "AutoMirrored.Outlined.ListAlt", autoMirror = true) {
+    icon(name = "AutoMirrored.Outlined.ListAlt", autoMirror = true) {
       materialPath {
         moveTo(11.0f, 7.0f)
         horizontalLineToRelative(6.0f)
@@ -122,7 +131,7 @@ object DesktopIcons {
   }
 
   val ErrorOutline: ImageVector by lazy {
-    materialIcon(name = "Outlined.ErrorOutline") {
+    icon(name = "Outlined.ErrorOutline") {
       materialPath {
         moveTo(11.0f, 15.0f)
         horizontalLineToRelative(2.0f)
@@ -153,7 +162,7 @@ object DesktopIcons {
   }
 
   val HourglassTop: ImageVector by lazy {
-    materialIcon(name = "Outlined.HourglassTop") {
+    icon(name = "Outlined.HourglassTop") {
       materialPath {
         moveTo(6.0f, 2.0f)
         lineToRelative(0.01f, 6.0f)
@@ -179,7 +188,7 @@ object DesktopIcons {
   }
 
   val PowerSettingsNew: ImageVector by lazy {
-    materialIcon(name = "Outlined.PowerSettingsNew") {
+    icon(name = "Outlined.PowerSettingsNew") {
       materialPath {
         moveTo(13.0f, 3.0f)
         horizontalLineToRelative(-2.0f)
@@ -204,7 +213,7 @@ object DesktopIcons {
   }
 
   val StopCircle: ImageVector by lazy {
-    materialIcon(name = "Outlined.StopCircle") {
+    icon(name = "Outlined.StopCircle") {
       materialPath {
         moveTo(12.0f, 2.0f)
         curveTo(6.48f, 2.0f, 2.0f, 6.48f, 2.0f, 12.0f)
@@ -229,7 +238,7 @@ object DesktopIcons {
   }
 
   val Computer: ImageVector by lazy {
-    materialIcon(name = "Outlined.Computer") {
+    icon(name = "Outlined.Computer") {
       materialPath {
         moveTo(20.0f, 18.0f)
         curveToRelative(1.1f, 0.0f, 1.99f, -0.9f, 1.99f, -2.0f)
@@ -256,7 +265,7 @@ object DesktopIcons {
   }
 
   val ContentCopy: ImageVector by lazy {
-    materialIcon(name = "Outlined.ContentCopy") {
+    icon(name = "Outlined.ContentCopy") {
       materialPath {
         moveTo(16.0f, 1.0f)
         lineTo(4.0f, 1.0f)
@@ -288,7 +297,7 @@ object DesktopIcons {
   }
 
   val Coffee: ImageVector by lazy {
-    materialIcon(name = "Outlined.Coffee") {
+    icon(name = "Outlined.Coffee") {
       materialPath {
         moveTo(18.5f, 3.0f)
         horizontalLineTo(6.0f)
@@ -330,7 +339,7 @@ object DesktopIcons {
   }
 
   val OpenInNew: ImageVector by lazy {
-    materialIcon(name = "Outlined.OpenInNew") {
+    icon(name = "Outlined.OpenInNew") {
       materialPath {
         moveTo(19.0f, 19.0f)
         horizontalLineTo(5.0f)
@@ -363,7 +372,7 @@ object DesktopIcons {
   }
 
   val QrCode2: ImageVector by lazy {
-    materialIcon(name = "Outlined.QrCode2") {
+    icon(name = "Outlined.QrCode2") {
       materialPath {
         moveTo(15.0f, 21.0f)
         horizontalLineToRelative(-2.0f)
@@ -500,7 +509,7 @@ object DesktopIcons {
   }
 
   val TabletAndroid: ImageVector by lazy {
-    materialIcon(name = "Outlined.TabletAndroid") {
+    icon(name = "Outlined.TabletAndroid") {
       materialPath {
         moveTo(18.0f, 0.0f)
         lineTo(6.0f, 0.0f)
@@ -529,7 +538,7 @@ object DesktopIcons {
   }
 
   val FolderOpen: ImageVector by lazy {
-    materialIcon(name = "Outlined.FolderOpen") {
+    icon(name = "Outlined.FolderOpen") {
       materialPath {
         moveTo(20.0f, 6.0f)
         horizontalLineToRelative(-8.0f)
@@ -552,4 +561,107 @@ object DesktopIcons {
       }
     }
   }
+
+  val Check: ImageVector by lazy {
+    icon(name = "Outlined.Check") {
+      materialPath {
+        moveTo(9.0f, 16.17f)
+        lineTo(4.83f, 12.0f)
+        lineToRelative(-1.42f, 1.41f)
+        lineTo(9.0f, 19.0f)
+        lineTo(21.0f, 7.0f)
+        lineToRelative(-1.41f, -1.41f)
+        lineTo(9.0f, 16.17f)
+        close()
+      }
+    }
+  }
+
+  val CheckCircle: ImageVector by lazy {
+    icon(name = "Outlined.CheckCircle") {
+      materialPath {
+        moveTo(12.0f, 2.0f)
+        curveTo(6.48f, 2.0f, 2.0f, 6.48f, 2.0f, 12.0f)
+        reflectiveCurveToRelative(4.48f, 10.0f, 10.0f, 10.0f)
+        reflectiveCurveToRelative(10.0f, -4.48f, 10.0f, -10.0f)
+        reflectiveCurveTo(17.52f, 2.0f, 12.0f, 2.0f)
+        close()
+        moveTo(12.0f, 20.0f)
+        curveToRelative(-4.41f, 0.0f, -8.0f, -3.59f, -8.0f, -8.0f)
+        reflectiveCurveToRelative(3.59f, -8.0f, 8.0f, -8.0f)
+        reflectiveCurveToRelative(8.0f, 3.59f, 8.0f, 8.0f)
+        reflectiveCurveToRelative(-3.59f, 8.0f, -8.0f, 8.0f)
+        close()
+        moveTo(16.59f, 7.58f)
+        lineTo(10.0f, 14.17f)
+        lineToRelative(-2.59f, -2.58f)
+        lineTo(6.0f, 13.0f)
+        lineToRelative(4.0f, 4.0f)
+        lineToRelative(8.0f, -8.0f)
+        close()
+      }
+    }
+  }
+
+  val Search: ImageVector by lazy {
+    icon(name = "Outlined.Search") {
+      materialPath {
+        moveTo(15.5f, 14.0f)
+        horizontalLineToRelative(-0.79f)
+        lineToRelative(-0.28f, -0.27f)
+        curveTo(15.41f, 12.59f, 16.0f, 11.11f, 16.0f, 9.5f)
+        curveTo(16.0f, 5.91f, 13.09f, 3.0f, 9.5f, 3.0f)
+        reflectiveCurveTo(3.0f, 5.91f, 3.0f, 9.5f)
+        reflectiveCurveTo(5.91f, 16.0f, 9.5f, 16.0f)
+        curveToRelative(1.61f, 0.0f, 3.09f, -0.59f, 4.23f, -1.57f)
+        lineToRelative(0.27f, 0.28f)
+        verticalLineToRelative(0.79f)
+        lineToRelative(5.0f, 4.99f)
+        lineTo(20.49f, 19.0f)
+        lineToRelative(-4.99f, -5.0f)
+        close()
+        moveTo(9.5f, 14.0f)
+        curveTo(7.01f, 14.0f, 5.0f, 11.99f, 5.0f, 9.5f)
+        reflectiveCurveTo(7.01f, 5.0f, 9.5f, 5.0f)
+        reflectiveCurveTo(14.0f, 7.01f, 14.0f, 9.5f)
+        reflectiveCurveTo(11.99f, 14.0f, 9.5f, 14.0f)
+        close()
+      }
+    }
+  }
 }
+
+/** As Material Icons' own `materialIcon`: 24 dp, on a 24 × 24 viewport. */
+private inline fun icon(
+  name: String,
+  autoMirror: Boolean = false,
+  block: ImageVector.Builder.() -> ImageVector.Builder,
+): ImageVector = ImageVector
+  .Builder(
+    name = name,
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+    autoMirror = autoMirror,
+  ).block()
+  .build()
+
+/** As Material Icons' own `materialPath`: a solid fill, which the `Icon`'s tint replaces, and no stroke. */
+private inline fun ImageVector.Builder.materialPath(
+  fillAlpha: Float = 1f,
+  strokeAlpha: Float = 1f,
+  pathFillType: PathFillType = PathFillType.NonZero,
+  pathBuilder: PathBuilder.() -> Unit,
+) = path(
+  fill = SolidColor(Color.Black),
+  fillAlpha = fillAlpha,
+  stroke = null,
+  strokeAlpha = strokeAlpha,
+  strokeLineWidth = 1f,
+  strokeLineCap = StrokeCap.Butt,
+  strokeLineJoin = StrokeJoin.Bevel,
+  strokeLineMiter = 1f,
+  pathFillType = pathFillType,
+  pathBuilder = pathBuilder,
+)

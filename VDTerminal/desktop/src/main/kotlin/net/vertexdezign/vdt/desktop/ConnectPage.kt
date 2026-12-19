@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -187,7 +185,7 @@ private fun CopyButton(text: String) {
   }
   ActionButton(
     label = if (copied > 0) strings.copied else strings.copy,
-    icon = if (copied > 0) Icons.Outlined.Check else DesktopIcons.ContentCopy,
+    icon = if (copied > 0) DesktopIcons.Check else DesktopIcons.ContentCopy,
     onClick = {
       // "Copied" only when it was: the clipboard can refuse, and the button is the only sign either way.
       if (Platform.copy(text)) copied++
