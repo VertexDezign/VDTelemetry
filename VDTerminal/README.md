@@ -167,9 +167,9 @@ What the desktop build does that a plain `installDist` would not, and why:
   can only hold one. The application plugin's own distributions are switched off for the same reason.
 - **One platform's renderer**: `currentOs` brings skiko's native library for six platforms; the
   build swaps in the one for the OS it packages on, which takes about 70 MB off the download.
-- **The icons copied in** (`DesktopIcons.kt`) instead of a Material Icons dependency: both artifacts
-  stopped at 1.7.3 and are no longer released with Compose, and Extended is a 38 MB jar of several
-  thousand icons.
+- **Material Symbols as vector resources** (`DesktopIcons.kt`, `composeResources/drawable/`) instead
+  of a Material Icons dependency: both artifacts stopped at 1.7.3 and are no longer released with
+  Compose, and Extended is a 38 MB jar of several thousand icons.
 - **The launcher icon** is the mod's `icon_vdTelemetry.png`, scaled into an `.ico` for Windows by
   the `launcherIcons` task.
 
