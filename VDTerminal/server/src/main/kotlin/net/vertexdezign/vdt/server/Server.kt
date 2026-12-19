@@ -13,6 +13,7 @@ import io.ktor.server.engine.sslConnector
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.plugins.origin
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -26,12 +27,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -168,7 +170,7 @@ private const val STOP_JOIN_MS = 3000L
  * coverage trail and the course progress live here.
  *
  * Run headless by [main]; the desktop app runs one in-process and reads its state flows ([addresses],
- * [connectedDashboards], [channelStats], [update]).
+ * [dashboards], [formatVersions], [channelStats], [update]).
  */
 class VdtServer(private val settings: ServerSettings) {
   private val log = LoggerFactory.getLogger("VDTerminal")
@@ -202,10 +204,18 @@ class VdtServer(private val settings: ServerSettings) {
   /** Where the dashboard can be opened; null until [start] has bound the listeners, and again once stopped. */
   val addresses: StateFlow<ServerAddresses?> = addressesState.asStateFlow()
 
-  private val dashboardsState = MutableStateFlow(0)
+  private val dashboardSessions = DashboardSessions()
 
-  /** How many dashboards are connected right now (open WebSocket sessions). */
-  val connectedDashboards: StateFlow<Int> = dashboardsState.asStateFlow()
+  /** The dashboards connected right now (open WebSocket sessions), with how each keeps its screen on. */
+  val dashboards: StateFlow<List<DashboardSession>> = dashboardSessions.sessions
+
+  private val formatVersionsState = MutableStateFlow<Map<String, String>>(emptyMap())
+
+  /**
+   * The format version each channel's file declares, keyed like [net.vertexdezign.vdt.ModFormat.expected];
+   * a channel with no file right now has no entry.
+   */
+  val formatVersions: StateFlow<Map<String, String>> = formatVersionsState.asStateFlow()
 
   /**
    * Starts watching and binds the listeners, returning once they are up. Throws when a listener
@@ -355,6 +365,36 @@ class VdtServer(private val settings: ServerSettings) {
       layerWatcher.register("index.json", nullOnAbsent = true) { VdtParser.parseMapLayerCatalog(it) }
     val mapLayerState = layerWatcher.registerRest { VdtParser.parseMapLayer(it) }
     layerWatcher.launchIn(appScope)
+
+    // Every channel's declared version in one map, for the desktop app's Status page -- the same names and
+    // the same versions the dashboard compares (app FormatVersions.kt), read here off the parsed files.
+    val versionFeeds: List<Flow<Pair<String, String?>>> =
+      listOf(
+        telemetryState.map { "telemetry" to it?.version },
+        taskListState.map { "taskList" to it?.version },
+        cropRotationState.map { "cropRotation" to it?.version },
+        realisticCropRotationState.map { "realisticCropRotation" to it?.version },
+        autoDriveState.map { "autoDrive" to it?.version },
+        mapState.map { "map" to it?.version },
+        mapVehiclesState.map { "mapVehicles" to it?.version },
+        mapLayerCatalogState.map { "mapLayers" to it?.version },
+        gpsCourseState.map { "gpsCourse" to it?.version },
+        fieldInfoState.map { "fieldInfo" to it?.version },
+        productionState.map { "production" to it?.version },
+        storageState.map { "storage" to it?.version },
+        husbandryState.map { "husbandry" to it?.version },
+        fleetState.map { "fleet" to it?.version },
+        pricesState.map { "prices" to it?.version },
+        missionsState.map { "missions" to it?.version },
+        financeState.map { "finance" to it?.version },
+        invoicesState.map { "invoices" to it?.version },
+        cropCalendarState.map { "cropCalendar" to it?.version },
+        weatherState.map { "weather" to it?.version },
+      )
+    appScope.launch {
+      combine(versionFeeds) { feeds -> feeds.mapNotNull { (name, version) -> version?.let { name to it } }.toMap() }
+        .collect { formatVersionsState.value = it }
+    }
 
     // Every brand driven this session, so a logo asked for after the player moved on is still found.
     val brandImages = BrandImages()
@@ -526,7 +566,11 @@ class VdtServer(private val settings: ServerSettings) {
           // Identifies this session for as long as its socket lives -- see mapLayerSubscriptions, the one
           // piece of per-session state the server keeps.
           val sessionId = sessionIds.incrementAndGet()
-          dashboardsState.update { it + 1 }
+          dashboardSessions.open(
+            sessionId,
+            call.request.origin.remoteAddress,
+            call.request.headers[HttpHeaders.UserAgent],
+          )
           // Outgoing: push each StateFlow's current value on connect + every subsequent update. One job
           // per channel so the slow taskList feed broadcasts on its own cadence, not the telemetry tick.
           val sendJob =
@@ -737,7 +781,7 @@ class VdtServer(private val settings: ServerSettings) {
               }
             }
           } finally {
-            dashboardsState.update { it - 1 }
+            dashboardSessions.close(sessionId)
             sendJob.cancel()
             taskListJob.cancel()
             cropRotationJob.cancel()
@@ -846,7 +890,7 @@ class VdtServer(private val settings: ServerSettings) {
           }
         }
 
-        wakeLockLogRoute()
+        wakeLockLogRoute(dashboardSessions::report)
 
         // The built wasm dashboard. Declared last so /health, /ws and /api take precedence.
         dashboardRoute()

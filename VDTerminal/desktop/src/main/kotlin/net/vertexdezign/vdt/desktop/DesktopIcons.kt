@@ -8,6 +8,8 @@ import net.vertexdezign.vdt.desktop.resources.check_circle
 import net.vertexdezign.vdt.desktop.resources.coffee
 import net.vertexdezign.vdt.desktop.resources.computer
 import net.vertexdezign.vdt.desktop.resources.content_copy
+import net.vertexdezign.vdt.desktop.resources.do_not_disturb_on
+import net.vertexdezign.vdt.desktop.resources.download
 import net.vertexdezign.vdt.desktop.resources.error
 import net.vertexdezign.vdt.desktop.resources.folder_open
 import net.vertexdezign.vdt.desktop.resources.hourglass_top
@@ -16,9 +18,11 @@ import net.vertexdezign.vdt.desktop.resources.keyboard_arrow_up
 import net.vertexdezign.vdt.desktop.resources.link
 import net.vertexdezign.vdt.desktop.resources.list_alt
 import net.vertexdezign.vdt.desktop.resources.lock
+import net.vertexdezign.vdt.desktop.resources.monitor_heart
 import net.vertexdezign.vdt.desktop.resources.open_in_new
 import net.vertexdezign.vdt.desktop.resources.power_settings_new
 import net.vertexdezign.vdt.desktop.resources.qr_code_2
+import net.vertexdezign.vdt.desktop.resources.schedule
 import net.vertexdezign.vdt.desktop.resources.search
 import net.vertexdezign.vdt.desktop.resources.settings
 import net.vertexdezign.vdt.desktop.resources.stop_circle
@@ -44,6 +48,8 @@ object DesktopIcons {
   val Coffee: ImageVector @Composable get() = vectorResource(Res.drawable.coffee)
   val Computer: ImageVector @Composable get() = vectorResource(Res.drawable.computer)
   val ContentCopy: ImageVector @Composable get() = vectorResource(Res.drawable.content_copy)
+  val DoNotDisturbOn: ImageVector @Composable get() = vectorResource(Res.drawable.do_not_disturb_on)
+  val Download: ImageVector @Composable get() = vectorResource(Res.drawable.download)
   val ErrorOutline: ImageVector @Composable get() = vectorResource(Res.drawable.error)
   val FolderOpen: ImageVector @Composable get() = vectorResource(Res.drawable.folder_open)
   val HourglassTop: ImageVector @Composable get() = vectorResource(Res.drawable.hourglass_top)
@@ -52,9 +58,11 @@ object DesktopIcons {
   val Link: ImageVector @Composable get() = vectorResource(Res.drawable.link)
   val ListAlt: ImageVector @Composable get() = vectorResource(Res.drawable.list_alt)
   val Lock: ImageVector @Composable get() = vectorResource(Res.drawable.lock)
+  val MonitorHeart: ImageVector @Composable get() = vectorResource(Res.drawable.monitor_heart)
   val OpenInNew: ImageVector @Composable get() = vectorResource(Res.drawable.open_in_new)
   val PowerSettingsNew: ImageVector @Composable get() = vectorResource(Res.drawable.power_settings_new)
   val QrCode2: ImageVector @Composable get() = vectorResource(Res.drawable.qr_code_2)
+  val Schedule: ImageVector @Composable get() = vectorResource(Res.drawable.schedule)
   val Search: ImageVector @Composable get() = vectorResource(Res.drawable.search)
   val Settings: ImageVector @Composable get() = vectorResource(Res.drawable.settings)
   val StopCircle: ImageVector @Composable get() = vectorResource(Res.drawable.stop_circle)

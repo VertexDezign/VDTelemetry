@@ -122,10 +122,10 @@ weiterhin „Nicht sicher“ — das bezieht sich auf das Zertifikat, die Verbin
 Hast du das Dashboard schon zum Startbildschirm hinzugefügt, füge es von der sicheren Adresse aus neu
 hinzu: Das alte Symbol öffnet weiterhin die normale Adresse.
 
-Die Seite **Protokoll** zeigt, wie jedes Gerät seinen Bildschirm wachhält — das gehört in jede
-Fehlermeldung:
-`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* ist der Weg
-über die normale Adresse, *screen API* der richtige.
+Die Seite **Status** listet jedes verbundene Dashboard und ob es seinen Bildschirm anhält: *Gehalten*
+ist der richtige Weg, *Video läuft* der über die normale Adresse, den nur ein iPad beachtet. Die Seite
+**Protokoll** hat dasselbe als Zeile, und die gehört in jede Fehlermeldung:
+`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`.
 
 Die Einstellung, die immer funktioniert und sich für ein Tablet in der Kabine lohnt: *Einstellungen →
 Anzeige & Helligkeit → Automatische Sperre → Nie* unter iOS, *Einstellungen → Display →
@@ -148,7 +148,8 @@ entstehen keine Kosten, denn jeder Client schreibt seine eigenen Dateien auf sei
 Lade einen Spielstand und setz dich in ein Fahrzeug. Das Dashboard sollte sich innerhalb von ein bis
 zwei Sekunden füllen.
 
-Wenn das klappt, bist du fertig — der Rest dieser Seite wird nur gebraucht, wenn etwas fehlt.
+Wenn das klappt, bist du fertig — der Rest dieser Seite wird nur gebraucht, wenn etwas fehlt. Die
+Seite **Status** im Fenster von VDTerminal zeigt die Mod als *Schreibt*, sobald Daten ankommen.
 
 ## Wenn das Dashboard leer bleibt
 
@@ -172,11 +173,12 @@ die Ursache ist.
    stillschweigend ab — eine Meldung im Spiel gibt es dafür noch nicht. Such in der `log.txt` des
    Spiels nach: `FS25_additionalInputs is required but not present`.
    Die Logdatei liegt bei den Spielständen im Ordner `FarmingSimulator2025`.
-3. **Hat VDTerminal deinen Spielordner gefunden?** Schau auf der Seite **Protokoll** nach:
+3. **Hat VDTerminal deinen Spielordner gefunden?** Das sagt die Karte *Spielordner* auf der Seite
+   **Status**, und die Karte *Mod*, ob die Mod schreibt. Auf der Seite **Protokoll** steht es so:
    ```text
    Game directory not found: C:\Users\du\Documents\My Games\FarmingSimulator2025
    ```
-   Wenn das dort steht, musst du den Ordner selbst angeben (siehe unten).
+   Ist der Ordner falsch, musst du ihn selbst angeben (siehe unten).
 
 **VDTerminal den Spielordner mitteilen**
 
@@ -233,7 +235,10 @@ Alles Weitere stellst du im Terminal selbst ein oder in
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:
   `%APPDATA%\VDTerminal\logs\vdterminal.log` unter Windows, `~/.config/VDTerminal/logs/vdterminal.log`
-  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin. Sie enthält
-  Ordnerpfade und Netzwerkadressen deines PCs, schau sie also vor dem Anhängen durch.
+  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin. Noch
+  einfacher: **Fehlerbericht speichern** auf der Seite Status packt, was VDTerminal sieht, deine
+  `settings.yml` und die neuesten Protokolldateien in ein Zip, und **Diagnose kopieren** legt den ersten
+  Teil zum Einfügen in ein Issue in die Zwischenablage. Alles davon enthält Ordnerpfade und
+  Netzwerkadressen deines PCs, schau es also vor dem Anhängen durch.
 - Einen Fehler gefunden, oder passt etwas in dieser Anleitung nicht zu dem, was du siehst? Dann
   bitte ein Issue aufmachen unter <https://github.com/VertexDezign/VDTelemetry/issues>.

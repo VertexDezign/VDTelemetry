@@ -48,8 +48,8 @@ import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.server.TerminalVersion
 import java.awt.Window
 
-/** The window's pages, in rail order. Status joins in a later phase (`desktop-plan.md`). */
-enum class Page { Connect, Logs, Settings }
+/** The window's pages, in rail order. */
+enum class Page { Connect, Status, Logs, Settings }
 
 /** The whole window: the rail on the left, the chosen page beside it. */
 @Composable
@@ -72,6 +72,7 @@ fun DesktopShell(
     Box(Modifier.weight(1f).fillMaxHeight()) {
       when (page) {
         Page.Connect -> ConnectPage(state)
+        Page.Status -> StatusPage(controller, store, parent = window)
         Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
         Page.Settings -> SettingsPage(controller, store, settingsApply, parent = window)
       }
@@ -96,6 +97,7 @@ private fun Rail(page: Page, onPage: (Page) -> Unit, state: ServerState, icon: P
       Text(strings.appName, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = VdtColors.TextDark)
     }
     NavItem(strings.navConnect, DesktopIcons.Link, selected = page == Page.Connect) { onPage(Page.Connect) }
+    NavItem(strings.navStatus, DesktopIcons.MonitorHeart, selected = page == Page.Status) { onPage(Page.Status) }
     NavItem(strings.navLogs, DesktopIcons.ListAlt, selected = page == Page.Logs) { onPage(Page.Logs) }
     NavItem(strings.navSettings, DesktopIcons.Settings, selected = page == Page.Settings) { onPage(Page.Settings) }
     Spacer(Modifier.weight(1f))
@@ -153,9 +155,9 @@ private fun ServerStatusCard(state: ServerState) {
     }
     if (state is ServerState.Running) {
       val addresses by state.server.addresses.collectAsState()
-      val dashboards by state.server.connectedDashboards.collectAsState()
+      val dashboards by state.server.dashboards.collectAsState()
       addresses?.let { Text(strings.ports(it.port, it.securePort), fontSize = 12.sp, color = VdtColors.DarkGray) }
-      Text(strings.dashboardsConnected(dashboards), fontSize = 12.sp, color = VdtColors.DarkGray)
+      Text(strings.dashboardsConnected(dashboards.size), fontSize = 12.sp, color = VdtColors.DarkGray)
     }
   }
 }
