@@ -128,4 +128,19 @@ class GameFolderStatusTest {
     val written = assertIs<GameFolderStatus.Written>(GameFolderStatus.of(root))
     assertTrue(written.ageMs < 60_000)
   }
+
+  @Test
+  fun `a rollback takes back what the Apply wrote, and only that`() {
+    val previous = StoredSettings(port = 3001, window = WindowSettings(language = "en", onClose = CloseAction.Ask))
+    val saved = previous.copy(port = 3002, window = previous.window.copy(language = "de"))
+    // While the restart ran, the close question remembered Keep running.
+    val current = saved.copy(window = saved.window.copy(onClose = CloseAction.KeepRunning))
+
+    val back = current.rolledBack(saved, previous)
+
+    assertEquals(3001, back.port)
+    assertEquals("en", back.window.language)
+    assertEquals(CloseAction.KeepRunning, back.window.onClose)
+    assertEquals(previous, saved.rolledBack(saved, previous))
+  }
 }

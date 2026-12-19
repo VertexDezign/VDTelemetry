@@ -250,6 +250,7 @@ fun ActionButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   primary: Boolean = false,
+  enabled: Boolean = true,
 ) {
   val content: @Composable () -> Unit = {
     if (icon != null) {
@@ -262,6 +263,7 @@ fun ActionButton(
     Button(
       onClick = onClick,
       modifier = modifier.height(36.dp),
+      enabled = enabled,
       shape = buttonShape,
       contentPadding = buttonPadding,
       colors = ButtonDefaults.buttonColors(containerColor = VdtColors.Green, contentColor = VdtColors.OnFill),
@@ -270,6 +272,7 @@ fun ActionButton(
     OutlinedButton(
       onClick = onClick,
       modifier = modifier.height(36.dp),
+      enabled = enabled,
       shape = buttonShape,
       contentPadding = buttonPadding,
       colors = ButtonDefaults.outlinedButtonColors(

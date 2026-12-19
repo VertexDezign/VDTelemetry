@@ -146,12 +146,19 @@ object EnglishDesktop : DesktopStrings {
   override val errorSaveFailed = "The settings could not be saved, so nothing changed; the log says why."
   override val errorInvalidFolder = "This is not a folder path"
 
-  override fun errorRestartFailed(reason: String) =
-    "The server did not start with the new settings ($reason). The previous settings were put back."
+  override fun errorRestartFailed(reason: String, savedBack: Boolean, runningAgain: Boolean) =
+    "The server did not start with the new settings ($reason). " +
+      when {
+        savedBack && runningAgain -> "The previous settings were put back."
 
-  override fun errorRestartFailedNotRestored(reason: String) =
-    "The server did not start with the new settings ($reason). It runs on the previous ones again, but " +
-      "they could not be saved back (the log says why): apply settings that work before quitting."
+        runningAgain ->
+          "It runs on the previous ones again, but they could not be saved back (the log says why): " +
+            "apply settings that work before quitting."
+
+        savedBack -> "The previous settings were put back, but it did not start with them either; the log says why."
+
+        else -> "It did not start with the previous ones either, and they could not be saved back; the log says why."
+      }
 
   override val applying = "Applying…"
   override val portMoveHelp = "Dashboards open on other devices must then be opened at the new address."

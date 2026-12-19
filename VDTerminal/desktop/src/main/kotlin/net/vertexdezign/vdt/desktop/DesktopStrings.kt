@@ -134,9 +134,8 @@ interface DesktopStrings {
   val errorSaveFailed: String
   val errorInvalidFolder: String
 
-  fun errorRestartFailed(reason: String): String
-
-  fun errorRestartFailedNotRestored(reason: String): String
+  /** A failed restart, and how far the previous settings came back: into the file, and running. */
+  fun errorRestartFailed(reason: String, savedBack: Boolean, runningAgain: Boolean): String
 
   val applying: String
   val portMoveHelp: String
