@@ -152,13 +152,23 @@ object GermanDesktop : DesktopStrings {
     "Die Einstellungen konnten nicht gespeichert werden, es hat sich also nichts geändert; das Protokoll sagt, warum."
   override val errorInvalidFolder = "Das ist kein Ordnerpfad"
 
-  override fun errorRestartFailed(reason: String) =
-    "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). Die bisherigen gelten wieder."
+  override fun errorRestartFailed(reason: String, savedBack: Boolean, runningAgain: Boolean) =
+    "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). " +
+      when {
+        savedBack && runningAgain -> "Die bisherigen gelten wieder."
 
-  override fun errorRestartFailedNotRestored(reason: String) =
-    "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). Er läuft wieder mit den " +
-      "bisherigen, aber die konnten nicht zurückgespeichert werden (das Protokoll sagt, warum): Übernimm " +
-      "funktionierende Einstellungen, bevor du beendest."
+        runningAgain ->
+          "Er läuft wieder mit den bisherigen, aber die konnten nicht zurückgespeichert werden (das " +
+            "Protokoll sagt, warum): Übernimm funktionierende Einstellungen, bevor du beendest."
+
+        savedBack ->
+          "Die bisherigen sind wieder gespeichert, aber auch mit ihnen ist er nicht gestartet; das Protokoll " +
+            "sagt, warum."
+
+        else ->
+          "Auch mit den bisherigen ist er nicht gestartet, und sie konnten nicht zurückgespeichert werden; " +
+            "das Protokoll sagt, warum."
+      }
 
   override val applying = "Wird übernommen…"
   override val portMoveHelp = "Auf anderen Geräten geöffnete Dashboards musst du danach unter der neuen Adresse öffnen."

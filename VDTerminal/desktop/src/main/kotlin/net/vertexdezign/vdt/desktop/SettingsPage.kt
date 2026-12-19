@@ -103,6 +103,9 @@ fun SettingsPage(
   // Reset by every Apply that took, too: one that saved what was already there (`3001 ` for 3001)
   // changes neither settings flow, and would otherwise leave its form showing as unapplied.
   var form by remember(base, apply.applied) { mutableStateOf(apply.retry ?: base) }
+  // The form is still while an Apply runs: the baseline moves under it twice (the save, then the
+  // restart), and every move resets it — an edit made meanwhile would vanish without being applied.
+  val idle = !apply.applying
 
   val errors = form.errors()
   val probed = remember { Config.probedGameDir() }
@@ -123,7 +126,7 @@ fun SettingsPage(
     ) {
       PageHeading(strings.settingsTitle, strings.settingsIntro)
 
-      GameSection(form, locks, errors, parent, onFolder = { form = form.copy(gameDir = it) })
+      GameSection(form, locks, errors, parent, idle, onFolder = { if (!apply.applying) form = form.copy(gameDir = it) })
 
       Card(Modifier.fillMaxWidth()) {
         Caption(strings.sectionNetwork)
@@ -136,7 +139,7 @@ fun SettingsPage(
             TextInput(
               value = form.port,
               onValue = { form = form.copy(port = it) },
-              enabled = locks.port == null,
+              enabled = locks.port == null && idle,
               error = (FormError.InvalidPort in errors).then(strings.errorInvalidPort),
             )
             locks.port?.let { LockNote(it) }
@@ -149,13 +152,13 @@ fun SettingsPage(
               onChange = { form = form.copy(httpsEnabled = it) },
               label = strings.secureAddress,
               help = strings.secureAddressHelp,
-              enabled = locks.httpsPort == null,
+              enabled = locks.httpsPort == null && idle,
             )
             FieldLabel(strings.securePort, strings.restartsServer)
             TextInput(
               value = form.httpsPort,
               onValue = { form = form.copy(httpsPort = it) },
-              enabled = locks.httpsPort == null && form.httpsEnabled,
+              enabled = locks.httpsPort == null && form.httpsEnabled && idle,
               error =
               when {
                 FormError.InvalidSecurePort in errors -> strings.errorInvalidPort
@@ -176,12 +179,14 @@ fun SettingsPage(
             options = listOf(null to strings.languageSystem, "en" to "English", "de" to "Deutsch"),
             selected = form.language,
             onSelect = { form = form.copy(language = it) },
+            enabled = idle,
           )
           LabeledCheckbox(
             checked = form.startMinimized,
             onChange = { form = form.copy(startMinimized = it) },
             label = strings.startMinimized,
             help = strings.startMinimizedHelp,
+            enabled = idle,
           )
           FieldLabel(strings.whenClosed)
           Segmented(
@@ -193,13 +198,14 @@ fun SettingsPage(
             ),
             selected = form.onClose,
             onSelect = { form = form.copy(onClose = it) },
+            enabled = idle,
           )
           LabeledCheckbox(
             checked = form.updateCheck,
             onChange = { form = form.copy(updateCheck = it) },
             label = strings.updateCheck,
             help = strings.updateCheckHelp,
-            enabled = locks.updateCheck == null,
+            enabled = locks.updateCheck == null && idle,
           )
           locks.updateCheck?.let { LockNote(it) }
         }
@@ -210,7 +216,7 @@ fun SettingsPage(
             options = listOf("DEBUG" to strings.logDebug, "INFO" to strings.logInfo, "WARN" to strings.logWarn),
             selected = form.logLevel,
             onSelect = { form = form.copy(logLevel = it) },
-            enabled = locks.logLevel == null,
+            enabled = locks.logLevel == null && idle,
           )
           Help(strings.logDetailHelp)
           locks.logLevel?.let { LockNote(it) }
@@ -238,8 +244,8 @@ fun SettingsPage(
         val previousServer = effective
         val saved = attempt.toStored(previous, locks, probed)
         val target = next
-        apply.run(attempt) { onRollback ->
-          applySettings(controller, store, saved, previous, target, previousServer, onRollback)
+        apply.run(attempt) { keepAttempt ->
+          applySettings(controller, store, saved, previous, target, previousServer, keepAttempt)
         }
       },
     )
@@ -266,8 +272,11 @@ class SettingsApply(private val scope: CoroutineScope) {
   var applied by mutableIntStateOf(0)
     private set
 
-  /** Runs [work] to the end even when the page goes away; it calls its argument when it rolls back. */
-  fun run(attempt: SettingsForm, work: suspend (onRollback: () -> Unit) -> ApplyProblem?) {
+  /**
+   * Runs [work] to the end even when the page goes away. It calls its argument when [attempt] did not
+   * take and should be offered again.
+   */
+  fun run(attempt: SettingsForm, work: suspend (keepAttempt: () -> Unit) -> ApplyProblem?) {
     applying = true
     problem = null
     scope.launch {
@@ -293,11 +302,12 @@ sealed interface ApplyProblem {
   data object NotSaved : ApplyProblem
 
   /**
-   * The new server did not start ([reason]); the previous one runs again. [restored] says whether the
-   * previous settings could be written back too — when not, the file still holds the attempt, and the
-   * next start would try it again.
+   * The new server did not start ([reason]), and the previous settings were put back: in the file when
+   * [savedBack] (else it still holds the attempt, which the next start would try again), and running
+   * when [runningAgain] (else the old port was taken meanwhile, say).
    */
-  data class NotStarted(val reason: String, val restored: Boolean = true) : ApplyProblem
+  data class NotStarted(val reason: String, val savedBack: Boolean = true, val runningAgain: Boolean = true) :
+    ApplyProblem
 }
 
 /**
@@ -312,18 +322,27 @@ private suspend fun applySettings(
   previous: StoredSettings,
   target: ServerSettings?,
   previousServer: ServerSettings,
-  onRollback: () -> Unit,
+  keepAttempt: () -> Unit,
 ): ApplyProblem? {
-  if (!store.save(saved)) return ApplyProblem.NotSaved
+  if (!store.save(saved)) {
+    keepAttempt()
+    return ApplyProblem.NotSaved
+  }
   LogLevels.apply(saved.logLevel)
   if (target == null || target == previousServer) return null
   val result = controller.restartAndWait(target)
   if (result is ServerState.Running) return null
-  onRollback()
-  val restored = store.save(previous)
-  LogLevels.apply(previous.logLevel)
-  controller.restartAndWait(previousServer)
-  return ApplyProblem.NotStarted((result as? ServerState.Failed)?.reason ?: result.toString(), restored)
+  keepAttempt()
+  // Only what this Apply changed goes back: a close choice remembered while the restart ran stays.
+  val restored = store.update { current -> current.rolledBack(saved, previous) }
+  val current = store.stored.value
+  LogLevels.apply(current.logLevel)
+  val runningAgain = controller.restartAndWait(previousServer) is ServerState.Running
+  return ApplyProblem.NotStarted(
+    reason = (result as? ServerState.Failed)?.reason ?: result.toString(),
+    savedBack = restored,
+    runningAgain = runningAgain,
+  )
 }
 
 /** How many fields [form] changed from [base]. */
@@ -347,6 +366,7 @@ private fun GameSection(
   locks: Locks,
   errors: Set<FormError>,
   parent: Window?,
+  editable: Boolean,
   onFolder: (String) -> Unit,
 ) {
   val strings = LocalDesktopStrings.current
@@ -369,7 +389,7 @@ private fun GameSection(
       TextInput(
         value = form.gameDir,
         onValue = onFolder,
-        enabled = locks.gameDir == null,
+        enabled = locks.gameDir == null && editable,
         mono = true,
         error =
         when {
@@ -395,6 +415,7 @@ private fun GameSection(
             }
           },
           modifier = Modifier.padding(top = 2.dp),
+          enabled = editable,
         )
       }
     }
@@ -497,11 +518,7 @@ private fun ApplyBar(
           StatusLine(
             DesktopIcons.ErrorOutline,
             VdtColors.Red,
-            if (problem.restored) {
-              strings.errorRestartFailed(problem.reason)
-            } else {
-              strings.errorRestartFailedNotRestored(problem.reason)
-            },
+            strings.errorRestartFailed(problem.reason, problem.savedBack, problem.runningAgain),
           )
 
         changes > 0 -> {

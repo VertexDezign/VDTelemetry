@@ -144,9 +144,10 @@ fun ApplicationScope.DesktopApp(
               scope.launch {
                 val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
                 checking = false
-                // Read again: the choice may have been set back to Ask while the check ran.
+                // Read again: the choice may have changed in the Settings while the check ran.
                 val decided = stored.window.onClose == CloseAction.KeepRunning || asked
                 when {
+                  stored.window.onClose == CloseAction.Quit -> onQuit()
                   !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
                   decided -> visible = false
                   else -> question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray

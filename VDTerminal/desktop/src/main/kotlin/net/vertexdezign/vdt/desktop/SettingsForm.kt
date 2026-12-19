@@ -190,3 +190,26 @@ sealed interface GameFolderStatus {
     }.getOrDefault(Missing)
   }
 }
+
+/**
+ * These settings with what an Apply wrote ([saved]) taken back to what was there before it
+ * ([previous]) — field by field, so a field saved since by something else (the close question's
+ * "Remember my choice") keeps its newer value instead of being rolled back with the rest.
+ */
+fun StoredSettings.rolledBack(saved: StoredSettings, previous: StoredSettings): StoredSettings {
+  fun <T> back(now: T, wrote: T, before: T): T = if (now == wrote) before else now
+  // copy(), not a constructor: a field added later is kept rather than silently reset.
+  return copy(
+    gameDir = back(gameDir, saved.gameDir, previous.gameDir),
+    port = back(port, saved.port, previous.port),
+    httpsPort = back(httpsPort, saved.httpsPort, previous.httpsPort),
+    updateCheck = back(updateCheck, saved.updateCheck, previous.updateCheck),
+    logLevel = back(logLevel, saved.logLevel, previous.logLevel),
+    window =
+    window.copy(
+      language = back(window.language, saved.window.language, previous.window.language),
+      startMinimized = back(window.startMinimized, saved.window.startMinimized, previous.window.startMinimized),
+      onClose = back(window.onClose, saved.window.onClose, previous.window.onClose),
+    ),
+  )
+}
