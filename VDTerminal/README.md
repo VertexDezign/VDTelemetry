@@ -12,6 +12,12 @@ project (it replaced an earlier React/Vite + Go stack, which is no longer in thi
   planes exist is discovered, not hardcoded), and serves the built web app. It also **derives** one
   ground layer of its own — see below.
 - **`app`** (Compose Multiplatform, `wasmJs`) — the dashboard UI.
+- **`desktop`** (Compose for Desktop, JVM) — the program players download: the `server` running
+  in-process behind a small window (where to connect, with a QR code for the tablet; the log) and a
+  tray icon that keeps it running with the window closed. Without a display it runs as the headless
+  server. Issue #225; `desktop-plan.md` has what is still to come.
+- **`ui-core`** (KMP: `jvm` + `wasmJs`) — what `app` and `desktop` share: the palette
+  (`VdtColors`, light and dark), so both obey the same design rules.
 
 ## What it shows
 
@@ -82,6 +88,13 @@ Two processes, mirroring the old Vite setup:
 
 Then open <http://localhost:8080>. Editing `vdTelemetry.json` updates the dashboard live.
 
+The desktop app runs the server itself, so it takes the place of step 1 (the same environment
+variables apply; only one of the two can hold port 3001):
+
+```bash
+./gradlew :desktop:run
+```
+
 ## Configuration (environment variables)
 
 | Variable            | Default                                                             | Meaning                                                                                                                                    |
@@ -123,16 +136,16 @@ VDT_FILE=/path/to/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json server
 `:server:installDist` builds the production wasm bundle and embeds it in the server's resources,
 so the one server process serves both the dashboard (`/`) and the API/WebSocket. Open
 <http://localhost:3001> on any device on the LAN. (`distZip`/`distTar` produce the same as a
-portable archive.)
+portable archive — the headless, bring-your-own-JDK download.)
 
 ## Release packaging
 
-All three of those need a JDK on the machine, which a Farming Simulator player has no reason to
-have. `packageRelease` wraps the same `installDist` tree with a JRE via **jpackage**, so the
-published download is "unzip and run":
+A JDK on the machine is the one thing a Farming Simulator player has no reason to have.
+`:desktop:packageRelease` wraps the desktop app (and with it the server) with a JRE via
+**jpackage**, so the published download is "unzip and run":
 
 ```bash
-./gradlew :server:packageRelease     # -> server/build/release/VDTerminal-<version>-<os>-x64.(zip|tar.gz)
+./gradlew :desktop:packageRelease    # -> desktop/build/release/VDTerminal-<version>-<os>-x64.(zip|tar.gz)
 ```
 
 jpackage cannot cross-compile: the image is for whatever OS built it, which is why
@@ -146,9 +159,23 @@ single PR comment — so a bug's reporter can try the fix on their own machine b
 downloads need a GitHub login and expire after 14 days; a PR from a fork gets the build but no
 comment, since its token cannot write one.
 
+What the desktop build does that a plain `installDist` would not, and why:
+
+- **Its own staging of the classpath** (`jpackageInput`): library jars are prefixed with their
+  group, because Compose ships two different jars under one file name
+  (`runtime-saveable-desktop-1.13.0.jar`, from androidx and from JetBrains), and a `lib/` folder
+  can only hold one. The application plugin's own distributions are switched off for the same reason.
+- **One platform's renderer**: `currentOs` brings skiko's native library for six platforms; the
+  build swaps in the one for the OS it packages on, which takes about 70 MB off the download.
+- **Material Symbols as vector resources** (`DesktopIcons.kt`, `composeResources/drawable/`) instead
+  of a Material Icons dependency: both artifacts stopped at 1.7.3 and are no longer released with
+  Compose, and Extended is a 38 MB jar of several thousand icons.
+- **The launcher icon** is the mod's `icon_vdTelemetry.png`, scaled into an `.ico` for Windows by
+  the `launcherIcons` task.
+
 Two things the release path pins that a dev build otherwise wouldn't:
 
-- **JVM target 25 and `-Xjdk-release=25`**, in `shared` and `server` alike. Both halves are needed
+- **JVM target 25 and `-Xjdk-release=25`**, in every JVM module alike. Both halves are needed
   for "JDK 25+" to be true of what a developer on 26 produces: the target alone stamps the class
   file 25 while still letting a JDK 26 API link into it, and that failure would land on a user's
   machine rather than in CI. jpackage bundles the JDK it runs from, so the release workflow's `25`

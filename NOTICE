@@ -33,6 +33,16 @@ DSEG (DSEG7 Classic, DSEG14 Classic)
   project's own source. Note the Reserved Font Name: a modified version of the
   font may not be distributed under the "DSEG" name.
 
+Material Symbols (the desktop app's icons)
+  Copyright Google LLC.
+  Licensed under the Apache License, Version 2.0.
+  Full text: VDTerminal/licenses/MaterialSymbols-Apache-2.0.txt
+  https://github.com/google/material-design-icons
+
+  The vector drawables in VDTerminal/desktop/src/main/composeResources/drawable/
+  are Material Symbols Outlined, unmodified apart from two Android references
+  replaced so they load outside Android (the theme tint, the fill colour). Bundled with the desktop app and redistributed in the release archives.
+
 NoSleep.js (the keep-awake clips)
   Copyright (c) Rich Tibbett
   Licensed under the MIT License.

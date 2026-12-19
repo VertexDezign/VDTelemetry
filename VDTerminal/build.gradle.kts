@@ -33,9 +33,9 @@ allprojects {
 
   apply(plugin = "com.diffplug.spotless")
 
-  // Only the `app` module holds Compose UI, where the compose ruleset's
-  // `compose:function-naming` replaces the standard `function-naming` rule.
-  val isComposeModule = path == ":app"
+  // The modules holding Compose UI, where the compose ruleset's `compose:function-naming` replaces the
+  // standard `function-naming` rule: the dashboard, the desktop window, and the palette they share.
+  val isComposeModule = path in setOf(":app", ":desktop", ":ui-core")
 
   configure<SpotlessExtension> {
     kotlin {
@@ -59,9 +59,10 @@ allprojects {
             // screen navigation, which user-placed widgets have no call chain to reach (Navigator.kt);
             // and which placed tile is rendering, which only the few widgets holding view state of
             // their own ever read, so it isn't worth a parameter on every widget (widgets/WidgetSettings.kt);
-            // and the light/dark palette every colour is read from (theme/Theme.kt).
+            // the light/dark palette every colour is read from (theme/Theme.kt); and the desktop
+            // window's word catalogue, the counterpart of the dashboard's LocalStrings.
             "compose_allowed_composition_locals" to
-              "LocalVdtStore,LocalNavigator,LocalWidgetInstance,LocalVdtPalette,LocalStrings",
+              "LocalVdtStore,LocalNavigator,LocalWidgetInstance,LocalVdtPalette,LocalStrings,LocalDesktopStrings",
           ),
         )
       }
