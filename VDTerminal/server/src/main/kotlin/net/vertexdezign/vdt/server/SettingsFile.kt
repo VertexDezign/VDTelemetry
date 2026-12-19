@@ -64,8 +64,9 @@ enum class CloseAction {
  *
  * Reading never fails the start: a missing file is the defaults, and one that doesn't parse is
  * logged and set aside as `settings.yml.broken` — kept for whoever wants to see what went wrong, but
- * not read again and not overwritten by the next save. Unknown keys are skipped, so a file from a
- * newer version still loads.
+ * not read again and not overwritten by the next save. When it can't be moved (a folder that can be
+ * read but not written), saves are refused until it can: the next save tries again first. Unknown keys
+ * are skipped, so a file from a newer version still loads.
  */
 object SettingsFile {
   private val log = LoggerFactory.getLogger(SettingsFile::class.java)
@@ -89,6 +90,10 @@ object SettingsFile {
 
   fun path(dataDir: Path): Path = dataDir.resolve(FILE_NAME)
 
+  // Unreadable files that could not be set aside: the only copy of what someone wrote, so a save must
+  // not replace them until they are moved.
+  private val unpreserved: MutableSet<Path> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
   fun read(dataDir: Path): StoredSettings {
     val file = path(dataDir)
     if (!file.exists()) return StoredSettings()
@@ -97,7 +102,7 @@ object SettingsFile {
       if (text.isBlank()) StoredSettings() else yaml.decodeFromString(StoredSettings.serializer(), text)
     } catch (e: Exception) {
       log.warn("{} could not be read ({}); using the defaults", file, e.message)
-      setAside(file)
+      if (!setAside(file)) unpreserved.add(file.toAbsolutePath())
       StoredSettings()
     }
   }
@@ -105,24 +110,32 @@ object SettingsFile {
   /**
    * Moves an unreadable file out of the way, so the next save cannot overwrite the only copy of what
    * someone wrote: to `settings.yml.broken`, or — when that name is taken by something that can't be
-   * replaced, a folder say — to one with the time in it.
+   * replaced, a folder say — to one with the time in it. False when neither move worked.
    */
-  private fun setAside(file: Path) {
+  private fun setAside(file: Path): Boolean {
     val names = listOf("$FILE_NAME.broken", "$FILE_NAME.broken-${System.currentTimeMillis()}")
     for (name in names) {
       val target = file.resolveSibling(name)
       if (runCatching { Files.move(file, target, StandardCopyOption.REPLACE_EXISTING) }.isSuccess) {
         log.warn("Kept it as {}", target)
-        return
+        return true
       }
     }
-    log.error("Could not set {} aside; it stays where it is, and the next save will replace it", file)
+    log.error("Could not set {} aside; it stays where it is, and settings are not saved over it", file)
+    return false
   }
 
   /** Writes [settings] whole, through a temporary file, so a crash mid-write leaves the old one. */
   fun write(dataDir: Path, settings: StoredSettings) {
     dataDir.createDirectories()
     val file = path(dataDir)
+    val key = file.toAbsolutePath()
+    if (key in unpreserved) {
+      if (file.exists() && !setAside(file)) {
+        throw java.io.IOException("$file could not be read nor set aside; not replacing the only copy of it")
+      }
+      unpreserved.remove(key)
+    }
     val tmp = file.resolveSibling("$FILE_NAME.tmp")
     tmp.writeText(HEADER + yaml.encodeToString(StoredSettings.serializer(), settings) + "\n")
     Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

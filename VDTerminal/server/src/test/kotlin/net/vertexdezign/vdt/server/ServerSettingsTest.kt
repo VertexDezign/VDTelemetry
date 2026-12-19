@@ -1,8 +1,11 @@
 package net.vertexdezign.vdt.server
 
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.Path
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.getPosixFilePermissions
 import kotlin.io.path.readText
+import kotlin.io.path.setPosixFilePermissions
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -139,5 +142,28 @@ class SettingsFileTest {
     val kept = dir.toFile().listFiles().orEmpty().filter { it.name.startsWith("settings.yml.broken-") }
     assertEquals(1, kept.size)
     assertEquals("port: [not, a, number\n", kept.single().readText())
+  }
+
+  /**
+   * A broken file in a folder that could not be written when it was read is not saved over later: the
+   * save sets it aside first. (POSIX only — the folder is made read-only through its permissions.)
+   */
+  @Test
+  fun aBrokenFileThatCouldNotBeSetAsideIsKeptByTheNextSave() {
+    val dir = createTempDirectory("vdt-settings")
+    if (!dir.fileSystem.supportedFileAttributeViews().contains("posix")) return
+    SettingsFile.path(dir).writeText("port: [not, a, number\n")
+    val writable = dir.getPosixFilePermissions()
+    dir.setPosixFilePermissions(PosixFilePermissions.fromString("r-xr-xr-x"))
+    try {
+      assertEquals(StoredSettings(), SettingsFile.read(dir))
+    } finally {
+      dir.setPosixFilePermissions(writable)
+    }
+
+    SettingsFile.write(dir, StoredSettings(port = 3002))
+
+    assertEquals("port: [not, a, number\n", dir.resolve("settings.yml.broken").readText())
+    assertEquals(3002, SettingsFile.read(dir).port)
   }
 }

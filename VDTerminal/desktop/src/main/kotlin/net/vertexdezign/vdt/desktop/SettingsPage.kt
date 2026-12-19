@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,7 +51,9 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,18 +88,21 @@ private const val FOLDER_RECHECK_MS = 2000L
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Window?, modifier: Modifier = Modifier) {
+fun SettingsPage(
+  controller: ServerController,
+  store: SettingsStore,
+  apply: SettingsApply,
+  parent: Window?,
+  modifier: Modifier = Modifier,
+) {
   val strings = LocalDesktopStrings.current
   val stored by store.stored.collectAsState()
   val effective by controller.settings.collectAsState()
   val locks = remember { Locks.from() }
-  val scope = rememberCoroutineScope()
   val base = remember(stored, effective) { SettingsForm.of(stored, effective) }
-  // An attempt that was rolled back: the form shows it again instead of the restored baseline.
-  var retry by remember { mutableStateOf<SettingsForm?>(null) }
-  var form by remember(base) { mutableStateOf(retry ?: base) }
-  var problem by remember { mutableStateOf<ApplyProblem?>(null) }
-  var applying by remember { mutableStateOf(false) }
+  // Reset by every Apply that took, too: one that saved what was already there (`3001 ` for 3001)
+  // changes neither settings flow, and would otherwise leave its form showing as unapplied.
+  var form by remember(base, apply.applied) { mutableStateOf(apply.retry ?: base) }
 
   val errors = form.errors()
   val probed = remember { Config.probedGameDir() }
@@ -220,12 +226,11 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Win
       changes = changes,
       blocked = errors.isNotEmpty(),
       restart = restart,
-      problem = problem,
-      applying = applying,
+      problem = apply.problem,
+      applying = apply.applying,
       onDiscard = {
-        retry = null
+        apply.discard()
         form = base
-        problem = null
       },
       onApply = {
         val attempt = form
@@ -233,19 +238,53 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Win
         val previousServer = effective
         val saved = attempt.toStored(previous, locks, probed)
         val target = next
-        applying = true
-        problem = null
-        scope.launch {
-          problem =
-            applySettings(controller, store, saved, previous, target, previousServer) {
-              // Shown again once the restored baseline arrives.
-              retry = attempt
-            }
-          if (problem == null) retry = null
-          applying = false
+        apply.run(attempt) { onRollback ->
+          applySettings(controller, store, saved, previous, target, previousServer, onRollback)
         }
       },
     )
+  }
+}
+
+/**
+ * An Apply under way, and how the last one ended. Held by the window rather than the Settings page:
+ * a page left during a restart is disposed with its coroutine scope, and the rollback after a failed
+ * start must not be cancelled with it, nor its outcome forgotten.
+ */
+class SettingsApply(private val scope: CoroutineScope) {
+  var applying by mutableStateOf(false)
+    private set
+
+  var problem by mutableStateOf<ApplyProblem?>(null)
+    private set
+
+  /** An attempt that was rolled back: the form shows it again instead of the restored baseline. */
+  var retry by mutableStateOf<SettingsForm?>(null)
+    private set
+
+  /** How many Applies took; the page resets its form on each. */
+  var applied by mutableIntStateOf(0)
+    private set
+
+  /** Runs [work] to the end even when the page goes away; it calls its argument when it rolls back. */
+  fun run(attempt: SettingsForm, work: suspend (onRollback: () -> Unit) -> ApplyProblem?) {
+    applying = true
+    problem = null
+    scope.launch {
+      // Shown again once the restored baseline arrives.
+      val outcome = withContext(NonCancellable) { work { retry = attempt } }
+      problem = outcome
+      if (outcome == null) {
+        retry = null
+        applied++
+      }
+      applying = false
+    }
+  }
+
+  fun discard() {
+    retry = null
+    problem = null
   }
 }
 
@@ -253,8 +292,12 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Win
 sealed interface ApplyProblem {
   data object NotSaved : ApplyProblem
 
-  /** The new server did not start ([reason]); the previous settings were put back. */
-  data class NotStarted(val reason: String) : ApplyProblem
+  /**
+   * The new server did not start ([reason]); the previous one runs again. [restored] says whether the
+   * previous settings could be written back too — when not, the file still holds the attempt, and the
+   * next start would try it again.
+   */
+  data class NotStarted(val reason: String, val restored: Boolean = true) : ApplyProblem
 }
 
 /**
@@ -277,10 +320,10 @@ private suspend fun applySettings(
   val result = controller.restartAndWait(target)
   if (result is ServerState.Running) return null
   onRollback()
-  store.save(previous)
+  val restored = store.save(previous)
   LogLevels.apply(previous.logLevel)
   controller.restartAndWait(previousServer)
-  return ApplyProblem.NotStarted((result as? ServerState.Failed)?.reason ?: result.toString())
+  return ApplyProblem.NotStarted((result as? ServerState.Failed)?.reason ?: result.toString(), restored)
 }
 
 /** How many fields [form] changed from [base]. */
@@ -451,7 +494,15 @@ private fun ApplyBar(
         )
 
         problem is ApplyProblem.NotStarted ->
-          StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, strings.errorRestartFailed(problem.reason))
+          StatusLine(
+            DesktopIcons.ErrorOutline,
+            VdtColors.Red,
+            if (problem.restored) {
+              strings.errorRestartFailed(problem.reason)
+            } else {
+              strings.errorRestartFailedNotRestored(problem.reason)
+            },
+          )
 
         changes > 0 -> {
           Text(
