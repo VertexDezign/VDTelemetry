@@ -32,6 +32,9 @@ dependencies {
   // so the icon never appeared there. Nucleus registers a StatusNotifierItem with a DBusMenu, and
   // falls back to XEmbed itself. Its JNI library is in the jar; on Linux it needs libsystemd.
   implementation(libs.nucleus.tray)
+  // The folder chooser: the desktop's own, through the XDG portal on Linux (Swing's chooser, opened
+  // from Compose, stayed invisible on Hyprland while holding the keyboard) and native on Windows.
+  implementation(libs.filekit.dialogs)
 
   testImplementation(kotlin("test"))
 }

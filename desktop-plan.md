@@ -92,8 +92,9 @@ One per phase, stacked: `vdtelemetry-225-server-refactor` (phase 1 plus the serv
 
 ## Not yet seen (phase 3)
 
-- The Settings page: the folder field's status line as you type, Browse… (Swing's chooser — on
-  Wayland it runs under XWayland), the candidate list, ports and the secure-port switch, a locked
+- The Settings page: the folder field's status line as you type, Browse… (FileKit: the XDG portal's
+  chooser on Linux, native on Windows; Swing's `JFileChooser` stayed invisible on Hyprland while
+  holding the keyboard, and logged nothing), the candidate list, ports and the secure-port switch, a locked
   field (start with e.g. `VDT_PORT` set), Discard, and the Apply button saying when it restarts.
 - Apply: the server restarts (the rail's status card goes Starting → Running), dashboards reconnect;
   language switches at once; log detail changes the Logs page's output without a restart.

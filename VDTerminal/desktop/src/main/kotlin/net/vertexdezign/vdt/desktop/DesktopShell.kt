@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.server.TerminalVersion
+import java.awt.Window
 
 /** The window's pages, in rail order. Status joins in a later phase (`desktop-plan.md`). */
 enum class Page { Connect, Logs, Settings }
@@ -56,6 +57,7 @@ fun DesktopShell(
   store: SettingsStore,
   log: LogBuffer,
   icon: Painter,
+  window: Window?,
   onQuit: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -67,7 +69,7 @@ fun DesktopShell(
       when (page) {
         Page.Connect -> ConnectPage(state)
         Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
-        Page.Settings -> SettingsPage(controller, store)
+        Page.Settings -> SettingsPage(controller, store, parent = window)
       }
     }
   }
