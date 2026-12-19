@@ -35,9 +35,9 @@ setup:
     - heading: Install the mods
       text: Put `FS25_vdTelemetry` and [FS25_additionalInputs](https://github.com/VertexDezign/AdditionalInputs/releases) (1.2 or newer) into your mods folder and enable both.
     - heading: Start VDTerminal
-      text: Download VDTerminal for Windows or Linux and start it on the PC the game runs on. Nothing to install - Java is included.
+      text: Download VDTerminal for Windows or Linux and start it on the PC the game runs on. Nothing to install - Java is included. Its window has the settings; closed, it keeps running in the tray.
     - heading: Open the dashboard
-      text: "Open the address it shows in any browser: on this PC, or on a tablet or phone in the same network."
+      text: "Open the address its window shows in any browser on this PC, or scan its QR code with a tablet or phone in the same network."
   outro: The [setup guide](setup.en.md) walks through every step, with what to check when something does not show up.
 
 mods:

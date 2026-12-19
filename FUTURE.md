@@ -33,6 +33,10 @@ Retired plans, if the full reasoning is wanted (`git show <sha>:<file>`):
 | `mission-plan.md`      | `91e9fca` (2026-08-06)                             | issue #17 — contracts                           |
 | `split-layout-plan.md` | `9798758` (2026-09-26)                             | pages as split trees instead of a cell grid     |
 | `baler-plan.md`        | `b925d2a` (2026-09-29)                             | the baler and bale-wrapper ISOBUS screen        |
+| `desktop-plan.md`      | the parent of its removal (2026-12-19)¹            | issue #225 — the desktop app around the server  |
+
+¹ The stacked pull requests of #225 were rebased while in review, so no hash is given:
+`git log --diff-filter=D -- desktop-plan.md` finds the commit that removed it.
 
 Still live: **`isobus-plan.md`** (issue #58). Its mod side is built; its app side is not, so the plan stays as the
 working spec. It is indexed below rather than duplicated.
@@ -667,6 +671,27 @@ choice rather than by blocker:
   selection the state module streams. Single selection — what a plain click in its HUD does — is built.
 - **The mode command counts from the last synced mode.** Two mode taps on a multiplayer client faster than the
   server's answer can overshoot; the panel shows the server's mode, so a third tap corrects it.
+
+## The desktop app (#225), what it left
+
+Built: the server as a start/stop-able `VdtServer`, the `:desktop` window (Connect, Status, Logs, Settings) with its
+Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the update notice. Seen on CachyOS / Hyprland
+(2026-12-16) up to the Connect and Logs pages, the tray and the close question; the rest is unit-tested only.
+
+- **Screenshots of the window** for the project page and the setup guides — the page shows the dashboard only, and the
+  guides describe the window in words.
+- **Not seen anywhere yet:** the Settings page (Browse through the XDG portal, a field locked by `VDT_PORT`, Apply going
+  Starting → Running with dashboards reconnecting, a failed Apply rolling back, "Start in the tray", setting the close
+  choice back to Ask, a broken `settings.yml` set aside); the Status page with a game running (channels going
+  Live/Quiet, a format mismatch, a tablet on the secure and on the plain address, a refused wake lock) and Save bug
+  report; the update banner, the rail's link and the tray entry against a real newer release.
+- **Not seen on Windows, KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question
+  without a tray, a second start bringing the window forward, and the packaged Windows image (`--icon`, no console
+  window, the `.ico` sizes).
+- **An OS notification for a new release.** Nucleus' tray has none, so the update shows in the window and the tray menu
+  only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
+  left open.
+- **A macOS app.** The portable `distZip` runs there headless; a packaged app with a tray was kept out of #225.
 
 ## Languages (#132), what it left
 

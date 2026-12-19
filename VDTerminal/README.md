@@ -15,7 +15,7 @@ project (it replaced an earlier React/Vite + Go stack, which is no longer in thi
 - **`desktop`** (Compose for Desktop, JVM) — the program players download: the `server` running
   in-process behind a small window (where to connect, with a QR code for the tablet; the log) and a
   tray icon that keeps it running with the window closed. Without a display it runs as the headless
-  server. Issue #225; `desktop-plan.md` has what is still to come.
+  server. Issue #225; `FUTURE.md` has what it left.
 - **`ui-core`** (KMP: `jvm` + `wasmJs`) — what `app` and `desktop` share: the palette
   (`VdtColors`, light and dark), so both obey the same design rules.
 
@@ -202,9 +202,10 @@ Two things the release path pins that a dev build otherwise wouldn't:
 
 A release build asks GitHub's API for the repository's releases at startup and once a day
 (`UpdateChecker.kt`; public repo, so no token, and well inside the anonymous 60 requests an hour). A
-newer one is logged with its link and reaches the app as `ServerMessage.Update`, which raises an
-Info-level **UPDATE AVAILABLE** shell alert beside MOD/TERMINAL OUTDATED — not chimed, and keyed by
-the release, so the next one raises again. A beta is told of newer betas and releases, a release only
+newer one is logged with its link and published as `VdtServer.update`, which the desktop window shows
+as a banner above every page (until "Later", per release), a link beside the version in the rail and
+a tray menu entry. The dashboard does not hear of it: the window is where an update is installed
+from, and a tablet in the cab cannot act on it. A beta is told of newer betas and releases, a release only
 of releases. A dev build (`0.0.0-dev`, `…-dev.N`, or no manifest at all under `:server:run`) never
 checks, and any failure is a debug line: no network must not mean a complaint in the console. Only
 the terminal is checked — the mod updates through ModHub, and a mismatch between the two is the

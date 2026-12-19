@@ -10,13 +10,20 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import net.vertexdezign.vdt.UpdateCheck
 import org.slf4j.LoggerFactory
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+
+/**
+ * What the update check found: this terminal's [current] version and, when GitHub has a newer
+ * release this terminal should move to, that one's [latest] tag and the [url] of its release page.
+ * [latest] null means up to date. Shown by the desktop window and logged by the headless server; the
+ * dashboard no longer hears of it, since the window is the one place an update is installed from.
+ */
+data class UpdateCheck(val current: String, val latest: String? = null, val url: String? = null)
 
 /**
  * Asks GitHub whether a newer VDTerminal has been released.

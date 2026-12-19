@@ -214,9 +214,10 @@ Everything else is tuned from the terminal itself or from
   format it expects, and says which of the two to update when they don't match. Mod updates reach
   ModHub a little after the terminal's release, so a new terminal can be ahead of your mod for a
   few days.
-- **"UPDATE AVAILABLE"?** VDTerminal looks at GitHub once at startup and once a day for a newer
-  release, and the **Logs** page shows the download link when there is one. A beta hears about new betas
-  too; a full release only about full releases. The look shows GitHub your PC's address; to switch
+- **Updates:** VDTerminal looks at GitHub once at startup and once a day for a newer release. When
+  there is one, its window says so above every page, with a button to the download, and its tray menu
+  gets a **Get VDTerminal …** entry. A beta hears about new betas too; a full release only about full
+  releases. The look shows GitHub your PC's address; to switch
   it off, untick **Check GitHub for updates** in VDTerminal's Settings and press **Apply and restart
   server**.
 - **Multiplayer:** the telemetry is written on your own PC, so each player who wants a dashboard

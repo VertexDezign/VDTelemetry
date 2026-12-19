@@ -230,9 +230,10 @@ Alles Weitere stellst du im Terminal selbst ein oder in
   schreibt, das es erwartet, und sagt dir bei einem Unterschied, welches von beiden du aktualisieren
   musst. Updates der Mod erscheinen auf dem ModHub etwas nach dem Terminal, ein neues Terminal kann
   deiner Mod also ein paar Tage voraus sein.
-- **„UPDATE VERFÜGBAR"?** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer
-  neueren Version und zeigt auf der Seite **Protokoll** den Download-Link, wenn es eine gibt. Eine Beta erfährt
-  auch von neuen Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
+- **Updates:** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer neueren
+  Version. Gibt es eine, sagt das Fenster es über jeder Seite, mit einem Knopf zum Download, und das
+  Menü des Tray-Symbols bekommt einen Eintrag **VDTerminal … holen**. Eine Beta erfährt auch von neuen
+  Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
   Adresse deines PCs; abschalten lässt sich das in den Einstellungen von VDTerminal: Haken bei
   **Auf GitHub nach Updates suchen** entfernen und **Übernehmen und Server neu starten** drücken.
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
