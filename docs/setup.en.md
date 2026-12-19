@@ -170,20 +170,14 @@ Work down this list; it's ordered by how often each one is the answer.
 
 **Telling VDTerminal where the game folder is**
 
-The folder you want is the one containing `modSettings`, `mods` and `savegame1`. Quit VDTerminal
-first (**Quit VDTerminal** in the tray icon's menu or at the bottom of the window): starting it again
-while it runs only brings its window forward, and the new folder would not be used.
+The folder you want is the one containing `modSettings`, `mods` and `savegame1`. In VDTerminal's
+window, open **Settings**, choose the folder with **Browse…** under *Game*, and press **Apply and
+restart server**. The line under the field says whether the folder is right: *The mod wrote here …*
+means it is, and that the export is on. *Where VDTerminal looks* lists the places it checks by itself.
 
-- **Windows** — create a text file next to `VDTerminal.exe`, call it `start.bat`, and put in it:
-  ```bat
-  set VDT_GAME_DIR=D:\SomeWhere\FarmingSimulator2025
-  VDTerminal.exe
-  ```
-  Run `start.bat` instead of the `.exe` from then on.
-- **Linux** —
-  ```bash
-  VDT_GAME_DIR="/path/to/FarmingSimulator2025" ./VDTerminal/bin/VDTerminal
-  ```
+(Setting the environment variable `VDT_GAME_DIR` still works too, and then wins over the Settings
+page, which shows the field locked. Quit VDTerminal before starting it with the variable: starting it
+again while it runs only brings its window forward, and the variable would not be used.)
 
 ## Settings worth knowing
 
@@ -218,8 +212,7 @@ Everything else is tuned from the terminal itself or from
 - **"UPDATE AVAILABLE"?** VDTerminal looks at GitHub once at startup and once a day for a newer
   release, and the **Logs** page shows the download link when there is one. A beta hears about new betas
   too; a full release only about full releases. The look shows GitHub your PC's address; to switch
-  it off, quit VDTerminal and start it with `VDT_UPDATE_CHECK=off` (the same way as `VDT_GAME_DIR`
-  above).
+  it off, untick **Check GitHub for updates** in VDTerminal's Settings.
 - **Multiplayer:** the telemetry is written on your own PC, so each player who wants a dashboard
   runs their own copy. On a dedicated server there is nothing to install.
 - **The log** is also kept in a file, which is the thing to attach to a bug report:

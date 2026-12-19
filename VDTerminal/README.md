@@ -95,14 +95,26 @@ variables apply; only one of the two can hold port 3001):
 ./gradlew :desktop:run
 ```
 
-## Configuration (environment variables)
+## Configuration
+
+The desktop app's **Settings** page writes `settings.yml` in the data folder (`VDT_DATA_DIR`, below):
+the game folder, both ports, the update check, the log level, and the window's own choices
+(language, start in the tray, what closing the window does). The headless server reads the same file.
+Every setting resolves the same way (`ServerSettings.resolve`): **the environment variable if set,
+else `settings.yml`, else the default** — so a `start.bat` or a service unit keeps working, and the
+Settings page shows a field an environment variable decides as locked, naming the variable. A key
+left out of the file takes its default, and the page writes a server setting only once it differs
+from its default, so a later version's better default still reaches whoever never changed it. A file
+that does not parse is set aside as `settings.yml.broken` and the defaults used.
+
+### Environment variables
 
 | Variable            | Default                                                             | Meaning                                                                                                                                    |
 |---------------------|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
 | `VDT_PORT`          | `3001`                                                              | server port                                                                                                                                |
 | `VDT_UPDATE_CHECK`  | `on`                                                                | `off` stops the daily look at GitHub for a newer release (see "Update check" below)                                                        |
 | `VDT_HTTPS_PORT`    | `3443`                                                              | HTTPS listener beside `VDT_PORT`, for a tablet's wake lock (self-signed; see display mode below); `0` switches it off                      |
-| `VDT_DATA_DIR`      | `%APPDATA%\VDTerminal` (Windows), `~/.config/VDTerminal`            | where the terminal keeps what it makes for itself — the HTTPS certificate; honours `XDG_CONFIG_HOME`                                       |
+| `VDT_DATA_DIR`      | `%APPDATA%\VDTerminal` (Windows), `~/.config/VDTerminal`            | where the terminal keeps what it makes for itself — `settings.yml`, the HTTPS certificate, the log; honours `XDG_CONFIG_HOME`              |
 | `VDT_GAME_DIR`      | OS-specific FS25 profile dir (Windows / Linux+Proton)               | game directory                                                                                                                             |
 | `VDT_FILE`          | `<gameDir>/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json` | telemetry file to watch; its folder is where every other channel file is read from, and where the command file is derived from — see below |
 | `VDT_COMMAND_FILE`  | `<the same mod folder>/commands/commands.xml`                       | command file the server writes; derived from `VDT_FILE` unless set                                                                         |

@@ -1,22 +1,34 @@
 package net.vertexdezign.vdt.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
@@ -27,6 +39,7 @@ import kotlinx.coroutines.withContext
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.app.theme.VdtPalette
 import net.vertexdezign.vdt.app.theme.VdtTheme
+import net.vertexdezign.vdt.server.CloseAction
 import java.awt.Dimension
 import javax.imageio.ImageIO
 
@@ -36,7 +49,7 @@ private fun loadIcon(): ImageBitmap = ServerController::class.java
   .use { ImageIO.read(it) }
   .toComposeImageBitmap()
 
-/** What closing the window would do, asked once per run (see [DesktopApp]). */
+/** Whether the close question is up, and which wording (see [DesktopApp]). */
 private enum class CloseQuestion {
   None,
   WithTray,
@@ -50,9 +63,10 @@ private enum class CloseQuestion {
  * The window and the tray icon around one [ServerController].
  *
  * Closing the window hides it and the server keeps running — the dashboards on the tablet are the
- * point of this program, not the window. The first close asks, since a window that vanishes while the
- * program "keeps running somewhere" is otherwise a mystery; after that it just hides. Quit is in the
- * tray menu and at the foot of the rail.
+ * point of this program, not the window. Unless the player chose otherwise in the settings
+ * ([CloseAction]), the first close of a run asks, since a window that vanishes while the program
+ * "keeps running somewhere" is otherwise a mystery; the answer can be remembered. Quit is in the tray
+ * menu and at the foot of the rail.
  *
  * The tray is `nucleus.tray` rather than AWT's: AWT knows only the old XEmbed tray, which Wayland
  * compositors' bars (Waybar on Hyprland, sway) don't offer, so the icon never appeared there. Nucleus
@@ -66,15 +80,18 @@ private enum class CloseQuestion {
 @Composable
 fun ApplicationScope.DesktopApp(
   controller: ServerController,
+  store: SettingsStore,
   log: LogBuffer,
   instance: SingleInstance,
+  startHidden: Boolean,
   onQuit: () -> Unit,
 ) {
-  val strings = remember { DesktopStrings.forSystem() }
+  val stored by store.stored.collectAsState()
+  val strings = remember(stored.window.language) { DesktopStrings.of(stored.window.language) }
   val icon = remember { BitmapPainter(loadIcon()) }
   val windowState = rememberWindowState(size = DpSize(1120.dp, 760.dp))
   val scope = rememberCoroutineScope()
-  var visible by remember { mutableStateOf(true) }
+  var visible by remember { mutableStateOf(!startHidden) }
   // Bumped to bring the window to the front; a counter, so the same request twice still fires.
   var raise by remember { mutableIntStateOf(0) }
   var asked by remember { mutableStateOf(false) }
@@ -105,20 +122,33 @@ fun ApplicationScope.DesktopApp(
 
     Window(
       onCloseRequest = {
-        // Hiding was answered this run. Safe at once when a second start can bring the window back;
-        // otherwise only while a tray is still there to do it — the tray seen at the first close may
-        // have gone since.
-        if (asked && instance.reachable) {
-          visible = false
-        } else if (!checking && question == CloseQuestion.None) {
-          checking = true
-          scope.launch {
-            val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
-            checking = false
-            when {
-              !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
-              asked -> visible = false
-              else -> question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
+        when {
+          stored.window.onClose == CloseAction.Quit -> {
+            onQuit()
+          }
+
+          // A check or the question is already under way; a second click must not start another.
+          checking || question != CloseQuestion.None -> {
+            Unit
+          }
+
+          else -> {
+            // Hiding was chosen — in the settings, or answered this run. Safe at once when a second start
+            // can bring the window back; otherwise only once a tray is seen.
+            val decided = stored.window.onClose == CloseAction.KeepRunning || asked
+            if (decided && instance.reachable) {
+              visible = false
+            } else {
+              checking = true
+              scope.launch {
+                val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
+                checking = false
+                when {
+                  !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
+                  decided -> visible = false
+                  else -> question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
+                }
+              }
             }
           }
         }
@@ -137,18 +167,22 @@ fun ApplicationScope.DesktopApp(
       }
       val palette = if (isSystemInDarkTheme()) VdtPalette.Dark else VdtPalette.Light
       VdtTheme(palette) {
-        DesktopShell(controller = controller, log = log, icon = icon, onQuit = onQuit)
+        DesktopShell(controller = controller, store = store, log = log, icon = icon, onQuit = onQuit)
         if (question == CloseQuestion.NoWayBack) {
           NoWayBackDialog(onQuit = onQuit, onCancel = { question = CloseQuestion.None })
         } else if (question != CloseQuestion.None) {
           CloseDialog(
             withTray = question == CloseQuestion.WithTray,
-            onKeepRunning = {
+            onKeepRunning = { remember ->
+              if (remember) store.update { it.copy(window = it.window.copy(onClose = CloseAction.KeepRunning)) }
               question = CloseQuestion.None
               asked = true
               visible = false
             },
-            onQuit = onQuit,
+            onQuit = { remember ->
+              if (remember) store.update { it.copy(window = it.window.copy(onClose = CloseAction.Quit)) }
+              onQuit()
+            },
             onDismiss = { question = CloseQuestion.None },
           )
         }
@@ -177,16 +211,42 @@ private fun NoWayBackDialog(onQuit: () -> Unit, onCancel: () -> Unit) {
   )
 }
 
-/** The first close's question: keep the server running without the window, or stop it. */
+/**
+ * The close question: keep the server running without the window, or stop it — each with the offer to
+ * remember the answer, which the Settings page can take back.
+ */
 @Composable
-private fun CloseDialog(withTray: Boolean, onKeepRunning: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
+private fun CloseDialog(
+  withTray: Boolean,
+  onKeepRunning: (remember: Boolean) -> Unit,
+  onQuit: (remember: Boolean) -> Unit,
+  onDismiss: () -> Unit,
+) {
   val strings = LocalDesktopStrings.current
+  var remember by remember { mutableStateOf(false) }
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(strings.closeTitle) },
-    text = { Text(if (withTray) strings.closeMessageWithTray else strings.closeMessageWithoutTray) },
-    confirmButton = { ActionButton(strings.keepRunning, icon = null, onClick = onKeepRunning, primary = true) },
-    dismissButton = { ActionButton(strings.quit, icon = null, onClick = onQuit) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (withTray) strings.closeMessageWithTray else strings.closeMessageWithoutTray)
+        Row(
+          Modifier.toggleable(value = remember, role = Role.Checkbox, onValueChange = { remember = it }),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Checkbox(
+            checked = remember,
+            onCheckedChange = null,
+            colors = CheckboxDefaults.colors(checkedColor = VdtColors.Green, checkmarkColor = VdtColors.OnFill),
+          )
+          Text(strings.rememberChoice, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+      }
+    },
+    confirmButton = {
+      ActionButton(strings.keepRunning, icon = null, onClick = { onKeepRunning(remember) }, primary = true)
+    },
+    dismissButton = { ActionButton(strings.quit, icon = null, onClick = { onQuit(remember) }) },
     containerColor = VdtColors.Surface,
     titleContentColor = VdtColors.TextDark,
     textContentColor = VdtColors.TextDark,
