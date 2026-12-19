@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,17 +45,24 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.server.CloseAction
 import net.vertexdezign.vdt.server.Config
 import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
+import org.slf4j.LoggerFactory
+import java.awt.Window
 import java.io.File
 import java.nio.file.Path
-import javax.swing.JFileChooser
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 
@@ -71,7 +79,7 @@ private const val FOLDER_RECHECK_MS = 2000L
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsPage(controller: ServerController, store: SettingsStore, modifier: Modifier = Modifier) {
+fun SettingsPage(controller: ServerController, store: SettingsStore, parent: Window?, modifier: Modifier = Modifier) {
   val strings = LocalDesktopStrings.current
   val stored by store.stored.collectAsState()
   val effective by controller.settings.collectAsState()
@@ -99,7 +107,7 @@ fun SettingsPage(controller: ServerController, store: SettingsStore, modifier: M
     ) {
       PageHeading(strings.settingsTitle, strings.settingsIntro)
 
-      GameSection(form, locks, errors, onFolder = { form = form.copy(gameDir = it) })
+      GameSection(form, locks, errors, parent, onFolder = { form = form.copy(gameDir = it) })
 
       Card(Modifier.fillMaxWidth()) {
         Caption(strings.sectionNetwork)
@@ -231,8 +239,17 @@ private fun changedFields(base: SettingsForm, form: SettingsForm): Int = listOf(
 private fun Boolean.then(text: String): String? = if (this) text else null
 
 @Composable
-private fun GameSection(form: SettingsForm, locks: Locks, errors: Set<FormError>, onFolder: (String) -> Unit) {
+private fun GameSection(
+  form: SettingsForm,
+  locks: Locks,
+  errors: Set<FormError>,
+  parent: Window?,
+  onFolder: (String) -> Unit,
+) {
   val strings = LocalDesktopStrings.current
+  val scope = rememberCoroutineScope()
+  // One chooser at a time: a second click while one is open would stack another behind it.
+  var choosing by remember { mutableStateOf(false) }
   var showCandidates by remember { mutableStateOf(false) }
   val folder = form.gameDir.trim()
   val status by produceState<GameFolderStatus?>(null, folder) {
@@ -257,7 +274,15 @@ private fun GameSection(form: SettingsForm, locks: Locks, errors: Set<FormError>
       ActionButton(
         strings.browse,
         DesktopIcons.FolderOpen,
-        onClick = { chooseFolder(folder, strings.gameFolder)?.let(onFolder) },
+        onClick = {
+          if (!choosing) {
+            choosing = true
+            scope.launch {
+              chooseFolder(folder, strings.gameFolder, parent)?.let(onFolder)
+              choosing = false
+            }
+          }
+        },
         modifier = Modifier.padding(top = 2.dp),
       )
     }
@@ -497,12 +522,27 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
   }
 }
 
-/** The system's folder chooser — Swing's, the one every desktop the JDK runs on can show. */
-private fun chooseFolder(start: String, title: String): String? {
-  val chooser =
-    JFileChooser(File(start).takeIf { it.isDirectory }).apply {
-      fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-      dialogTitle = title
-    }
-  return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null
+private val log = LoggerFactory.getLogger("Settings")
+
+/**
+ * The desktop's own folder chooser, owned by [parent]: the XDG portal's on Linux, the native one on
+ * Windows and macOS (FileKit). Not Swing's `JFileChooser`: opened from Compose without an owner it
+ * stayed invisible on Hyprland while holding the keyboard, and a dialog nobody can see that swallows
+ * input is the worst way a button can fail. Every outcome is logged — a picker that does nothing
+ * visible otherwise leaves no trace.
+ */
+private suspend fun chooseFolder(start: String, title: String, parent: Window?): String? {
+  log.info("Opening the folder chooser at {}", start.ifBlank { "(no folder)" })
+  return try {
+    FileKit
+      .openDirectoryPicker(
+        directory = File(start).takeIf { it.isDirectory }?.let(::PlatformFile),
+        dialogSettings = FileKitDialogSettings(title = title, parent = parent?.let(FileKitDialogParent::awt)),
+      )?.file
+      ?.absolutePath
+      .also { log.info("Folder chooser: {}", it ?: "cancelled") }
+  } catch (e: Exception) {
+    log.warn("The folder chooser could not be shown", e)
+    null
+  }
 }

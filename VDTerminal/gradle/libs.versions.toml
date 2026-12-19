@@ -12,6 +12,7 @@ ktlint = "1.8.0"
 composeRules = "0.6.2"
 nucleus = "3.0.8"
 kaml = "0.104.0"
+filekit = "0.17.1"
 
 [libraries]
 # shared
@@ -37,6 +38,7 @@ ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.re
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 kaml = { module = "com.charleskorn.kaml:kaml", version.ref = "kaml" }
+filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }
 

@@ -167,7 +167,7 @@ fun ApplicationScope.DesktopApp(
       }
       val palette = if (isSystemInDarkTheme()) VdtPalette.Dark else VdtPalette.Light
       VdtTheme(palette) {
-        DesktopShell(controller = controller, store = store, log = log, icon = icon, onQuit = onQuit)
+        DesktopShell(controller = controller, store = store, log = log, icon = icon, window = window, onQuit = onQuit)
         if (question == CloseQuestion.NoWayBack) {
           NoWayBackDialog(onQuit = onQuit, onCancel = { question = CloseQuestion.None })
         } else if (question != CloseQuestion.None) {
