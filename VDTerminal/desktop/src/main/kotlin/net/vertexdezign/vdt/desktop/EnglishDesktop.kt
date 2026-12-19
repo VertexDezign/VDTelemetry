@@ -78,4 +78,90 @@ object EnglishDesktop : DesktopStrings {
     "This desktop shows no tray icon, and VDTerminal could not set up the way back to a closed window " +
       "(the log says why). Closing the window therefore quits VDTerminal and disconnects the dashboards."
   override val cancel = "Keep the window"
+  override val rememberChoice = "Remember my choice (can be changed in Settings)"
+
+  override val navSettings = "Settings"
+  override val settingsTitle = "Settings"
+  override val settingsIntro =
+    "Saved on Apply. Changes marked \u201crestarts the server\u201d reconnect the dashboards."
+  override val sectionGame = "Game"
+  override val gameFolder = "Farming Simulator 25 profile folder"
+  override val browse = "Browse\u2026"
+  override val restartsServer = "Restarts the server"
+  override val folderMissing = "There is no such folder"
+  override val folderNotAProfile = "Not a profile folder: it has no modSettings folder"
+  override val folderNoTelemetry = "Profile folder, but the mod has not written here yet \u2014 is the export on?"
+
+  override fun folderWritten(ageMs: Long) = "The mod wrote here ${age(ageMs)}"
+
+  private fun age(ms: Long) = when {
+    ms < 60_000 -> "%.1f s ago".format(java.util.Locale.ROOT, ms / 1000.0)
+    ms < 3_600_000 -> "${ms / 60_000} min ago"
+    ms < 86_400_000 -> "${ms / 3_600_000} h ago"
+    ms < 2 * 86_400_000L -> "1 day ago"
+    else -> "${ms / 86_400_000} days ago"
+  }
+
+  override val whereLooked = "Where VDTerminal looks"
+  override val candidateFound = "found"
+  override val candidateMissing = "not there"
+  override val sectionNetwork = "Network"
+  override val dashboardPort = "Dashboard port"
+  override val secureAddress = "Offer the secure address"
+  override val secureAddressHelp = "The https:// address lets a tablet keep its screen on."
+  override val securePort = "Secure port"
+
+  override fun lockedBy(variable: String) =
+    "Set by $variable in the environment. Remove the variable to change it here."
+
+  override val sectionApp = "App"
+  override val language = "Language"
+  override val languageSystem = "System"
+  override val startMinimized = "Start in the tray"
+  override val startMinimizedHelp = "The server runs; the window stays closed until you open it."
+  override val whenClosed = "Closing the window"
+  override val closeAsk = "Ask"
+  override val closeKeepRunning = "Keep running"
+  override val closeQuit = "Quit"
+  override val updateCheck = "Check GitHub for updates"
+  override val updateCheckHelp = "At start and once a day. GitHub sees this PC's address."
+  override val sectionTroubleshooting = "Troubleshooting"
+  override val logDetail = "Log detail"
+  override val logDebug = "Detailed"
+  override val logInfo = "Normal"
+  override val logWarn = "Warnings only"
+  override val logDetailHelp = "Applies without a restart. Choose \u201cDetailed\u201d before reproducing a problem."
+  override val openSettingsFolder = "Open settings folder"
+
+  override fun savedTo(path: String) = "Saved to $path"
+
+  override fun unapplied(count: Int) = if (count == 1) "1 change not applied" else "$count changes not applied"
+
+  override val discard = "Discard"
+  override val apply = "Apply"
+  override val applyAndRestart = "Apply and restart server"
+  override val errorEmptyFolder = "Choose the game folder"
+  override val errorInvalidPort = "A port is a number from 1 to 65535"
+  override val errorSamePorts = "The two ports must differ"
+  override val errorSaveFailed = "The settings could not be saved, so nothing changed; the log says why."
+  override val errorInvalidFolder = "This is not a folder path"
+
+  override fun errorRestartFailed(reason: String, savedBack: Boolean, runningAgain: Boolean) =
+    "The server did not start with the new settings ($reason). " +
+      when {
+        savedBack && runningAgain -> "The previous settings were put back."
+
+        runningAgain ->
+          "It runs on the previous ones again, but they could not be saved back (the log says why): " +
+            "apply settings that work before quitting."
+
+        savedBack -> "The previous settings were put back, but it did not start with them either; the log says why."
+
+        else -> "It did not start with the previous ones either, and they could not be saved back; the log says why."
+      }
+
+  override val applying = "Applying…"
+  override val portMoveHelp = "Dashboards open on other devices must then be opened at the new address."
+  override val closeChoiceNotSaved =
+    "Your choice could not be saved (the log says why). Untick \u201cRemember my choice\u201d to go on without it."
 }

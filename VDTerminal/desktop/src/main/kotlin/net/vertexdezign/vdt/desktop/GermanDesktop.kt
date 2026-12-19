@@ -80,4 +80,99 @@ object GermanDesktop : DesktopStrings {
       "geschlossenen Fenster nicht einrichten (das Protokoll sagt, warum). Das Schließen des Fensters " +
       "beendet VDTerminal deshalb und trennt die Dashboards."
   override val cancel = "Fenster behalten"
+  override val rememberChoice = "Auswahl merken (in den Einstellungen änderbar)"
+
+  override val navSettings = "Einstellungen"
+  override val settingsTitle = "Einstellungen"
+  override val settingsIntro =
+    "Gespeichert mit Übernehmen. Was \u201estartet den Server neu\u201c trägt, verbindet die Dashboards neu."
+  override val sectionGame = "Spiel"
+  override val gameFolder = "Profilordner von Landwirtschafts-Simulator 25"
+  override val browse = "Durchsuchen\u2026"
+  override val restartsServer = "Startet den Server neu"
+  override val folderMissing = "Diesen Ordner gibt es nicht"
+  override val folderNotAProfile = "Kein Profilordner: Es fehlt der Ordner modSettings"
+  override val folderNoTelemetry =
+    "Profilordner, aber die Mod hat hier noch nichts geschrieben \u2014 ist der Export an?"
+
+  override fun folderWritten(ageMs: Long) = "Die Mod hat hier ${age(ageMs)} geschrieben"
+
+  private fun age(ms: Long) = when {
+    ms < 60_000 -> "vor %.1f s".format(java.util.Locale.GERMAN, ms / 1000.0)
+    ms < 3_600_000 -> "vor ${ms / 60_000} min"
+    ms < 86_400_000 -> "vor ${ms / 3_600_000} h"
+    ms < 2 * 86_400_000L -> "vor 1 Tag"
+    else -> "vor ${ms / 86_400_000} Tagen"
+  }
+
+  override val whereLooked = "Wo VDTerminal sucht"
+  override val candidateFound = "gefunden"
+  override val candidateMissing = "nicht vorhanden"
+  override val sectionNetwork = "Netzwerk"
+  override val dashboardPort = "Port des Dashboards"
+  override val secureAddress = "Sichere Adresse anbieten"
+  override val secureAddressHelp = "Über die https://-Adresse hält ein Tablet den Bildschirm an."
+  override val securePort = "Sicherer Port"
+
+  override fun lockedBy(variable: String) =
+    "Gesetzt durch $variable in der Umgebung. Entferne die Variable, um es hier zu ändern."
+
+  override val sectionApp = "Programm"
+  override val language = "Sprache"
+  override val languageSystem = "System"
+  override val startMinimized = "Im Infobereich starten"
+  override val startMinimizedHelp = "Der Server läuft; das Fenster bleibt zu, bis du es öffnest."
+  override val whenClosed = "Beim Schließen des Fensters"
+  override val closeAsk = "Fragen"
+  override val closeKeepRunning = "Weiterlaufen"
+  override val closeQuit = "Beenden"
+  override val updateCheck = "Auf GitHub nach Updates suchen"
+  override val updateCheckHelp = "Beim Start und einmal am Tag. GitHub sieht dabei die Adresse dieses PCs."
+  override val sectionTroubleshooting = "Fehlersuche"
+  override val logDetail = "Ausführlichkeit des Protokolls"
+  override val logDebug = "Ausführlich"
+  override val logInfo = "Normal"
+  override val logWarn = "Nur Warnungen"
+  override val logDetailHelp =
+    "Wirkt ohne Neustart. Vor dem Nachstellen eines Problems \u201eAusführlich\u201c wählen."
+  override val openSettingsFolder = "Einstellungsordner öffnen"
+
+  override fun savedTo(path: String) = "Gespeichert in $path"
+
+  override fun unapplied(count: Int) =
+    if (count == 1) "1 Änderung nicht übernommen" else "$count Änderungen nicht übernommen"
+
+  override val discard = "Verwerfen"
+  override val apply = "Übernehmen"
+  override val applyAndRestart = "Übernehmen und Server neu starten"
+  override val errorEmptyFolder = "Wähle den Spielordner"
+  override val errorInvalidPort = "Ein Port ist eine Zahl von 1 bis 65535"
+  override val errorSamePorts = "Die beiden Ports müssen sich unterscheiden"
+  override val errorSaveFailed =
+    "Die Einstellungen konnten nicht gespeichert werden, es hat sich also nichts geändert; das Protokoll sagt, warum."
+  override val errorInvalidFolder = "Das ist kein Ordnerpfad"
+
+  override fun errorRestartFailed(reason: String, savedBack: Boolean, runningAgain: Boolean) =
+    "Der Server ist mit den neuen Einstellungen nicht gestartet ($reason). " +
+      when {
+        savedBack && runningAgain -> "Die bisherigen gelten wieder."
+
+        runningAgain ->
+          "Er läuft wieder mit den bisherigen, aber die konnten nicht zurückgespeichert werden (das " +
+            "Protokoll sagt, warum): Übernimm funktionierende Einstellungen, bevor du beendest."
+
+        savedBack ->
+          "Die bisherigen sind wieder gespeichert, aber auch mit ihnen ist er nicht gestartet; das Protokoll " +
+            "sagt, warum."
+
+        else ->
+          "Auch mit den bisherigen ist er nicht gestartet, und sie konnten nicht zurückgespeichert werden; " +
+            "das Protokoll sagt, warum."
+      }
+
+  override val applying = "Wird übernommen…"
+  override val portMoveHelp = "Auf anderen Geräten geöffnete Dashboards musst du danach unter der neuen Adresse öffnen."
+  override val closeChoiceNotSaved =
+    "Deine Auswahl konnte nicht gespeichert werden (das Protokoll sagt, warum). Entferne den Haken bei " +
+      "\u201eAuswahl merken\u201c, um ohne sie weiterzumachen."
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,27 +46,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.server.TerminalVersion
+import java.awt.Window
 
-/** The window's pages, in rail order. Status and Settings join in later phases (`desktop-plan.md`). */
-enum class Page { Connect, Logs }
+/** The window's pages, in rail order. Status joins in a later phase (`desktop-plan.md`). */
+enum class Page { Connect, Logs, Settings }
 
 /** The whole window: the rail on the left, the chosen page beside it. */
 @Composable
 fun DesktopShell(
   controller: ServerController,
+  store: SettingsStore,
   log: LogBuffer,
   icon: Painter,
+  window: Window?,
   onQuit: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var page by rememberSaveable { mutableStateOf(Page.Connect) }
   val state by controller.state.collectAsState()
+  // Outlives the Settings page, so an Apply finishes — rollback included — when the player moves on.
+  val scope = rememberCoroutineScope()
+  val settingsApply = remember { SettingsApply(scope) }
   Row(modifier.fillMaxSize().background(VdtColors.Light)) {
     Rail(page = page, onPage = { page = it }, state = state, icon = icon, onQuit = onQuit)
     Box(Modifier.weight(1f).fillMaxHeight()) {
       when (page) {
         Page.Connect -> ConnectPage(state)
         Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
+        Page.Settings -> SettingsPage(controller, store, settingsApply, parent = window)
       }
     }
   }
@@ -89,6 +97,7 @@ private fun Rail(page: Page, onPage: (Page) -> Unit, state: ServerState, icon: P
     }
     NavItem(strings.navConnect, DesktopIcons.Link, selected = page == Page.Connect) { onPage(Page.Connect) }
     NavItem(strings.navLogs, DesktopIcons.ListAlt, selected = page == Page.Logs) { onPage(Page.Logs) }
+    NavItem(strings.navSettings, DesktopIcons.Settings, selected = page == Page.Settings) { onPage(Page.Settings) }
     Spacer(Modifier.weight(1f))
     ServerStatusCard(state)
     Text(
@@ -176,6 +185,15 @@ private fun QuitButton(onQuit: () -> Unit) {
 
 // --- Building blocks the pages share ------------------------------------------------------------
 
+/** A state in an icon and words; the colour only reinforces them. */
+@Composable
+fun StatusLine(icon: ImageVector, tint: Color, text: String, modifier: Modifier = Modifier) {
+  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
+  }
+}
+
 /** A raised panel: the window's card. */
 @Composable
 fun Card(
@@ -232,6 +250,7 @@ fun ActionButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   primary: Boolean = false,
+  enabled: Boolean = true,
 ) {
   val content: @Composable () -> Unit = {
     if (icon != null) {
@@ -244,6 +263,7 @@ fun ActionButton(
     Button(
       onClick = onClick,
       modifier = modifier.height(36.dp),
+      enabled = enabled,
       shape = buttonShape,
       contentPadding = buttonPadding,
       colors = ButtonDefaults.buttonColors(containerColor = VdtColors.Green, contentColor = VdtColors.OnFill),
@@ -252,6 +272,7 @@ fun ActionButton(
     OutlinedButton(
       onClick = onClick,
       modifier = modifier.height(36.dp),
+      enabled = enabled,
       shape = buttonShape,
       contentPadding = buttonPadding,
       colors = ButtonDefaults.outlinedButtonColors(

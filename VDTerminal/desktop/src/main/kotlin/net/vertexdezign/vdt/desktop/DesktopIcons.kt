@@ -11,14 +11,19 @@ import net.vertexdezign.vdt.desktop.resources.content_copy
 import net.vertexdezign.vdt.desktop.resources.error
 import net.vertexdezign.vdt.desktop.resources.folder_open
 import net.vertexdezign.vdt.desktop.resources.hourglass_top
+import net.vertexdezign.vdt.desktop.resources.keyboard_arrow_down
+import net.vertexdezign.vdt.desktop.resources.keyboard_arrow_up
 import net.vertexdezign.vdt.desktop.resources.link
 import net.vertexdezign.vdt.desktop.resources.list_alt
+import net.vertexdezign.vdt.desktop.resources.lock
 import net.vertexdezign.vdt.desktop.resources.open_in_new
 import net.vertexdezign.vdt.desktop.resources.power_settings_new
 import net.vertexdezign.vdt.desktop.resources.qr_code_2
 import net.vertexdezign.vdt.desktop.resources.search
+import net.vertexdezign.vdt.desktop.resources.settings
 import net.vertexdezign.vdt.desktop.resources.stop_circle
 import net.vertexdezign.vdt.desktop.resources.tablet_android
+import net.vertexdezign.vdt.desktop.resources.warning
 import org.jetbrains.compose.resources.vectorResource
 
 /**
@@ -42,12 +47,17 @@ object DesktopIcons {
   val ErrorOutline: ImageVector @Composable get() = vectorResource(Res.drawable.error)
   val FolderOpen: ImageVector @Composable get() = vectorResource(Res.drawable.folder_open)
   val HourglassTop: ImageVector @Composable get() = vectorResource(Res.drawable.hourglass_top)
+  val KeyboardArrowDown: ImageVector @Composable get() = vectorResource(Res.drawable.keyboard_arrow_down)
+  val KeyboardArrowUp: ImageVector @Composable get() = vectorResource(Res.drawable.keyboard_arrow_up)
   val Link: ImageVector @Composable get() = vectorResource(Res.drawable.link)
   val ListAlt: ImageVector @Composable get() = vectorResource(Res.drawable.list_alt)
+  val Lock: ImageVector @Composable get() = vectorResource(Res.drawable.lock)
   val OpenInNew: ImageVector @Composable get() = vectorResource(Res.drawable.open_in_new)
   val PowerSettingsNew: ImageVector @Composable get() = vectorResource(Res.drawable.power_settings_new)
   val QrCode2: ImageVector @Composable get() = vectorResource(Res.drawable.qr_code_2)
   val Search: ImageVector @Composable get() = vectorResource(Res.drawable.search)
+  val Settings: ImageVector @Composable get() = vectorResource(Res.drawable.settings)
   val StopCircle: ImageVector @Composable get() = vectorResource(Res.drawable.stop_circle)
   val TabletAndroid: ImageVector @Composable get() = vectorResource(Res.drawable.tablet_android)
+  val Warning: ImageVector @Composable get() = vectorResource(Res.drawable.warning)
 }
