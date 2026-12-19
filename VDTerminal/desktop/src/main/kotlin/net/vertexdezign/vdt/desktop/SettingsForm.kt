@@ -213,3 +213,16 @@ fun StoredSettings.rolledBack(saved: StoredSettings, previous: StoredSettings): 
     ),
   )
 }
+
+/**
+ * This form with the window choices that were saved since [saved] was — by the close question, while
+ * a restart ran — taken from [current]. The fields the player typed stay as they are.
+ */
+fun SettingsForm.withLaterChoices(saved: StoredSettings, current: StoredSettings): SettingsForm {
+  fun <T> later(form: T, wrote: T, now: T): T = if (now != wrote) now else form
+  return copy(
+    language = later(language, saved.window.language, current.window.language),
+    startMinimized = later(startMinimized, saved.window.startMinimized, current.window.startMinimized),
+    onClose = later(onClose, saved.window.onClose, current.window.onClose),
+  )
+}

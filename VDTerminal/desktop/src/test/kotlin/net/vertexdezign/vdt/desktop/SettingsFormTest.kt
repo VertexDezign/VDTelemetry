@@ -98,6 +98,36 @@ class SettingsFormTest {
     assertEquals(setOf(FormError.InvalidFolder), form.copy(gameDir = "bad\u0000dir").errors())
     assertEquals(emptySet(), form.copy(gameDir = "/not/there/yet").errors())
   }
+
+  @Test
+  fun `a rollback takes back what the Apply wrote, and only that`() {
+    val previous = StoredSettings(port = 3001, window = WindowSettings(language = "en", onClose = CloseAction.Ask))
+    val saved = previous.copy(port = 3002, window = previous.window.copy(language = "de"))
+    // While the restart ran, the close question remembered Keep running.
+    val current = saved.copy(window = saved.window.copy(onClose = CloseAction.KeepRunning))
+
+    val back = current.rolledBack(saved, previous)
+
+    assertEquals(3001, back.port)
+    assertEquals("en", back.window.language)
+    assertEquals(CloseAction.KeepRunning, back.window.onClose)
+    assertEquals(previous, saved.rolledBack(saved, previous))
+  }
+
+  @Test
+  fun `the attempt offered again keeps a close choice remembered since, and its own edits`() {
+    val previous = StoredSettings(window = WindowSettings(onClose = CloseAction.Ask))
+    val attempt = SettingsForm.of(previous, effective(previous), noEnvironment).copy(port = "3002", language = "de")
+    val saved = attempt.toStored(previous, Locks(), probed)
+    val current = saved.copy(window = saved.window.copy(onClose = CloseAction.KeepRunning))
+
+    val again = attempt.withLaterChoices(saved, current)
+
+    assertEquals(CloseAction.KeepRunning, again.onClose)
+    assertEquals("3002", again.port)
+    assertEquals("de", again.language)
+    assertEquals(attempt, attempt.withLaterChoices(saved, saved))
+  }
 }
 
 class SettingsStoreTest {
@@ -127,20 +157,5 @@ class GameFolderStatusTest {
     telemetry.writeText("{}")
     val written = assertIs<GameFolderStatus.Written>(GameFolderStatus.of(root))
     assertTrue(written.ageMs < 60_000)
-  }
-
-  @Test
-  fun `a rollback takes back what the Apply wrote, and only that`() {
-    val previous = StoredSettings(port = 3001, window = WindowSettings(language = "en", onClose = CloseAction.Ask))
-    val saved = previous.copy(port = 3002, window = previous.window.copy(language = "de"))
-    // While the restart ran, the close question remembered Keep running.
-    val current = saved.copy(window = saved.window.copy(onClose = CloseAction.KeepRunning))
-
-    val back = current.rolledBack(saved, previous)
-
-    assertEquals(3001, back.port)
-    assertEquals("en", back.window.language)
-    assertEquals(CloseAction.KeepRunning, back.window.onClose)
-    assertEquals(previous, saved.rolledBack(saved, previous))
   }
 }

@@ -244,8 +244,8 @@ fun SettingsPage(
         val previousServer = effective
         val saved = attempt.toStored(previous, locks, probed)
         val target = next
-        apply.run(attempt) { keepAttempt ->
-          applySettings(controller, store, saved, previous, target, previousServer, keepAttempt)
+        apply.run { keepAttempt ->
+          applySettings(controller, store, attempt, saved, previous, target, previousServer, keepAttempt)
         }
       },
     )
@@ -273,15 +273,17 @@ class SettingsApply(private val scope: CoroutineScope) {
     private set
 
   /**
-   * Runs [work] to the end even when the page goes away. It calls its argument when [attempt] did not
-   * take and should be offered again.
+   * Runs [work] to the end even when the page goes away. It hands its argument the form to offer
+   * again when the attempt did not take. A second Apply while one runs is ignored: one that slips in
+   * before the page redraws would restart from the same old settings and cross the first's rollback.
    */
-  fun run(attempt: SettingsForm, work: suspend (keepAttempt: () -> Unit) -> ApplyProblem?) {
+  fun run(work: suspend (keepAttempt: (SettingsForm) -> Unit) -> ApplyProblem?) {
+    if (applying) return
     applying = true
     problem = null
     scope.launch {
       // Shown again once the restored baseline arrives.
-      val outcome = withContext(NonCancellable) { work { retry = attempt } }
+      val outcome = withContext(NonCancellable) { work { retry = it } }
       problem = outcome
       if (outcome == null) {
         retry = null
@@ -312,28 +314,30 @@ sealed interface ApplyProblem {
 
 /**
  * Saves [saved], then restarts the server on [target] when that differs from [previousServer]. A
- * restart that fails puts [previous] back in the file and [previousServer] back running, after
- * [onRollback]. Null when everything took.
+ * restart that fails puts [previous] back in the file and [previousServer] back running, after handing
+ * [attempt] to [keepAttempt] to be offered again. Null when everything took.
  */
 private suspend fun applySettings(
   controller: ServerController,
   store: SettingsStore,
+  attempt: SettingsForm,
   saved: StoredSettings,
   previous: StoredSettings,
   target: ServerSettings?,
   previousServer: ServerSettings,
-  keepAttempt: () -> Unit,
+  keepAttempt: (SettingsForm) -> Unit,
 ): ApplyProblem? {
   if (!store.save(saved)) {
-    keepAttempt()
+    keepAttempt(attempt)
     return ApplyProblem.NotSaved
   }
   LogLevels.apply(saved.logLevel)
   if (target == null || target == previousServer) return null
   val result = controller.restartAndWait(target)
   if (result is ServerState.Running) return null
-  keepAttempt()
-  // Only what this Apply changed goes back: a close choice remembered while the restart ran stays.
+  // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —
+  // in the file, and in the attempt offered again, so a retry does not write the old choice back.
+  keepAttempt(attempt.withLaterChoices(saved, store.stored.value))
   val restored = store.update { current -> current.rolledBack(saved, previous) }
   val current = store.stored.value
   LogLevels.apply(current.logLevel)
