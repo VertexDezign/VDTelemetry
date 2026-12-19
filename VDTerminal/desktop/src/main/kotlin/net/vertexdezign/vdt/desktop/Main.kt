@@ -19,7 +19,7 @@ fun main() {
     return
   }
 
-  val settings = ServerSettings.fromEnvironment()
+  val settings = ServerSettings.load()
 
   // A second copy would only fail on the port the first one holds. It hands over instead: the running
   // one brings its window forward, and this one leaves — before it opens the log file the first one

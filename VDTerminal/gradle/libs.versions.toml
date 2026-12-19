@@ -11,6 +11,7 @@ spotless = "8.12.0"
 ktlint = "1.8.0"
 composeRules = "0.6.2"
 nucleus = "3.0.8"
+kaml = "0.104.0"
 
 [libraries]
 # shared
@@ -35,6 +36,7 @@ ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
+kaml = { module = "com.charleskorn.kaml:kaml", version.ref = "kaml" }
 nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }
 
