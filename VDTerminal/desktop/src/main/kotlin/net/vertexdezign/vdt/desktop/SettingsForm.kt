@@ -69,8 +69,11 @@ data class SettingsForm(
   val startMinimized: Boolean,
   val onClose: CloseAction,
 ) {
-  /** What stops this form from being saved; empty when it can be. */
-  fun errors(): Set<FormError> = buildSet {
+  /**
+   * What stops this form from being saved; empty when it can be. Two ports set alike by the
+   * environment ([locks]) are not the form's to refuse: nothing on it could change them.
+   */
+  fun errors(locks: Locks = Locks()): Set<FormError> = buildSet {
     if (gameDir.isBlank()) {
       add(FormError.EmptyFolder)
     } else if (folderOrNull(gameDir) == null) {
@@ -80,7 +83,8 @@ data class SettingsForm(
     val secure = httpsPort.toPortOrNull()
     if (plain == null) add(FormError.InvalidPort)
     if (httpsEnabled && secure == null) add(FormError.InvalidSecurePort)
-    if (httpsEnabled && plain != null && plain == secure) add(FormError.SamePorts)
+    val bothLocked = locks.port != null && locks.httpsPort != null
+    if (httpsEnabled && plain != null && plain == secure && !bothLocked) add(FormError.SamePorts)
   }
 
   /**

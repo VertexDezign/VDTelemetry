@@ -41,6 +41,8 @@ interface DesktopStrings {
   val otherDevicesScreenOn: String
   val copy: String
   val copied: String
+
+  fun qrCodeFor(url: String): String
   val open: String
   val showQr: String
   val qrShown: String
@@ -131,6 +133,7 @@ interface DesktopStrings {
   val errorInvalidPort: String
   val errorSamePorts: String
   val errorSaveFailed: String
+  val warnHttpsOff: String
   val errorInvalidFolder: String
 
   /** A failed restart, and how far the previous settings came back: into the file, and running. */
@@ -151,6 +154,10 @@ interface DesktopStrings {
   fun bugReportSaved(path: String): String
 
   val bugReportFailed: String
+
+  fun bugReportExists(path: String): String
+
+  val copyFailed: String
   val diagnosticsPrivacy: String
   val cardGameFolder: String
   val openFolder: String

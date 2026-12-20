@@ -71,6 +71,12 @@ private sealed interface ReportOutcome {
   data class Saved(val path: String) : ReportOutcome
 
   data object Failed : ReportOutcome
+
+  /** The clipboard refused the diagnostics. */
+  data object CopyFailed : ReportOutcome
+
+  /** The name with `.zip` added is taken by a file the dialog never asked about overwriting. */
+  data class Exists(val path: String) : ReportOutcome
 }
 
 /**
@@ -120,7 +126,7 @@ fun StatusPage(controller: ServerController, store: SettingsStore, parent: Windo
       PageHeading(strings.statusTitle, strings.statusIntro, Modifier.weight(1f))
       ActionButton(strings.copyDiagnostics, DesktopIcons.ContentCopy, onClick = {
         scope.launch {
-          outcome = if (Platform.copy(diagnostics())) ReportOutcome.Copied else ReportOutcome.Failed
+          outcome = if (Platform.copy(diagnostics())) ReportOutcome.Copied else ReportOutcome.CopyFailed
         }
       })
       ActionButton(
@@ -145,8 +151,19 @@ fun StatusPage(controller: ServerController, store: SettingsStore, parent: Windo
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
       when (val shown = outcome) {
         ReportOutcome.Copied -> StatusLine(DesktopIcons.Check, VdtColors.Green, strings.copied)
+
         is ReportOutcome.Saved -> StatusLine(DesktopIcons.Check, VdtColors.Green, strings.bugReportSaved(shown.path))
+
         ReportOutcome.Failed -> StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, strings.bugReportFailed)
+
+        ReportOutcome.CopyFailed -> StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, strings.copyFailed)
+
+        is ReportOutcome.Exists -> StatusLine(
+          DesktopIcons.ErrorOutline,
+          VdtColors.Red,
+          strings.bugReportExists(shown.path),
+        )
+
         null -> Unit
       }
       Text(strings.diagnosticsPrivacy, fontSize = 12.sp, lineHeight = 18.sp, color = VdtColors.DarkGray)
@@ -188,13 +205,19 @@ private suspend fun saveBugReport(
   } else {
     // Not every platform's dialog adds the extension it was given.
     val target = if (chosen.name.endsWith(".zip", ignoreCase = true)) chosen else File(chosen.path + ".zip")
-    withContext(Dispatchers.IO) {
-      target.toPath().outputStream().use { out ->
-        BugReport.write(out, diagnostics, store.file, DesktopLogging.logFolder(controller.dataDir))
+    // The dialog asked about overwriting the name it was given, not about this one.
+    if (target != chosen && withContext(Dispatchers.IO) { target.exists() }) {
+      log.warn("Bug report: {} already exists; not saved over it", target)
+      ReportOutcome.Exists(target.path)
+    } else {
+      withContext(Dispatchers.IO) {
+        target.toPath().outputStream().use { out ->
+          BugReport.write(out, diagnostics, store.file, DesktopLogging.logFolder(controller.dataDir))
+        }
       }
+      log.info("Bug report saved to {}", target)
+      ReportOutcome.Saved(target.path)
     }
-    log.info("Bug report saved to {}", target)
-    ReportOutcome.Saved(target.path)
   }
 } catch (e: Exception) {
   log.error("Could not save the bug report", e)

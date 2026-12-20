@@ -82,7 +82,7 @@ private fun Addresses(addresses: ServerAddresses) {
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          QrCode(url)
+          QrCode(url, strings.qrCodeFor(url))
           Text(
             url,
             fontFamily = FontFamily.Monospace,

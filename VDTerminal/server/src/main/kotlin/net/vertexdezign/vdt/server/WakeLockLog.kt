@@ -35,10 +35,12 @@ internal fun loggable(text: String): String {
 /**
  * Where a dashboard reports how it keeps its screen on (see [WakeLockReport]). Logged, so a player can
  * read which route a tablet took and whether it held and paste it into a bug report, and handed to
- * [onReport] with the address it came from, which is how the desktop app's Status page shows it beside
- * that dashboard.
+ * [onReport] with the address it came from and the page that sent it (`?page=`, see [DashboardSessions]),
+ * which is how the desktop app's Status page shows it beside that dashboard.
  */
-fun Route.wakeLockLogRoute(onReport: (address: String, report: WakeLockReport) -> Unit = { _, _ -> }) {
+fun Route.wakeLockLogRoute(
+  onReport: (address: String, page: String?, report: WakeLockReport) -> Unit = { _, _, _ -> },
+) {
   post("/api/wake-lock") {
     // Read no further than a report can be long: the dashboard has no password, so anything on the
     // LAN can post here, and an unbounded body would be read into memory whole.
@@ -58,7 +60,7 @@ fun Route.wakeLockLogRoute(onReport: (address: String, report: WakeLockReport) -
     val line = wakeLockLogLine(remote, call.request.headers[HttpHeaders.UserAgent], report)
     // A refusal is the line someone will be looking for; everything else is the normal course.
     if (report.wanted && !report.held) log.warn(line) else log.info(line)
-    onReport(remote, report)
+    onReport(remote, pageId(call.request.queryParameters["page"]), report)
     call.respond(HttpStatusCode.NoContent)
   }
 }

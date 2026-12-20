@@ -9,6 +9,7 @@ import kotlin.io.path.setPosixFilePermissions
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -68,6 +69,22 @@ class ServerSettingsTest {
     val settings = ServerSettings.resolve(stored, dataDir, environment(EnvVar.PORT to " "))
     assertNull(settings.httpsPort)
     assertEquals(4001, settings.port)
+  }
+
+  @Test
+  fun storedValuesThatCannotBeUsedFallBackToTheDefaults() {
+    val stored = StoredSettings(port = 0, httpsPort = 70_000, gameDir = "/games/FS25\u0000")
+    val settings = ServerSettings.resolve(stored, dataDir, noEnvironment)
+    assertEquals(3001, settings.port)
+    assertEquals(3443, settings.httpsPort)
+    assertEquals(Config.probedGameDir(noEnvironment), settings.gameDir)
+  }
+
+  @Test
+  fun theEnvironmentIsTakenAsItIs() {
+    assertFailsWith<IllegalArgumentException> {
+      ServerSettings.resolve(StoredSettings(), dataDir, environment(EnvVar.PORT to "70000"))
+    }
   }
 
   @Test

@@ -68,7 +68,7 @@ class WakeLockLogTest {
   @Test
   fun acceptsAReportAndRefusesGarbage() = testApplication {
     val reports = mutableListOf<WakeLockReport>()
-    application { routing { wakeLockLogRoute { _, report -> reports += report } } }
+    application { routing { wakeLockLogRoute { _, _, report -> reports += report } } }
     val ok =
       client.post("/api/wake-lock") {
         contentType(ContentType.Application.Json)

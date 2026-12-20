@@ -91,6 +91,10 @@ class SettingsFormTest {
     assertEquals(setOf(FormError.InvalidPort), form.copy(port = "70000").errors())
     assertEquals(setOf(FormError.InvalidSecurePort), form.copy(httpsPort = "abc").errors())
     assertEquals(setOf(FormError.SamePorts), form.copy(httpsPort = "3001").errors())
+    // Unless the environment sets both: nothing on the page could change either.
+    val bothLocked = Locks(port = EnvVar.PORT, httpsPort = EnvVar.HTTPS_PORT)
+    assertEquals(emptySet(), form.copy(httpsPort = "3001").errors(bothLocked))
+    assertEquals(setOf(FormError.SamePorts), form.copy(httpsPort = "3001").errors(Locks(port = EnvVar.PORT)))
     // A switched-off secure port is not checked at all.
     assertEquals(emptySet(), form.copy(httpsEnabled = false, httpsPort = "3001").errors())
     // Text that is no path at all is refused, not thrown while the page draws (`C:\bad|dir` on

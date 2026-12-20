@@ -29,31 +29,64 @@ class DashboardSessionsTest {
   }
 
   @Test
-  fun `a report goes to every session from its address`() {
+  fun `a report goes to its own page, not to another one from the same address`() {
     val sessions = DashboardSessions()
-    sessions.open(1, "192.168.1.20", chrome)
-    sessions.open(2, "192.168.1.20", chrome)
-    sessions.open(3, "192.168.1.21", chrome)
+    sessions.open(1, "192.168.1.20", chrome, page = "a")
+    sessions.open(2, "192.168.1.20", chrome, page = "b")
+    sessions.open(3, "192.168.1.21", chrome, page = "a2")
 
-    sessions.report("192.168.1.20", held)
+    sessions.report("192.168.1.20", "a", held)
 
-    assertEquals(listOf(held, held, null), sessions.sessions.value.map { it.wakeLock })
+    assertEquals(listOf(held, null, null), sessions.sessions.value.map { it.wakeLock })
   }
 
   @Test
-  fun `a session that connects after its page reported starts with the report`() {
+  fun `a page without an id is joined by address, to the others without one`() {
     val sessions = DashboardSessions()
-    sessions.report("192.168.1.20", held)
     sessions.open(1, "192.168.1.20", chrome)
+    sessions.open(2, "192.168.1.20", chrome)
+    sessions.open(3, "192.168.1.20", chrome, page = "a")
+    sessions.open(4, "192.168.1.21", chrome)
 
-    assertEquals(held, sessions.sessions.value.single().wakeLock)
+    sessions.report("192.168.1.20", null, held)
+
+    assertEquals(listOf(held, held, null, null), sessions.sessions.value.map { it.wakeLock })
+  }
+
+  @Test
+  fun `a page that connects again after it reported starts with the report`() {
+    val sessions = DashboardSessions()
+    sessions.open(1, "192.168.1.20", chrome, page = "a")
+    sessions.report("192.168.1.20", "a", held)
+    sessions.close(1)
+    sessions.open(2, "192.168.1.20", chrome, page = "a")
+    sessions.open(3, "192.168.1.20", chrome, page = "b")
+
+    assertEquals(listOf(held, null), sessions.sessions.value.map { it.wakeLock })
+  }
+
+  @Test
+  fun `only a short plain page id is taken`() {
+    assertEquals("k3x-9", pageId("k3x-9"))
+    assertNull(pageId(""))
+    assertNull(pageId("a b"))
+    assertNull(pageId("x".repeat(65)))
+    assertNull(pageId(null))
   }
 
   @Test
   fun `the browser's error is kept to one bounded line`() {
     val sessions = DashboardSessions()
     sessions.open(1, "192.168.1.20", chrome)
-    sessions.report("192.168.1.20", held.copy(held = false, error = "NotAllowedError\nforged line" + "x".repeat(500)))
+    sessions.report(
+      "192.168.1.20",
+      null,
+      held.copy(
+        held = false,
+        error =
+        "NotAllowedError\nforged line" + "x".repeat(500),
+      ),
+    )
 
     val error = sessions.sessions.value.single().wakeLock?.error.orEmpty()
     assertTrue('\n' !in error)

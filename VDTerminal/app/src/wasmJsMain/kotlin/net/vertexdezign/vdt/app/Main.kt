@@ -36,6 +36,7 @@ import net.vertexdezign.vdt.app.state.LanguageStore
 import net.vertexdezign.vdt.app.state.ThemeStore
 import net.vertexdezign.vdt.app.state.UiScaleStore
 import net.vertexdezign.vdt.app.state.VdtStore
+import kotlin.random.Random
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
@@ -48,7 +49,10 @@ fun main() {
   // Build URLs from the page location, same as the old socket.ts / API proxy.
   val location = window.location
   val wsProtocol = if (location.protocol == "https:") "wss:" else "ws:"
-  val wsUrl = "$wsProtocol//${location.host}/ws"
+  // Made up once per page load and sent with the socket and the wake-lock reports alike, so the server
+  // can tell which reports belong to which dashboard — an address can't, two browsers share one.
+  val page = Random.nextLong().toULong().toString(36)
+  val wsUrl = "$wsProtocol//${location.host}/ws?page=$page"
   val mapUrl = "${location.protocol}//${location.host}/api/map-image"
   val mapLayerUrl = "${location.protocol}//${location.host}/api/map-layer"
   val brandImageUrl = "${location.protocol}//${location.host}/api/brand-image"
@@ -78,7 +82,7 @@ fun main() {
   // The same poll tells the server which route this page took and whether it held, for its console
   // (see WakeLockReport) — once each time that settles into something new.
   val wakeReports = SettledChange<WakeLockReport>()
-  val wakeReportUrl = "${location.protocol}//${location.host}/api/wake-lock"
+  val wakeReportUrl = "${location.protocol}//${location.host}/api/wake-lock?page=$page"
   scope.launch {
     while (isActive && WakeLock.supported) {
       wakeLock.value = currentWakeStatus()

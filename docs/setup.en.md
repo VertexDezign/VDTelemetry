@@ -65,8 +65,9 @@ them in the next step:
 **Closing the window does not stop VDTerminal.** The dashboards stay connected, and VDTerminal keeps
 running in the system tray (the icon next to the clock), where you get the window back. To stop it,
 choose **Quit VDTerminal** in the tray icon's menu or at the bottom of the window. The first time you
-close the window it asks which of the two you want. Starting VDTerminal a second time just brings the
-running window back.
+close the window it asks which of the two you want. If you answer **Quit** and tick *Remember my
+choice*, closing the window stops VDTerminal from then on; *Closing the window* in **Settings** changes
+that back. Starting VDTerminal a second time just brings the running window back.
 
 On Linux the tray icon needs a desktop that shows one: KDE and most Wayland bars (e.g. Waybar) do;
 stock GNOME needs the *AppIndicator* extension. Without a tray, starting VDTerminal again is the way
@@ -80,7 +81,7 @@ does not hide the window at all: closing it then asks whether to quit.
   type the *Other devices* address, e.g. `http://192.168.1.42:3001`. The code shows the secure
   address (see *The secure address* below) unless you pick another one with the **QR** button beside
   it, so expect the certificate warning
-  the first time. The device has to be on the same network (same Wi-Fi) as the PC.
+  the first time. With the secure address switched off in Settings, it shows the plain one. The device has to be on the same network (same Wi-Fi) as the PC.
 
 On the tablet, use your browser's **Add to Home Screen** to get an icon and a full screen without
 browser chrome.
@@ -150,7 +151,7 @@ Work down this list; it's ordered by how often each one is the answer.
 **The page says it can't connect, or doesn't load at all**
 
 - VDTerminal isn't running — it was quit, or the PC restarted. Start it again. (Closing its window
-  does not stop it.)
+  does not stop it, unless you told it to.)
 - On a tablet: wrong address, wrong network, or the firewall prompt was dismissed. On Windows,
   check Windows Defender Firewall → *Allow an app* and make sure `VDTerminal` is ticked for
   **Private** networks.
@@ -176,7 +177,8 @@ Work down this list; it's ordered by how often each one is the answer.
 The folder you want is the one containing `modSettings`, `mods` and `savegame1`. In VDTerminal's
 window, open **Settings**, choose the folder with **Browse…** under *Game*, and press **Apply and
 restart server**. The line under the field says whether the folder is right: *The mod wrote here …*
-means it is, and that the export is on. *Where VDTerminal looks* lists the places it checks by itself.
+means it is. It does not prove the export is still on — the file stays when the export is switched
+off, so an old time there points back to step 1 above. *Where VDTerminal looks* lists the places it checks by itself.
 
 (Setting the environment variable `VDT_GAME_DIR` still works too, and then wins over the Settings
 page, which shows the field locked. Quit VDTerminal before starting it with the variable: starting it
@@ -224,6 +226,7 @@ Everything else is tuned from the terminal itself or from
   on Linux. The **Open log folder** button on the Logs page takes you there. Easier still: **Save bug
   report** on the Status page puts what VDTerminal sees, your `settings.yml` and the newest log files
   in one zip, and **Copy diagnostics** puts the first part on the clipboard for pasting into an issue.
-  All of it contains your PC's folder paths and network addresses, so look it over before you attach it.
+  All of it contains folder paths and network addresses; your home folder is written `~` throughout,
+  but look it over before you attach it.
 - Found a bug, or something in this guide that didn't match what you saw? Please open an issue at
   <https://github.com/VertexDezign/VDTelemetry/issues>.

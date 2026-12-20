@@ -41,6 +41,8 @@ object GermanDesktop : DesktopStrings {
   override val otherDevicesScreenOn = "Andere Geräte, Bildschirm bleibt an"
   override val copy = "Kopieren"
   override val copied = "Kopiert"
+
+  override fun qrCodeFor(url: String) = "QR-Code für $url"
   override val open = "Öffnen"
   override val showQr = "QR"
   override val qrShown = "QR angezeigt"
@@ -148,6 +150,9 @@ object GermanDesktop : DesktopStrings {
   override val errorEmptyFolder = "Wähle den Spielordner"
   override val errorInvalidPort = "Ein Port ist eine Zahl von 1 bis 65535"
   override val errorSamePorts = "Die beiden Ports müssen sich unterscheiden"
+  override val warnHttpsOff =
+    "Übernommen, aber die HTTPS-Adresse konnte nicht eingerichtet werden; Tablets erhalten nur die einfache. " +
+      "Das Protokoll sagt, warum."
   override val errorSaveFailed =
     "Die Einstellungen konnten nicht gespeichert werden, es hat sich also nichts geändert; das Protokoll sagt, warum."
   override val errorInvalidFolder = "Das ist kein Ordnerpfad"
@@ -186,9 +191,14 @@ object GermanDesktop : DesktopStrings {
   override fun bugReportSaved(path: String) = "Fehlerbericht gespeichert in $path"
 
   override val bugReportFailed = "Der Fehlerbericht konnte nicht gespeichert werden; das Protokoll sagt, warum."
+
+  override fun bugReportExists(path: String) =
+    "$path gibt es schon; die Datei wurde nicht überschrieben. Speichere unter einem anderen Namen."
+
+  override val copyFailed = "Die Diagnose konnte nicht kopiert werden; die Zwischenablage hat sie abgelehnt."
   override val diagnosticsPrivacy =
-    "Beide enthalten Ordnerpfade und die Netzwerkadressen dieses PCs (dein Benutzerordner steht als ~); der " +
-      "Fehlerbericht enthält dazu settings.yml und die neuesten Protokolldateien. Sieh sie durch, bevor du sie " +
+    "Beide enthalten Ordnerpfade und Netzwerkadressen; der Fehlerbericht enthält dazu settings.yml und die " +
+      "neuesten Protokolldateien. Dein Benutzerordner steht überall als ~, trotzdem: Sieh sie durch, bevor du sie " +
       "öffentlich postest."
   override val cardGameFolder = "Spielordner"
   override val openFolder = "Ordner öffnen"

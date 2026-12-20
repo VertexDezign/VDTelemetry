@@ -14,6 +14,8 @@ data class DashboardSession(
   /** "Chrome 143 on Android", from its user agent — see [browserSummary]. Null when it sent none. */
   val browser: String?,
   val connectedAtEpochMs: Long,
+  /** The page it belongs to, which ties it to that page's wake-lock reports — see [DashboardSessions]. */
+  val page: String? = null,
   /** How it last said it keeps its screen on; null until it reported. */
   val wakeLock: WakeLockReport? = null,
 )
@@ -22,9 +24,13 @@ data class DashboardSession(
  * The dashboards connected right now, and how each keeps its screen on.
  *
  * A wake-lock report arrives over plain HTTP (`/api/wake-lock`), not over the dashboard's WebSocket,
- * so the two are joined by address: a report applies to every session from that address. One device
- * with two tabs open shares its report — which is right, the screen is the device's. The latest report
- * per address is kept too, for a session that connects after its page reported.
+ * so the two are joined by the page: a dashboard makes up an id when it loads and sends it with both
+ * (`?page=`). An address would not do — two browsers on one PC, or two tablets behind one router,
+ * share it, and the one that never asked for the lock would show the other's. The latest report per
+ * page is kept, for the socket a page opens again after a dropped connection.
+ *
+ * A page without an id (one loaded from an older server before it restarted) still gets joined by
+ * address, as it was before there were ids.
  */
 class DashboardSessions(private val now: () -> Long = System::currentTimeMillis) {
   private val state = MutableStateFlow<List<DashboardSession>>(emptyList())
@@ -39,8 +45,9 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   val sessions: StateFlow<List<DashboardSession>> = state.asStateFlow()
 
   @Synchronized
-  fun open(id: Long, address: String, userAgent: String?) {
-    val session = DashboardSession(id, address, browserSummary(userAgent), now(), lastReport[address])
+  fun open(id: Long, address: String, userAgent: String?, page: String? = null) {
+    val session =
+      DashboardSession(id, address, browserSummary(userAgent), now(), page, lastReport[key(address, page)])
     state.update { it + session }
   }
 
@@ -50,16 +57,41 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   }
 
   /**
-   * Attaches [report] to every session from [address]. Its error is the browser's words, but it comes
-   * from whoever posts, so it is kept to one line of bounded length like the log line made of it.
+   * Attaches [report] to the sessions of [page], or — without one — to every session from [address]
+   * that has no page either. Its error is the browser's words, but it comes from whoever posts, so it
+   * is kept to one line of bounded length like the log line made of it.
    */
   @Synchronized
-  fun report(address: String, incoming: WakeLockReport) {
+  fun report(address: String, page: String?, incoming: WakeLockReport) {
     val report = incoming.copy(error = incoming.error?.let(::loggable))
-    lastReport.remove(address) // re-inserted last, so it is the newest
-    lastReport[address] = report
-    state.update { sessions -> sessions.map { if (it.address == address) it.copy(wakeLock = report) else it } }
+    val key = key(address, page)
+    lastReport.remove(key) // re-inserted last, so it is the newest
+    lastReport[key] = report
+    state.update { sessions ->
+      sessions.map {
+        if (key(it.address, it.page) ==
+          key
+        ) {
+          it.copy(wakeLock = report)
+        } else {
+          it
+        }
+      }
+    }
   }
+
+  private fun key(address: String, page: String?) = if (page != null) "page:$page" else "address:$address"
 }
+
+/**
+ * The page id a dashboard sent, if it is one: it comes from anything on the LAN, and is only ever
+ * compared, so anything but a short run of letters, digits and dashes is taken for none.
+ */
+fun pageId(raw: String?): String? = raw?.takeIf {
+  it.length in 1..MAX_PAGE_ID &&
+    it.all { c -> c.isLetterOrDigit() || c == '-' }
+}
+
+private const val MAX_PAGE_ID = 64
 
 private const val MAX_REMEMBERED_REPORTS = 64

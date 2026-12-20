@@ -570,6 +570,7 @@ class VdtServer(private val settings: ServerSettings) {
             sessionId,
             call.request.origin.remoteAddress,
             call.request.headers[HttpHeaders.UserAgent],
+            pageId(call.request.queryParameters["page"]),
           )
           // Outgoing: push each StateFlow's current value on connect + every subsequent update. One job
           // per channel so the slow taskList feed broadcasts on its own cadence, not the telemetry tick.

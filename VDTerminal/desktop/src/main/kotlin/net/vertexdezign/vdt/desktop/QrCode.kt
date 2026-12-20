@@ -18,16 +18,16 @@ import io.nayuki.qrcodegen.QrCode
 private const val QUIET_ZONE = 4
 
 /**
- * [text] as a QR code, [size] square including its quiet zone.
+ * [text] as a QR code, [size] square including its quiet zone; [description] is what a screen reader says.
  *
  * Black on white in both palettes, on purpose: a camera reads dark modules on a light ground, and an
  * inverted code is one many phone readers refuse. It is a mark for a camera rather than ink on a
  * panel — the one place this window uses literal black and white for something other than the shell.
  */
 @Composable
-fun QrCode(text: String, modifier: Modifier = Modifier, size: Dp = 188.dp) {
+fun QrCode(text: String, description: String, modifier: Modifier = Modifier, size: Dp = 188.dp) {
   val code = remember(text) { QrCode.encodeText(text, QrCode.Ecc.MEDIUM) }
-  Canvas(modifier.size(size).semantics { contentDescription = "QR code for $text" }) {
+  Canvas(modifier.size(size).semantics { contentDescription = description }) {
     val modules = code.size + 2 * QUIET_ZONE
     val cell = this.size.minDimension / modules
     drawRect(Color.White)

@@ -132,6 +132,25 @@ class DiagnosticsTest {
   }
 
   @Test
+  fun `the settings and the logs go in with the home folder written as a tilde`() {
+    val dir = createTempDirectory("bugreport")
+    val settingsFile =
+      dir.resolve("settings.yml").apply { writeText("gameDir: \"C:\\\\Users\\\\you\\\\Documents\"\n") }
+    val logs = dir.resolve("logs").createDirectories()
+    logs.resolve("vdterminal.log").writeText("Watching c:\\users\\you\\x\r\nkept: C:\\Users\\young\r\n")
+
+    val out = ByteArrayOutputStream()
+    BugReport.write(out, "diagnostics", settingsFile, logs, home = "C:\\Users\\you")
+
+    val entries = mutableMapOf<String, String>()
+    ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+      generateSequence { zip.nextEntry }.forEach { entries[it.name] = zip.readBytes().decodeToString() }
+    }
+    assertEquals("gameDir: \"~\\\\Documents\"\n", entries["settings.yml"])
+    assertEquals("Watching ~\\x\r\nkept: C:\\Users\\young\r\n", entries["logs/vdterminal.log"])
+  }
+
+  @Test
   fun `the report's name carries the moment`() {
     assertEquals("vdterminal-report-20251206-055320", BugReport.suggestedName(1_765_000_400_000L, ZoneOffset.UTC))
   }

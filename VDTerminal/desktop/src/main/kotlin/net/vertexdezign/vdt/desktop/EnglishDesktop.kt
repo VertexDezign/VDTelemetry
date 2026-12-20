@@ -40,6 +40,8 @@ object EnglishDesktop : DesktopStrings {
   override val otherDevicesScreenOn = "Other devices, screen kept on"
   override val copy = "Copy"
   override val copied = "Copied"
+
+  override fun qrCodeFor(url: String) = "QR code for $url"
   override val open = "Open"
   override val showQr = "QR"
   override val qrShown = "QR shown"
@@ -143,6 +145,8 @@ object EnglishDesktop : DesktopStrings {
   override val errorEmptyFolder = "Choose the game folder"
   override val errorInvalidPort = "A port is a number from 1 to 65535"
   override val errorSamePorts = "The two ports must differ"
+  override val warnHttpsOff =
+    "Applied, but the HTTPS address could not be set up, so tablets get only the plain one; the log says why."
   override val errorSaveFailed = "The settings could not be saved, so nothing changed; the log says why."
   override val errorInvalidFolder = "This is not a folder path"
 
@@ -175,9 +179,13 @@ object EnglishDesktop : DesktopStrings {
   override fun bugReportSaved(path: String) = "Bug report saved to $path"
 
   override val bugReportFailed = "The bug report could not be saved; the log says why."
+
+  override fun bugReportExists(path: String) = "$path already exists and was left as it is. Save under another name."
+
+  override val copyFailed = "The diagnostics could not be copied; the clipboard refused them."
   override val diagnosticsPrivacy =
-    "Both hold folder paths and this PC's network addresses (your home folder is written ~); the bug report " +
-      "adds settings.yml and the newest log files. Look them over before posting them in public."
+    "Both hold folder paths and network addresses; the bug report adds settings.yml and the newest log files. " +
+      "Your home folder is written ~ throughout, but look them over before posting them in public."
   override val cardGameFolder = "Game folder"
   override val openFolder = "Open folder"
   override val cardMod = "Mod"

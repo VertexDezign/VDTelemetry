@@ -20,9 +20,9 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.exists
-import kotlin.io.path.inputStream
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
+import kotlin.io.path.readText
 
 /**
  * Everything the diagnostics text says, captured at one moment — so the text itself is a pure function
@@ -182,18 +182,7 @@ object Diagnostics {
   }
 
   /** [path] with the home folder written `~`, so the account name stays out of a public report. */
-  internal fun tidy(path: String, home: String?): String {
-    val root = home?.trimEnd('/', '\\')
-    if (root.isNullOrEmpty()) return path
-    return when {
-      path == root -> "~"
-
-      // At a separator only: /home/bob is no prefix of /home/bobby.
-      path.startsWith(root) && path[root.length] in "/\\" -> "~" + path.substring(root.length)
-
-      else -> path
-    }
-  }
+  internal fun tidy(path: String, home: String?): String = HomeRedaction(home).apply(path)
 
   private fun mismatchNote(key: String, version: String): String = when (ModFormat.check(key, version)) {
     ModFormat.Mismatch.ModOutdated -> " (reads ${ModFormat.expected[key]}: mod outdated)"
@@ -242,7 +231,19 @@ object BugReport {
   internal fun logFiles(logFolder: Path): List<Path> =
     listOf("vdterminal.log", "vdterminal.1.log").map(logFolder::resolve).filter { it.exists() }
 
-  fun write(out: OutputStream, diagnostics: String, settingsFile: Path, logFolder: Path) {
+  /**
+   * The settings file and the logs go in with the home folder written `~`, like the diagnostics: both
+   * carry paths (the game folder, the telemetry file), and a path under the home folder names the
+   * account.
+   */
+  fun write(
+    out: OutputStream,
+    diagnostics: String,
+    settingsFile: Path,
+    logFolder: Path,
+    home: String? = System.getProperty("user.home"),
+  ) {
+    val redaction = HomeRedaction(home)
     ZipOutputStream(out).use { zip ->
       zip.putNextEntry(ZipEntry("diagnostics.txt"))
       zip.write(diagnostics.toByteArray(Charsets.UTF_8))
@@ -251,7 +252,8 @@ object BugReport {
       files.forEach { file ->
         val name = if (file == settingsFile) file.name else "logs/${file.name}"
         zip.putNextEntry(ZipEntry(name))
-        file.inputStream().use { it.copyTo(zip) }
+        // Whole, a few MB at most (the log rolls at 5): a line-wise copy would change its line ends.
+        zip.write(redaction.apply(file.readText(Charsets.UTF_8)).toByteArray(Charsets.UTF_8))
         zip.closeEntry()
       }
     }
@@ -261,4 +263,22 @@ object BugReport {
   fun suggestedName(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String =
     "vdterminal-report-" +
       DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(Instant.ofEpochMilli(nowMs).atZone(zone))
+}
+
+/**
+ * Writes the home folder `~` wherever it stands in a text — a path in a log line, in `settings.yml` —
+ * but only where it ends: `/home/bob` is no prefix of `/home/bobby`. Case is ignored, as Windows
+ * ignores it, and the doubled backslashes a quoted YAML string escapes a Windows path with are matched
+ * too.
+ */
+internal class HomeRedaction(home: String?) {
+  private val patterns =
+    home
+      ?.trimEnd('/', '\\')
+      ?.takeIf { it.isNotEmpty() }
+      ?.let { root -> listOf(root.replace("\\", "\\\\"), root).distinct() }
+      ?.map { Regex(Regex.escape(it) + "(?![\\w.-])", RegexOption.IGNORE_CASE) }
+      .orEmpty()
+
+  fun apply(text: String): String = patterns.fold(text) { acc, regex -> regex.replace(acc, "~") }
 }

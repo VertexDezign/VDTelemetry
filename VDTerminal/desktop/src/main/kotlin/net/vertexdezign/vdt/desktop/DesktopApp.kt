@@ -185,7 +185,18 @@ fun ApplicationScope.DesktopApp(
               if (kept) {
                 question = CloseQuestion.None
                 asked = true
-                visible = false
+                if (instance.reachable) {
+                  visible = false
+                } else {
+                  // The tray was seen when the dialog opened, but the dialog may have stood open while the
+                  // bar went away: hidden with neither, the window could not be brought back.
+                  checking = true
+                  scope.launch {
+                    val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
+                    checking = false
+                    if (tray) visible = false else question = CloseQuestion.NoWayBack
+                  }
+                }
               }
               kept
             },
