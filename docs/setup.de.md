@@ -243,6 +243,8 @@ Alles Weitere stellst du im Terminal selbst ein oder in
   einfacher: **Fehlerbericht speichern** auf der Seite Status packt, was VDTerminal sieht, deine
   `settings.yml` und die neuesten Protokolldateien in ein Zip, und **Diagnose kopieren** legt den ersten
   Teil zum Einfügen in ein Issue in die Zwischenablage. Alles davon enthält Ordnerpfade und
-  Netzwerkadressen; dein Benutzerordner steht überall als `~`, schau es trotzdem vor dem Anhängen durch.
+  Netzwerkadressen. Im Zip und im kopierten Text schreibt VDTerminal deinen Benutzerordner als `~`, wo
+  es ihn findet, aber verlassen kannst du dich darauf nicht, und die Protokolldatei im Protokollordner
+  bleibt, wie sie ist: Schau durch, was du anhängst, bevor du es postest.
 - Einen Fehler gefunden, oder passt etwas in dieser Anleitung nicht zu dem, was du siehst? Dann
   bitte ein Issue aufmachen unter <https://github.com/VertexDezign/VDTelemetry/issues>.

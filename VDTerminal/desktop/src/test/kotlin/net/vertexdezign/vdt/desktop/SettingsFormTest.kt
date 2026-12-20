@@ -34,6 +34,18 @@ class SettingsFormTest {
     assertEquals(StoredSettings(), form.toStored(stored, Locks(), probed))
   }
 
+  /** The server started on the default over it (see ServerSettings.resolve); the page must save over it. */
+  @Test
+  fun aStoredGameFolderThatIsNoPathCanBeSavedOver() {
+    val stored = StoredSettings(gameDir = "/games/FS25\u0000")
+    val fallback = effective(stored).gameDir
+    val form = SettingsForm.of(stored, effective(stored), noEnvironment)
+    assertEquals(fallback.toString(), form.gameDir)
+    assertNull(form.toStored(stored, Locks(), fallback).gameDir)
+    val chosen = form.copy(gameDir = "/games").toStored(stored, Locks(), probed)
+    assertEquals(folderOrNull("/games").toString(), chosen.gameDir)
+  }
+
   @Test
   fun aChangedFieldIsWrittenAndAValueWrittenBeforeStaysWritten() {
     val stored = StoredSettings(port = 3001)

@@ -30,6 +30,21 @@ class TelemetryWatcherTest {
   private fun write(name: String, text: String) =
     dir.resolve(name).also { it.parent.createDirectories() }.writeText(text)
 
+  /** A flow that keeps its last value without the file still says the file is gone. */
+  @Test
+  fun presenceFollowsTheFileWhereTheValueStays() {
+    write("vdTelemetry.json", "body")
+    val watcher = TelemetryWatcher(dir)
+    val telemetry = watcher.register("vdTelemetry.json", nullOnAbsent = false) { it }
+    val present = watcher.presence("vdTelemetry.json")
+    watcher.reparseAll()
+    assertEquals("body" to true, telemetry.value to present.value)
+
+    java.nio.file.Files.delete(dir.resolve("vdTelemetry.json"))
+    watcher.reparseAll()
+    assertEquals("body" to false, telemetry.value to present.value)
+  }
+
   @Test
   fun discoversEveryUnclaimedJsonKeyedByBaseName() {
     write("crops.json", "crops-body")

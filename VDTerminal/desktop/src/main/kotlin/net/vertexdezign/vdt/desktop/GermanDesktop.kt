@@ -198,8 +198,8 @@ object GermanDesktop : DesktopStrings {
   override val copyFailed = "Die Diagnose konnte nicht kopiert werden; die Zwischenablage hat sie abgelehnt."
   override val diagnosticsPrivacy =
     "Beide enthalten Ordnerpfade und Netzwerkadressen; der Fehlerbericht enthält dazu settings.yml und die " +
-      "neuesten Protokolldateien. Dein Benutzerordner steht überall als ~, trotzdem: Sieh sie durch, bevor du sie " +
-      "öffentlich postest."
+      "neuesten Protokolldateien. Dein Benutzerordner steht als ~, wo er gefunden wird; sieh sie trotzdem durch, " +
+      "bevor du sie öffentlich postest."
   override val cardGameFolder = "Spielordner"
   override val openFolder = "Ordner öffnen"
   override val cardMod = "Mod"

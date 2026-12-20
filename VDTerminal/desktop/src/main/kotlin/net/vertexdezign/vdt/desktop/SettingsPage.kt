@@ -118,7 +118,8 @@ fun SettingsPage(
     remember(form, stored) {
       if (errors.isEmpty()) ServerSettings.resolve(form.toStored(stored, locks, probed), effective.dataDir) else null
     }
-  val restart = next != null && next != effective
+  // A listener that did not come up is tried again by a restart on the same settings.
+  val restart = next != null && (next != effective || apply.problem == ApplyProblem.HttpsOff)
   val changes = changedFields(base, form)
 
   Column(modifier.fillMaxSize()) {
@@ -350,12 +351,12 @@ private suspend fun applySettings(
     return ApplyProblem.NotSaved
   }
   LogLevels.apply(saved.logLevel)
-  if (target == null || target == previousServer) return null
+  // The certificate could not be made, say: the server starts without the listener rather than not.
+  fun httpsMissing() = target != null && target.httpsPort != null && controller.addresses()?.securePort == null
+  // Unchanged settings restart only to try the missing listener again — Apply is offered for just that.
+  if (target == null || (target == previousServer && !httpsMissing())) return null
   val result = controller.restartAndWait(target)
-  if (result is ServerState.Running) {
-    // The certificate could not be made, say: the server starts without the listener rather than not.
-    return if (target.httpsPort != null && controller.addresses()?.securePort == null) ApplyProblem.HttpsOff else null
-  }
+  if (result is ServerState.Running) return if (httpsMissing()) ApplyProblem.HttpsOff else null
   // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —
   // in the file, and in the attempt offered again, so a retry does not write the old choice back.
   val offered = attempt.withLaterChoices(saved, store.stored.value)

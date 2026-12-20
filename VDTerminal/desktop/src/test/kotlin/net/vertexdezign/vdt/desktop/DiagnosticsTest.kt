@@ -103,6 +103,12 @@ class DiagnosticsTest {
     assertEquals("/home/young/x", Diagnostics.tidy("/home/young/x", "/home/you"))
     assertEquals("~\\Documents", Diagnostics.tidy("C:\\Users\\you\\Documents", "C:\\Users\\you"))
     assertEquals("/x", Diagnostics.tidy("/x", null))
+    // A Windows path written with forward slashes, and the home inside a longer message.
+    assertEquals("~/Documents", Diagnostics.tidy("C:/Users/you/Documents", "C:\\Users\\you"))
+    assertEquals(
+      "Could not read ~\\x.p12: denied",
+      HomeRedaction("C:\\Users\\you").apply("Could not read C:\\Users\\you\\x.p12: denied"),
+    )
     assertFalse(Diagnostics.text(snapshot(), home = home, zone = ZoneOffset.UTC).contains(home))
   }
 

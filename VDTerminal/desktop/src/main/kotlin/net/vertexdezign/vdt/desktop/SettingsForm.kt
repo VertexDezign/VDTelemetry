@@ -101,7 +101,7 @@ data class SettingsForm(
       if (locks.gameDir != null) {
         previous.gameDir
       } else {
-        keepDefault(folder, probedGameDir, previous.gameDir?.let(::Path))?.toString()
+        keepDefault(folder, probedGameDir, previous.gameDir?.let(::folderOrNull))?.toString()
       },
       port =
       if (locks.port != null) {

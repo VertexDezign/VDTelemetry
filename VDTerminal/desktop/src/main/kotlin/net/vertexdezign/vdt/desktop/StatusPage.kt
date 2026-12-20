@@ -55,6 +55,8 @@ import net.vertexdezign.vdt.server.ServerSettings
 import org.slf4j.LoggerFactory
 import java.awt.Window
 import java.io.File
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.StandardOpenOption
 import java.util.Locale
 import kotlin.io.path.name
 import kotlin.io.path.outputStream
@@ -205,18 +207,21 @@ private suspend fun saveBugReport(
   } else {
     // Not every platform's dialog adds the extension it was given.
     val target = if (chosen.name.endsWith(".zip", ignoreCase = true)) chosen else File(chosen.path + ".zip")
-    // The dialog asked about overwriting the name it was given, not about this one.
-    if (target != chosen && withContext(Dispatchers.IO) { target.exists() }) {
-      log.warn("Bug report: {} already exists; not saved over it", target)
-      ReportOutcome.Exists(target.path)
-    } else {
+    // The dialog asked about overwriting the name it was given, not about this one: that is only ever
+    // created new, never truncated, even should it appear between a check and the write.
+    val options =
+      if (target == chosen) emptyArray() else arrayOf(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+    try {
       withContext(Dispatchers.IO) {
-        target.toPath().outputStream().use { out ->
+        target.toPath().outputStream(*options).use { out ->
           BugReport.write(out, diagnostics, store.file, DesktopLogging.logFolder(controller.dataDir))
         }
       }
       log.info("Bug report saved to {}", target)
       ReportOutcome.Saved(target.path)
+    } catch (_: FileAlreadyExistsException) {
+      log.warn("Bug report: {} already exists; not saved over it", target)
+      ReportOutcome.Exists(target.path)
     }
   }
 } catch (e: Exception) {

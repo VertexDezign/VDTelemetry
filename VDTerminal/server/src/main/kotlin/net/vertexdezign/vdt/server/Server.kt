@@ -370,7 +370,11 @@ class VdtServer(private val settings: ServerSettings) {
     // the same versions the dashboard compares (app FormatVersions.kt), read here off the parsed files.
     val versionFeeds: List<Flow<Pair<String, String?>>> =
       listOf(
-        telemetryState.map { "telemetry" to it?.version },
+        // The dashboard keeps the last telemetry when the file goes (disabling the export deletes it); the
+        // version doesn't stay with it — no file, no entry.
+        combine(telemetryState, watcher.presence(telemetryPath.fileName.toString())) { telemetry, present ->
+          "telemetry" to telemetry?.version?.takeIf { present }
+        },
         taskListState.map { "taskList" to it?.version },
         cropRotationState.map { "cropRotation" to it?.version },
         realisticCropRotationState.map { "realisticCropRotation" to it?.version },

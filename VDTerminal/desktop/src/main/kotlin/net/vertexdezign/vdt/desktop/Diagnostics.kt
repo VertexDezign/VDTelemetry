@@ -178,7 +178,9 @@ object Diagnostics {
       val since = age((s.nowMs - d.connectedAtEpochMs).coerceAtLeast(0))
       line("  ${d.address}  ${d.browser ?: "unknown browser"}  connected $since  screen: ${screen(d)}")
     }
-    return out.toString()
+    // Over the whole text too, not only the paths it formats: an error message (the server's failure,
+    // a browser's) can carry a path of its own.
+    return HomeRedaction(home).apply(out.toString())
   }
 
   /** [path] with the home folder written `~`, so the account name stays out of a public report. */
@@ -268,15 +270,20 @@ object BugReport {
 /**
  * Writes the home folder `~` wherever it stands in a text — a path in a log line, in `settings.yml` —
  * but only where it ends: `/home/bob` is no prefix of `/home/bobby`. Case is ignored, as Windows
- * ignores it, and the doubled backslashes a quoted YAML string escapes a Windows path with are matched
- * too.
+ * ignores it; a Windows path is matched with forward slashes too, and with the doubled backslashes a
+ * quoted YAML string escapes it with. Best effort: the account name written some other way stays.
  */
 internal class HomeRedaction(home: String?) {
   private val patterns =
     home
       ?.trimEnd('/', '\\')
       ?.takeIf { it.isNotEmpty() }
-      ?.let { root -> listOf(root.replace("\\", "\\\\"), root).distinct() }
+      ?.let { root ->
+        // Either separator (a hand-edited `C:/Users/you` works on Windows too), each also doubled.
+        listOf(root, root.replace('\\', '/'), root.replace('/', '\\'))
+          .flatMap { listOf(it, it.replace("\\", "\\\\")) }
+          .distinct()
+      }
       ?.map { Regex(Regex.escape(it) + "(?![\\w.-])", RegexOption.IGNORE_CASE) }
       .orEmpty()
 

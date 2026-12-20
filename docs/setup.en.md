@@ -226,7 +226,8 @@ Everything else is tuned from the terminal itself or from
   on Linux. The **Open log folder** button on the Logs page takes you there. Easier still: **Save bug
   report** on the Status page puts what VDTerminal sees, your `settings.yml` and the newest log files
   in one zip, and **Copy diagnostics** puts the first part on the clipboard for pasting into an issue.
-  All of it contains folder paths and network addresses; your home folder is written `~` throughout,
-  but look it over before you attach it.
+  All of it contains folder paths and network addresses. In the zip and the copied text VDTerminal
+  writes your home folder as `~` where it finds it, but that is no guarantee, and the log file in the
+  log folder is left as it is: look over whatever you attach before you post it.
 - Found a bug, or something in this guide that didn't match what you saw? Please open an issue at
   <https://github.com/VertexDezign/VDTelemetry/issues>.

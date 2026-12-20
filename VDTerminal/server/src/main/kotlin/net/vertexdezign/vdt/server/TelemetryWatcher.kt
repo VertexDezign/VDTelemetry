@@ -56,6 +56,9 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
   private inner class WatchedFile<T>(val fileName: String, val nullOnAbsent: Boolean, val parse: (String) -> T) {
     val flow = MutableStateFlow<T?>(null)
 
+    /** Whether the file was there at the last look; a [nullOnAbsent] = false flow keeps its value without it. */
+    val present = MutableStateFlow(false)
+
     // Observed write cadence for the diagnostics channel (see snapshotCadence). Only successful
     // content parses feed it; an absent/torn-read reparse is not a write.
     val cadence = CadenceTracker(fileName)
@@ -71,6 +74,7 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
       val path = dir.resolve(fileName)
       try {
         if (!path.exists()) {
+          present.value = false
           if (nullOnAbsent) {
             flow.value = null
           } else {
@@ -78,6 +82,7 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
           }
           return
         }
+        present.value = true
         val mtimeMs = path.getLastModifiedTime().toMillis()
         if (mtimeMs == lastGoodMtimeMs) return // duplicate event for a write we already processed
         flow.value = parse(path.readText())
@@ -179,6 +184,12 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
     channels.add(channel)
     return channel.flow.asStateFlow()
   }
+
+  /**
+   * Whether the registered [fileName] is on disk, as of the watcher's last look: what a flow registered
+   * with `nullOnAbsent = false` can't say, as it keeps its last value when the file goes.
+   */
+  fun presence(fileName: String): StateFlow<Boolean> = channels.first { it.fileName == fileName }.present.asStateFlow()
 
   /**
    * Watch every other `*.json` in the directory as one keyed map — see [WatchedRest]. At most one

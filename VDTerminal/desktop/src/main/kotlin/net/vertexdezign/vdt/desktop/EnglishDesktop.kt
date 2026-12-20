@@ -185,7 +185,7 @@ object EnglishDesktop : DesktopStrings {
   override val copyFailed = "The diagnostics could not be copied; the clipboard refused them."
   override val diagnosticsPrivacy =
     "Both hold folder paths and network addresses; the bug report adds settings.yml and the newest log files. " +
-      "Your home folder is written ~ throughout, but look them over before posting them in public."
+      "Your home folder is written ~ wherever it is found, but look them over before posting them in public."
   override val cardGameFolder = "Game folder"
   override val openFolder = "Open folder"
   override val cardMod = "Mod"

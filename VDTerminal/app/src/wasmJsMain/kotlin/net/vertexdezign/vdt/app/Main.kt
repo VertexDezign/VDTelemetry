@@ -11,6 +11,7 @@ import io.ktor.http.contentType
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,7 @@ import net.vertexdezign.vdt.app.alerts.AlertInputs
 import net.vertexdezign.vdt.app.alerts.AlertSeverity
 import net.vertexdezign.vdt.app.alerts.ModFormatAlerts
 import net.vertexdezign.vdt.app.apps.AppRegistry
+import net.vertexdezign.vdt.app.net.ConnectionState
 import net.vertexdezign.vdt.app.net.TelemetryRepository
 import net.vertexdezign.vdt.app.pages.PageStore
 import net.vertexdezign.vdt.app.state.DisplayRequest
@@ -83,12 +85,22 @@ fun main() {
   // (see WakeLockReport) — once each time that settles into something new.
   val wakeReports = SettledChange<WakeLockReport>()
   val wakeReportUrl = "${location.protocol}//${location.host}/api/wake-lock?page=$page"
+  // Posted one at a time, so a slow post can't land after the newer one; conflated, so only the newest
+  // waits. The last one goes again whenever the socket connects: a restarted server knows no report,
+  // and an unchanged state would not be sent again on its own.
+  val reportQueue = Channel<WakeLockReport>(Channel.CONFLATED)
+  var lastReport: WakeLockReport? = null
+  scope.launch { for (report in reportQueue) postWakeLockReport(wakeReportUrl, report) }
+  scope.launch {
+    repository.connection.collect { if (it == ConnectionState.Connected) lastReport?.let(reportQueue::trySend) }
+  }
   scope.launch {
     while (isActive && WakeLock.supported) {
       wakeLock.value = currentWakeStatus()
       wakeReports.offer(WakeLock.report())?.let { report ->
         println("VDT: wake lock $report")
-        launch { postWakeLockReport(wakeReportUrl, report) }
+        lastReport = report
+        reportQueue.trySend(report)
       }
       delay(500)
     }
