@@ -351,7 +351,13 @@ private suspend fun applySettings(
     return ApplyProblem.NotSaved
   }
   LogLevels.apply(saved.logLevel)
-  if (target == null || !restartNeeded(target, previousServer, controller.state.value)) return null
+  if (target == null) return null
+  val running = controller.state.value
+  // No restart can still leave HTTPS missing (both listeners on one port): the warning stays rather than
+  // clear as though this Apply had brought it back.
+  if (!restartNeeded(target, previousServer, running)) {
+    return if (httpsMissing(target, running)) ApplyProblem.HttpsOff else null
+  }
   val result = controller.restartAndWait(target)
   if (result is ServerState.Running) return if (httpsMissing(target, result)) ApplyProblem.HttpsOff else null
   // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —

@@ -45,6 +45,27 @@ class TelemetryWatcherTest {
     assertEquals("body" to false, telemetry.value to present.value)
   }
 
+  /** A folder renamed away and back keeps its files' mtimes; coming back, they are read again. */
+  @Test
+  fun aFileBackWithItsOldMtimeIsReadAgain() {
+    write("map.json", "body")
+    val file = dir.resolve("map.json")
+    val mtime = Files.getLastModifiedTime(file)
+    val watcher = TelemetryWatcher(dir)
+    val map = watcher.register("map.json", nullOnAbsent = true) { it }
+    watcher.reparseAll()
+
+    val aside = dir.resolve("map.json.aside")
+    Files.move(file, aside)
+    watcher.reparseAll()
+    assertEquals(null, map.value)
+
+    Files.move(aside, file)
+    Files.setLastModifiedTime(file, mtime)
+    watcher.reparseAll()
+    assertEquals("body", map.value)
+  }
+
   @Test
   fun discoversEveryUnclaimedJsonKeyedByBaseName() {
     write("crops.json", "crops-body")

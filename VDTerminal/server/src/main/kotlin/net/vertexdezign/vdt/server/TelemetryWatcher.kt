@@ -77,6 +77,8 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
           present.value = false
           if (nullOnAbsent) {
             flow.value = null
+            // Forgotten with the value: a file put back unchanged (a folder renamed back) is a new read.
+            lastGoodMtimeMs = null
           } else {
             log.warn("File not present (yet): {}", path)
           }
