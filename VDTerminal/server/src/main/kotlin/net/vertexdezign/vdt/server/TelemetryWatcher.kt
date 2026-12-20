@@ -259,6 +259,10 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
     FileSystems.getDefault().newWatchService().use { ws ->
       dir.register(ws, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE)
       log.info("Watching {} for {}", dir, channels.map { it.fileName })
+      // A watch reports what happens from now on: whatever was written before it — the folder appearing
+      // during the retry delay, files and all, or a write while the last watch was down — is read here.
+      // Unchanged files are skipped by their mtime, so the first session's double look costs nothing.
+      reparseAll()
 
       while (currentCoroutineContext().isActive) {
         // Poll (rather than take()) so the coroutine stays cancellable.

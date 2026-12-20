@@ -12,6 +12,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,6 +33,14 @@ class SettingsFormTest {
     val form = SettingsForm.of(stored, effective(stored), noEnvironment)
     // The defaults stay unwritten, so a later version's better default still reaches the player.
     assertEquals(StoredSettings(), form.toStored(stored, Locks(), probed))
+  }
+
+  @Test
+  fun onlyOtherSettingsRestartAServerThatHasEveryListener() {
+    val runs = effective(StoredSettings())
+    assertFalse(restartNeeded(null, runs, ServerState.Stopped))
+    assertFalse(restartNeeded(runs, runs, ServerState.Failed("port taken")))
+    assertTrue(restartNeeded(runs.copy(port = 4001), runs, ServerState.Stopped))
   }
 
   /** The server started on the default over it (see ServerSettings.resolve); the page must save over it. */

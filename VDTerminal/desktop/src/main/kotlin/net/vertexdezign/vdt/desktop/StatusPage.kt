@@ -58,6 +58,7 @@ import java.io.File
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.StandardOpenOption
 import java.util.Locale
+import kotlin.io.path.deleteIfExists
 import kotlin.io.path.name
 import kotlin.io.path.outputStream
 
@@ -213,8 +214,16 @@ private suspend fun saveBugReport(
       if (target == chosen) emptyArray() else arrayOf(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
     try {
       withContext(Dispatchers.IO) {
-        target.toPath().outputStream(*options).use { out ->
-          BugReport.write(out, diagnostics, store.file, DesktopLogging.logFolder(controller.dataDir))
+        val stream = target.toPath().outputStream(*options)
+        // Opened, so the file is this attempt's — made new, or one the dialog was told to replace. A
+        // half-written zip is no report, and left behind it would only block the next try at its name.
+        try {
+          stream.use { out ->
+            BugReport.write(out, diagnostics, store.file, DesktopLogging.logFolder(controller.dataDir))
+          }
+        } catch (e: Exception) {
+          runCatching { target.toPath().deleteIfExists() }
+          throw e
         }
       }
       log.info("Bug report saved to {}", target)

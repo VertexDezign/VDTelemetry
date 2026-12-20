@@ -98,6 +98,7 @@ fun SettingsPage(
   val strings = LocalDesktopStrings.current
   val stored by store.stored.collectAsState()
   val effective by controller.settings.collectAsState()
+  val serverState by controller.state.collectAsState()
   val locks = remember { Locks.from() }
   val base = remember(stored, effective) { SettingsForm.of(stored, effective) }
   // Reset by every Apply that took, too: one that saved what was already there (`3001 ` for 3001)
@@ -118,8 +119,7 @@ fun SettingsPage(
     remember(form, stored) {
       if (errors.isEmpty()) ServerSettings.resolve(form.toStored(stored, locks, probed), effective.dataDir) else null
     }
-  // A listener that did not come up is tried again by a restart on the same settings.
-  val restart = next != null && (next != effective || apply.problem == ApplyProblem.HttpsOff)
+  val restart = restartNeeded(next, effective, serverState)
   val changes = changedFields(base, form)
 
   Column(modifier.fillMaxSize()) {
@@ -351,12 +351,9 @@ private suspend fun applySettings(
     return ApplyProblem.NotSaved
   }
   LogLevels.apply(saved.logLevel)
-  // The certificate could not be made, say: the server starts without the listener rather than not.
-  fun httpsMissing() = target != null && target.httpsPort != null && controller.addresses()?.securePort == null
-  // Unchanged settings restart only to try the missing listener again — Apply is offered for just that.
-  if (target == null || (target == previousServer && !httpsMissing())) return null
+  if (target == null || !restartNeeded(target, previousServer, controller.state.value)) return null
   val result = controller.restartAndWait(target)
-  if (result is ServerState.Running) return if (httpsMissing()) ApplyProblem.HttpsOff else null
+  if (result is ServerState.Running) return if (httpsMissing(target, result)) ApplyProblem.HttpsOff else null
   // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —
   // in the file, and in the attempt offered again, so a retry does not write the old choice back.
   val offered = attempt.withLaterChoices(saved, store.stored.value)
@@ -372,6 +369,20 @@ private suspend fun applySettings(
     runningAgain = runningAgain,
   )
 }
+
+/**
+ * Whether applying [target] restarts the server — decided here for the button's label and for the
+ * Apply itself alike, so the button never says "Apply" for one that disconnects the dashboards.
+ * Settings other than those it [runs] on restart it, and so do the same ones while the HTTPS listener
+ * they ask for did not come up: a restart is how that is tried again.
+ */
+internal fun restartNeeded(target: ServerSettings?, runs: ServerSettings, state: ServerState): Boolean =
+  target != null && (target != runs || httpsMissing(target, state))
+
+/** The server runs, but without the HTTPS listener [settings] ask for — its certificate could not be made, say. */
+internal fun httpsMissing(settings: ServerSettings, state: ServerState): Boolean = state is ServerState.Running &&
+  settings.httpsPort != null &&
+  state.server.addresses.value?.let { it.securePort == null } == true
 
 /** How many fields [form] changed from [base]. */
 private fun changedFields(base: SettingsForm, form: SettingsForm): Int = listOf(

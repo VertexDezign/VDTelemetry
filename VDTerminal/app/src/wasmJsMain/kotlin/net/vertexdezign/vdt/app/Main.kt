@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.app.alerts.AlertEngine
@@ -224,12 +225,18 @@ private val reportJson = Json { encodeDefaults = false }
 private suspend fun postWakeLockReport(url: String, report: WakeLockReport) {
   val client = HttpClient()
   try {
-    client.post(url) {
-      contentType(ContentType.Application.Json)
-      setBody(reportJson.encodeToString(WakeLockReport.serializer(), report))
+    // Bounded: reports go one at a time, and a post the network never settles would hold every newer
+    // one behind it. A report given up on is only a line the console misses; the next one follows.
+    withTimeoutOrNull(WAKE_REPORT_TIMEOUT_MS) {
+      client.post(url) {
+        contentType(ContentType.Application.Json)
+        setBody(reportJson.encodeToString(WakeLockReport.serializer(), report))
+      }
     }
   } catch (_: Exception) {
   } finally {
     client.close()
   }
 }
+
+private const val WAKE_REPORT_TIMEOUT_MS = 5_000L
