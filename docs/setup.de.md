@@ -236,6 +236,7 @@ Alles Weitere stellst du im Terminal selbst ein oder in
   Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
   Adresse deines PCs; abschalten lässt sich das in den Einstellungen von VDTerminal: Haken bei
   **Auf GitHub nach Updates suchen** entfernen und **Übernehmen und Server neu starten** drücken.
+  (Ist die Umgebungsvariable `VDT_UPDATE_CHECK` gesetzt, entscheidet sie, und der Haken ist gesperrt.)
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:
