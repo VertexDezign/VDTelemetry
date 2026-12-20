@@ -374,10 +374,12 @@ private suspend fun applySettings(
  * Whether applying [target] restarts the server — decided here for the button's label and for the
  * Apply itself alike, so the button never says "Apply" for one that disconnects the dashboards.
  * Settings other than those it [runs] on restart it, and so do the same ones while the HTTPS listener
- * they ask for did not come up: a restart is how that is tried again.
+ * they ask for did not come up: a restart is how that is tried again. Not when both listeners are given
+ * the same port, which only the environment can do (the form refuses it): no restart would change that,
+ * so the warning stays without an Apply that only disconnects the dashboards again.
  */
 internal fun restartNeeded(target: ServerSettings?, runs: ServerSettings, state: ServerState): Boolean =
-  target != null && (target != runs || httpsMissing(target, state))
+  target != null && (target != runs || (httpsMissing(target, state) && target.httpsPort != target.port))
 
 /** The server runs, but without the HTTPS listener [settings] ask for — its certificate could not be made, say. */
 internal fun httpsMissing(settings: ServerSettings, state: ServerState): Boolean = state is ServerState.Running &&

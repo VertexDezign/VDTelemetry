@@ -253,6 +253,8 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
       // Not an error: the mod creates the folder on map load, so before the first session there is
       // simply nothing to watch yet. Retry rather than give up (this used to end the coroutine).
       log.warn("Watch directory does not exist: {} — serving last good state only", dir)
+      // Its files went with it: an absent file resets what resets on absence, and says it is gone.
+      reparseAll()
       return
     }
 
@@ -266,7 +268,13 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
 
       while (currentCoroutineContext().isActive) {
         // Poll (rather than take()) so the coroutine stays cancellable.
-        val key = ws.poll(1, TimeUnit.SECONDS) ?: continue
+        val key = ws.poll(1, TimeUnit.SECONDS)
+        if (key == null) {
+          // A folder renamed or unmounted away can leave the key valid and send nothing: looked for
+          // once a second, and gone, it ends this session for the retry loop.
+          if (!dir.exists()) return
+          continue
+        }
         val changed = mutableSetOf<WatchedFile<*>>()
         var restChanged = false
         for (event in key.pollEvents()) {
