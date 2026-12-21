@@ -43,8 +43,9 @@ fun availableUpdate(controller: ServerController): UpdateCheck? {
 }
 
 /**
- * The banner above every page while a newer release is out. "Later" hides it until the next release;
- * the rail keeps a link to it all along, so hiding it loses nothing. With the window closed, the tray
+ * The banner above every page while a newer release is out. "Later" hides it for this run, until a
+ * newer release is found or VDTerminal starts again; the rail keeps a link to it all along, so hiding it
+ * loses nothing. With the window closed, the tray
  * menu has the entry: there is no OS notification, which Nucleus' tray does not offer (see FUTURE.md).
  */
 @Composable

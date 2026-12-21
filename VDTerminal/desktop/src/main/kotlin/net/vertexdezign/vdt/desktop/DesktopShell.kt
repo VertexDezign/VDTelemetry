@@ -69,7 +69,8 @@ fun DesktopShell(
   val scope = rememberCoroutineScope()
   val settingsApply = remember { SettingsApply(scope) }
   val update = availableUpdate(controller)
-  // The release "Later" was said to; the next one shows again.
+  // The release "Later" was said to; a newer one shows again. Kept for this run only, not in
+  // settings.yml, on purpose: "later" is a reminder, and the next start is when it comes back.
   var later by rememberSaveable { mutableStateOf<String?>(null) }
   Row(modifier.fillMaxSize().background(VdtColors.Light)) {
     Rail(page = page, onPage = { page = it }, state = state, update = update, icon = icon, onQuit = onQuit)
