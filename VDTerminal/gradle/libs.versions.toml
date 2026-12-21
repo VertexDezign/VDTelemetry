@@ -1,11 +1,11 @@
 [versions]
 kotlin = "2.5.0"
 compose = "1.13.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
 multiplatformSettings = "1.3.0"
-logback = "1.6.8"
+logback = "1.6.10"
 qrcodegen = "1.8.0"
 spotless = "8.12.0"
 ktlint = "1.8.0"
