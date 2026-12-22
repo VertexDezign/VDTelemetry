@@ -683,8 +683,9 @@ Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the updat
 - **Not seen anywhere yet:** the Settings page (Browse through the XDG portal, a field locked by `VDT_PORT`, Apply going
   Starting → Running with dashboards reconnecting, a failed Apply rolling back, "Start in the tray", setting the close
   choice back to Ask, a broken `settings.yml` set aside); the Status page with a game running (channels going
-  Live/Quiet, a format mismatch, a tablet on the secure and on the plain address, a refused wake lock) and Save bug
-  report; the update banner, the rail's link and the tray entry against a real newer release.
+  Live/Quiet, a format mismatch) and Save bug report; the Connect page's dashboard table with a tablet on the secure and
+  on the plain address, and with a refused wake lock; the update banner, the rail's link and the tray entry against a
+  real newer release.
 - **Not seen on Windows, KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question
   without a tray, a second start bringing the window forward, and the packaged Windows image (`--icon`, no console
   window, the `.ico` sizes).

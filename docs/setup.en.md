@@ -116,7 +116,7 @@ the connection itself is encrypted.
 If you added the dashboard to the home screen before, add it again from the secure address: the old
 icon still opens the plain one.
 
-The **Status** page lists every connected dashboard and whether it keeps its screen on: *Held* is the
+The **Connect** page also lists every connected dashboard and whether it keeps its screen on: *Held* is the
 proper route, *Video playing* the plain-address one, which only an iPad honours. The **Logs** page has
 the same as a line, worth pasting into a bug report:
 `Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`.

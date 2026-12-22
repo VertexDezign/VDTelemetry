@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import net.vertexdezign.vdt.WakeLockReport
 
-/** One connected dashboard, as the desktop app's Status page lists it. */
+/** One connected dashboard, as the desktop app's Connect page lists it. */
 data class DashboardSession(
   val id: Long,
   /** Where it connects from, as the server sees it. */

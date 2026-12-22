@@ -125,7 +125,7 @@ weiterhin „Nicht sicher“ — das bezieht sich auf das Zertifikat, die Verbin
 Hast du das Dashboard schon zum Startbildschirm hinzugefügt, füge es von der sicheren Adresse aus neu
 hinzu: Das alte Symbol öffnet weiterhin die normale Adresse.
 
-Die Seite **Status** listet jedes verbundene Dashboard und ob es seinen Bildschirm anhält: *Gehalten*
+Die Seite **Verbinden** listet auch jedes verbundene Dashboard und ob es seinen Bildschirm anhält: *Gehalten*
 ist der richtige Weg, *Video läuft* der über die normale Adresse, den nur ein iPad beachtet. Die Seite
 **Protokoll** hat dasselbe als Zeile, und die gehört in jede Fehlermeldung:
 `Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`.

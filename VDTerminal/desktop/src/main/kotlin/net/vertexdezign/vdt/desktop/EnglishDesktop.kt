@@ -247,7 +247,7 @@ object EnglishDesktop : DesktopStrings {
   override val healthNotWritten = "Not written"
   override val noChannels = "The server is not running."
   override val dashboardsCaption = "Connected dashboards"
-  override val noDashboards = "No dashboard is connected. The Connect page has the addresses."
+  override val noDashboards = "No dashboard is connected. Open one of the addresses above."
   override val colBrowser = "Browser"
   override val colAddress = "Address"
   override val colConnected = "Connected for"

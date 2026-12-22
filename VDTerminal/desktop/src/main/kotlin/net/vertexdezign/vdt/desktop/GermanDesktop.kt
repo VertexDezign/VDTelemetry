@@ -263,7 +263,7 @@ object GermanDesktop : DesktopStrings {
   override val healthNotWritten = "Nicht geschrieben"
   override val noChannels = "Der Server läuft nicht."
   override val dashboardsCaption = "Verbundene Dashboards"
-  override val noDashboards = "Kein Dashboard verbunden. Die Adressen stehen auf der Seite Verbinden."
+  override val noDashboards = "Kein Dashboard verbunden. Öffne eine der Adressen oben."
   override val colBrowser = "Browser"
   override val colAddress = "Adresse"
   override val colConnected = "Verbunden seit"
