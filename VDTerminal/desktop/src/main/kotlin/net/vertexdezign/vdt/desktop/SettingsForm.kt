@@ -7,6 +7,7 @@ import net.vertexdezign.vdt.server.Environment
 import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.StoredSettings
+import net.vertexdezign.vdt.server.ThemeChoice
 import net.vertexdezign.vdt.server.WindowSettings
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -28,10 +29,13 @@ data class Locks(
   companion object {
     fun from(environment: Environment = System::getenv): Locks {
       fun lock(name: String) = name.takeIf { Config.env(it, environment) != null }
+
+      // A port that is no number is passed over (see ServerSettings.resolve), so it decides nothing.
+      fun lockPort(name: String) = name.takeIf { Config.envInt(it, environment) != null }
       return Locks(
         gameDir = lock(EnvVar.GAME_DIR),
-        port = lock(EnvVar.PORT),
-        httpsPort = lock(EnvVar.HTTPS_PORT),
+        port = lockPort(EnvVar.PORT),
+        httpsPort = lockPort(EnvVar.HTTPS_PORT),
         updateCheck = lock(EnvVar.UPDATE_CHECK),
         logLevel = lock(EnvVar.LOG_LEVEL),
       )
@@ -66,6 +70,7 @@ data class SettingsForm(
   val logLevel: String,
   /** `en`, `de`, or null for the system's language. */
   val language: String?,
+  val theme: ThemeChoice,
   val startMinimized: Boolean,
   val onClose: CloseAction,
 ) {
@@ -132,7 +137,8 @@ data class SettingsForm(
       } else {
         keepDefault(logLevel, LogLevels.DEFAULT, previous.logLevel)
       },
-      window = WindowSettings(language = language, startMinimized = startMinimized, onClose = onClose),
+      window =
+      WindowSettings(language = language, theme = theme, startMinimized = startMinimized, onClose = onClose),
     )
   }
 
@@ -153,6 +159,7 @@ data class SettingsForm(
         ?.uppercase()
         ?.takeIf { it in LogLevels.offered } ?: LogLevels.DEFAULT,
       language = stored.window.language,
+      theme = stored.window.theme,
       startMinimized = stored.window.startMinimized,
       onClose = stored.window.onClose,
     )
@@ -160,6 +167,14 @@ data class SettingsForm(
     private fun String.toPortOrNull(): Int? = trim().toIntOrNull()?.takeIf { it in 1..65535 }
   }
 }
+
+/**
+ * The game folder the form takes for the default: the one the running server ([runs]) guessed, when it
+ * guessed. Not a fresh guess — the game may have made its folder since, and the old guess, untouched in
+ * the form, would then look chosen and be written to `settings.yml` for good.
+ */
+internal fun defaultGameDir(runs: ServerSettings): Path =
+  if (runs.gameDirCandidates.isNotEmpty()) runs.gameDir else Config.probedGameDir()
 
 /** What a chosen game folder holds, as far as VDTerminal is concerned. */
 sealed interface GameFolderStatus {
@@ -212,6 +227,7 @@ fun StoredSettings.rolledBack(saved: StoredSettings, previous: StoredSettings): 
     window =
     window.copy(
       language = back(window.language, saved.window.language, previous.window.language),
+      theme = back(window.theme, saved.window.theme, previous.window.theme),
       startMinimized = back(window.startMinimized, saved.window.startMinimized, previous.window.startMinimized),
       onClose = back(window.onClose, saved.window.onClose, previous.window.onClose),
     ),
@@ -226,6 +242,7 @@ fun SettingsForm.withLaterChoices(saved: StoredSettings, current: StoredSettings
   fun <T> later(form: T, wrote: T, now: T): T = if (now != wrote) now else form
   return copy(
     language = later(language, saved.window.language, current.window.language),
+    theme = later(theme, saved.window.theme, current.window.theme),
     startMinimized = later(startMinimized, saved.window.startMinimized, current.window.startMinimized),
     onClose = later(onClose, saved.window.onClose, current.window.onClose),
   )

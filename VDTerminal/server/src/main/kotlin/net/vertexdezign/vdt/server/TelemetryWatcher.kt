@@ -70,6 +70,9 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
     // only on a successful parse, so a torn read (mid-write) is still retried on the next event.
     private var lastGoodMtimeMs: Long? = null
 
+    // Said once per absence: with the folder missing, this is looked at every RETRY_MS.
+    private var absenceLogged = false
+
     fun reparse() {
       val path = dir.resolve(fileName)
       try {
@@ -79,12 +82,14 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
             flow.value = null
             // Forgotten with the value: a file put back unchanged (a folder renamed back) is a new read.
             lastGoodMtimeMs = null
-          } else {
+          } else if (!absenceLogged) {
+            absenceLogged = true
             log.warn("File not present (yet): {}", path)
           }
           return
         }
         present.value = true
+        absenceLogged = false
         val mtimeMs = path.getLastModifiedTime().toMillis()
         if (mtimeMs == lastGoodMtimeMs) return // duplicate event for a write we already processed
         flow.value = parse(path.readText())
@@ -177,6 +182,9 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
 
   private var rest: WatchedRest<*>? = null
 
+  // Said once per absence, not on every retry: hours without the game would fill the log with nothing else.
+  private var missingLogged = false
+
   /**
    * Register a file to watch; returns the [StateFlow] carrying its latest parsed value (null until the
    * first successful parse, and — for [nullOnAbsent] files — again whenever the file is absent).
@@ -254,12 +262,16 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
     if (!dir.exists()) {
       // Not an error: the mod creates the folder on map load, so before the first session there is
       // simply nothing to watch yet. Retry rather than give up (this used to end the coroutine).
-      log.warn("Watch directory does not exist: {} — serving last good state only", dir)
+      if (!missingLogged) {
+        missingLogged = true
+        log.warn("Watch directory does not exist (yet): {} — serving last good state only", dir)
+      }
       // Its files went with it: an absent file resets what resets on absence, and says it is gone.
       reparseAll()
       return
     }
 
+    missingLogged = false
     FileSystems.getDefault().newWatchService().use { ws ->
       dir.register(ws, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE)
       log.info("Watching {} for {}", dir, channels.map { it.fileName })

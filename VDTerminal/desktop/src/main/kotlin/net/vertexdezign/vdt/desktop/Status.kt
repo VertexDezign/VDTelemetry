@@ -72,7 +72,7 @@ sealed interface ModStatus {
 fun formatMismatches(versions: Map<String, String>): Map<String, ModFormat.Mismatch> =
   versions.mapNotNull { (channel, version) -> ModFormat.check(channel, version)?.let { channel to it } }.toMap()
 
-/** How a dashboard says it keeps its screen on, reduced to what the Status page shows. */
+/** How a dashboard says it keeps its screen on, reduced to what the Connect page shows. */
 enum class ScreenOn {
   /** No report from that device yet. */
   NotReported,

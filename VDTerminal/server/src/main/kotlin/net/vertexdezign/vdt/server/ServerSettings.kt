@@ -107,11 +107,14 @@ data class ServerSettings(
         (env(EnvVar.FILE)?.let { Path(it) } ?: Config.telemetryPathIn(gameDir)).toAbsolutePath().normalize()
       // 0 (or below) is "no HTTPS listener", in the file as in the environment.
       val httpsPort =
-        env(EnvVar.HTTPS_PORT)?.toIntOrNull()
+        Config.envInt(EnvVar.HTTPS_PORT, environment)
           ?: usable(stored.httpsPort, "httpsPort") { it <= 0 || it in PORTS }
           ?: Config.DEFAULT_HTTPS_PORT
       return ServerSettings(
-        port = env(EnvVar.PORT)?.toIntOrNull() ?: usable(stored.port, "port") { it in PORTS } ?: Config.DEFAULT_PORT,
+        port =
+        Config.envInt(EnvVar.PORT, environment)
+          ?: usable(stored.port, "port") { it in PORTS }
+          ?: Config.DEFAULT_PORT,
         httpsPort = httpsPort.takeIf { it > 0 },
         gameDir = gameDir,
         gameDirCandidates = candidates,

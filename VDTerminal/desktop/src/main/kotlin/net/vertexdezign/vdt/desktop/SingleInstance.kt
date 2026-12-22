@@ -79,8 +79,16 @@ class SingleInstance private constructor(
     return word.toString()
   }
 
-  override fun close() {
+  /**
+   * No longer answers a second start, while still holding the claim: for a copy on its way out, whose
+   * window is gone. A start in that time waits for the claim (see [acquire]) instead of leaving.
+   */
+  fun stopListening() {
     runCatching { listener.close() }
+  }
+
+  override fun close() {
+    stopListening()
     runCatching { lock?.release() }
     runCatching { lock?.channel()?.close() }
   }
@@ -93,42 +101,50 @@ class SingleInstance private constructor(
     internal const val SHOW = "show"
     private const val HANDSHAKE_TIMEOUT_MS = 2000
 
+    /**
+     * How long a start waits for a copy that holds the claim but does not answer: one that is quitting,
+     * which stopping its server can stretch to several seconds, or one that has only just started.
+     */
+    private const val CLAIM_WAIT_MS = 10_000L
+    private const val CLAIM_RETRY_MS = 200L
+
     /** Longer than any word this listener understands; anything past it is not one. */
     private const val MAX_WORD_BYTES = 16
 
     /**
      * Claims [dataDir] for this process, or — when another copy holds it — asks that one to show its
-     * window and returns null.
+     * window and returns null. One that holds it without answering is waited for, up to [waitMs].
      *
      * A folder that can't be locked at all (read-only, a filesystem without locks) is not a reason to
-     * refuse to start: the claim is a convenience, so it is then skipped and this copy runs anyway.
+     * refuse to start: the claim is a convenience, so it is then skipped and this copy runs anyway. Only
+     * when the first look says so, though: once another copy was seen holding the claim, a later look that
+     * fails does not mean it has gone, and two copies would write the same log and settings.
+     *
+     * [claim] is [tryClaim], except in a test.
      */
-    fun acquire(dataDir: Path): SingleInstance? {
+    fun acquire(
+      dataDir: Path,
+      waitMs: Long = CLAIM_WAIT_MS,
+      claim: (Path) -> FileLock? = ::tryClaim,
+    ): SingleInstance? {
       val lock =
         try {
           dataDir.createDirectories()
-          val channel = FileChannel.open(
-            dataDir.resolve(LOCK_FILE),
-            StandardOpenOption.CREATE,
-            StandardOpenOption.WRITE,
-          )
-          // Null when another process holds it; this JVM already holding it throws instead, which
-          // means the same thing. Any other failure lets go of the file before it is reported.
-          val held = runCatching {
-            channel.tryLock()
-          }.getOrElse {
-            if (it is OverlappingFileLockException) {
-              null
-            } else {
-              channel.close()
-              throw it
+          val deadline = System.nanoTime() + waitMs * 1_000_000L
+          var held = claim(dataDir)
+          while (held == null) {
+            val asked = askRunningToShow(dataDir)
+            if (asked.isSuccess) return null
+            if (System.nanoTime() >= deadline) {
+              log.warn("Another VDTerminal holds {} but did not answer", dataDir, asked.exceptionOrNull())
+              return null
             }
+            Thread.sleep(CLAIM_RETRY_MS)
+            held = runCatching { claim(dataDir) }
+              .onFailure { log.debug("Could not look at the claim on {} again", dataDir, it) }
+              .getOrNull()
           }
-          held ?: run {
-            channel.close()
-            askRunningToShow(dataDir)
-            return null
-          }
+          held
         } catch (e: Exception) {
           log.warn("Could not claim {} for this copy of VDTerminal; not checking for another one", dataDir, e)
           null
@@ -143,15 +159,36 @@ class SingleInstance private constructor(
       return SingleInstance(lock, listener, reachable = published)
     }
 
-    /** Best effort: a copy that holds the lock but can't be reached still means this one must not start. */
-    private fun askRunningToShow(dataDir: Path) {
-      runCatching {
-        val port = dataDir.resolve(PORT_FILE).readText().trim().toInt()
-        Socket().use { socket ->
-          socket.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), port), HANDSHAKE_TIMEOUT_MS)
-          socket.getOutputStream().write("$SHOW\n".toByteArray())
+    /** The claim on [dataDir], or null while another copy holds it. Throws when it can't be locked at all. */
+    private fun tryClaim(dataDir: Path): FileLock? {
+      val channel = FileChannel.open(
+        dataDir.resolve(LOCK_FILE),
+        StandardOpenOption.CREATE,
+        StandardOpenOption.WRITE,
+      )
+      // Null when another process holds it; this JVM already holding it throws instead, which
+      // means the same thing. Any other failure lets go of the file before it is reported.
+      val held = runCatching {
+        channel.tryLock()
+      }.getOrElse {
+        if (it is OverlappingFileLockException) {
+          null
+        } else {
+          channel.close()
+          throw it
         }
-      }.onFailure { log.warn("Another VDTerminal holds {} but did not answer", dataDir, it) }
+      }
+      if (held == null) channel.close()
+      return held
+    }
+
+    /** Asks the copy that holds the claim to show its window; a failure when it could not be reached. */
+    private fun askRunningToShow(dataDir: Path): Result<Unit> = runCatching {
+      val port = dataDir.resolve(PORT_FILE).readText().trim().toInt()
+      Socket().use { socket ->
+        socket.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), port), HANDSHAKE_TIMEOUT_MS)
+        socket.getOutputStream().write("$SHOW\n".toByteArray())
+      }
     }
   }
 }

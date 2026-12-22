@@ -27,9 +27,18 @@ object Platform {
     open(url) { Desktop.getDesktop().browse(URI(url)) }
   }
 
+  /**
+   * Opens a folder that is there. Never makes one: an empty game folder made by a click would be taken for
+   * the real one by the next start's probe ([net.vertexdezign.vdt.server.Config.probedGameDir]).
+   */
   fun openFolder(folder: Path) {
-    runCatching { folder.createDirectories() }
     open(folder.toString()) { Desktop.getDesktop().open(folder.toFile()) }
+  }
+
+  /** Opens one of VDTerminal's own folders (settings, log), made first when it is not there yet. */
+  fun openOwnFolder(folder: Path) {
+    runCatching { folder.createDirectories() }
+    openFolder(folder)
   }
 
   /**

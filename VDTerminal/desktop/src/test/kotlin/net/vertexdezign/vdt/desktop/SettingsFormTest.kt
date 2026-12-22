@@ -5,6 +5,7 @@ import net.vertexdezign.vdt.server.EnvVar
 import net.vertexdezign.vdt.server.Environment
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.StoredSettings
+import net.vertexdezign.vdt.server.ThemeChoice
 import net.vertexdezign.vdt.server.WindowSettings
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
@@ -33,6 +34,22 @@ class SettingsFormTest {
     val form = SettingsForm.of(stored, effective(stored), noEnvironment)
     // The defaults stay unwritten, so a later version's better default still reaches the player.
     assertEquals(StoredSettings(), form.toStored(stored, Locks(), probed))
+  }
+
+  /** The game made its folder after the start: the old guess, never touched, must not be written as a choice. */
+  @Test
+  fun theFolderTheServerGuessedIsNotWrittenOnceAnotherOneWouldBeGuessed() {
+    val stored = StoredSettings()
+    val guess = Path("/guessed/at/the/start").toAbsolutePath().normalize()
+    val runs = effective(stored).copy(gameDir = guess, gameDirCandidates = listOf(guess))
+    val form = SettingsForm.of(stored, runs, noEnvironment).copy(language = "de")
+    assertNull(form.toStored(stored, Locks(), defaultGameDir(runs)).gameDir)
+  }
+
+  @Test
+  fun aPortVariableThatIsNoNumberLocksNothing() {
+    assertNull(Locks.from(mapOf(EnvVar.PORT to "abc")::get).port)
+    assertEquals(EnvVar.PORT, Locks.from(mapOf(EnvVar.PORT to "4000 ")::get).port)
   }
 
   @Test
@@ -97,9 +114,9 @@ class SettingsFormTest {
     val form =
       SettingsForm
         .of(stored, effective(stored), noEnvironment)
-        .copy(language = "de", startMinimized = true, onClose = CloseAction.Quit)
+        .copy(language = "de", theme = ThemeChoice.Light, startMinimized = true, onClose = CloseAction.Quit)
     assertEquals(
-      WindowSettings(language = "de", startMinimized = true, onClose = CloseAction.Quit),
+      WindowSettings(language = "de", theme = ThemeChoice.Light, startMinimized = true, onClose = CloseAction.Quit),
       form.toStored(stored, Locks(), probed).window,
     )
   }
@@ -127,7 +144,7 @@ class SettingsFormTest {
   @Test
   fun `a rollback takes back what the Apply wrote, and only that`() {
     val previous = StoredSettings(port = 3001, window = WindowSettings(language = "en", onClose = CloseAction.Ask))
-    val saved = previous.copy(port = 3002, window = previous.window.copy(language = "de"))
+    val saved = previous.copy(port = 3002, window = previous.window.copy(language = "de", theme = ThemeChoice.Dark))
     // While the restart ran, the close question remembered Keep running.
     val current = saved.copy(window = saved.window.copy(onClose = CloseAction.KeepRunning))
 
@@ -135,6 +152,7 @@ class SettingsFormTest {
 
     assertEquals(3001, back.port)
     assertEquals("en", back.window.language)
+    assertEquals(ThemeChoice.System, back.window.theme)
     assertEquals(CloseAction.KeepRunning, back.window.onClose)
     assertEquals(previous, saved.rolledBack(saved, previous))
   }
@@ -142,7 +160,11 @@ class SettingsFormTest {
   @Test
   fun `the attempt offered again keeps a close choice remembered since, and its own edits`() {
     val previous = StoredSettings(window = WindowSettings(onClose = CloseAction.Ask))
-    val attempt = SettingsForm.of(previous, effective(previous), noEnvironment).copy(port = "3002", language = "de")
+    val attempt = SettingsForm.of(
+      previous,
+      effective(previous),
+      noEnvironment,
+    ).copy(port = "3002", language = "de", theme = ThemeChoice.Dark)
     val saved = attempt.toStored(previous, Locks(), probed)
     val current = saved.copy(window = saved.window.copy(onClose = CloseAction.KeepRunning))
 
@@ -151,6 +173,7 @@ class SettingsFormTest {
     assertEquals(CloseAction.KeepRunning, again.onClose)
     assertEquals("3002", again.port)
     assertEquals("de", again.language)
+    assertEquals(ThemeChoice.Dark, again.theme)
     assertEquals(attempt, attempt.withLaterChoices(saved, saved))
   }
 }

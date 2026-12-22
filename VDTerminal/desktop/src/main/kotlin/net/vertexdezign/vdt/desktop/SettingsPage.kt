@@ -1,30 +1,25 @@
 package net.vertexdezign.vdt.desktop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,12 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.vinceglb.filekit.FileKit
@@ -51,6 +47,7 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -63,6 +60,7 @@ import net.vertexdezign.vdt.server.Config
 import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.StoredSettings
+import net.vertexdezign.vdt.server.ThemeChoice
 import org.slf4j.LoggerFactory
 import java.awt.Window
 import java.io.File
@@ -86,7 +84,6 @@ private const val FOLDER_RECHECK_MS = 2000L
  * and in a server started from them, and leaves the attempted values in the form to correct and apply
  * again: saving a port the server can't bind would only make the next start fail the same way.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsPage(
   controller: ServerController,
@@ -113,10 +110,10 @@ fun SettingsPage(
   val idle = !apply.applying
 
   val errors = form.errors(locks)
-  val probed = remember { Config.probedGameDir() }
+  val probed = remember(effective) { defaultGameDir(effective) }
   // What the server would be built from, once the form can be saved; compared with what it runs on.
   val next =
-    remember(form, stored) {
+    remember(form, stored, probed) {
       if (errors.isEmpty()) ServerSettings.resolve(form.toStored(stored, locks, probed), effective.dataDir) else null
     }
   val restart = restartNeeded(next, effective, serverState)
@@ -135,35 +132,25 @@ fun SettingsPage(
 
       Card(Modifier.fillMaxWidth()) {
         Caption(strings.sectionNetwork)
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(16.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Column(Modifier.widthIn(min = 240.dp, max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FieldLabel(strings.dashboardPort, strings.restartsServer)
+        EqualColumns(minColumn = 240.dp, gap = 16.dp) {
+          Field(strings.dashboardPort, strings.restartsServer) {
             TextInput(
               value = form.port,
               onValue = { form = form.copy(port = it) },
               enabled = locks.port == null && idle,
+              mono = true,
               error = (FormError.InvalidPort in errors).then(strings.errorInvalidPort),
             )
             locks.port?.let { LockNote(it) }
             // A dashboard reconnects to the address it was opened at, so a new port is a new address.
             if (form.port.trim() != base.port) Help(strings.portMoveHelp)
           }
-          Column(Modifier.widthIn(min = 240.dp, max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LabeledCheckbox(
-              checked = form.httpsEnabled,
-              onChange = { form = form.copy(httpsEnabled = it) },
-              label = strings.secureAddress,
-              help = strings.secureAddressHelp,
-              enabled = locks.httpsPort == null && idle,
-            )
-            FieldLabel(strings.securePort, strings.restartsServer)
+          Field(strings.securePort, strings.restartsServer) {
             TextInput(
               value = form.httpsPort,
               onValue = { form = form.copy(httpsPort = it) },
               enabled = locks.httpsPort == null && form.httpsEnabled && idle,
+              mono = true,
               error =
               when {
                 FormError.InvalidSecurePort in errors -> strings.errorInvalidPort
@@ -172,20 +159,42 @@ fun SettingsPage(
               },
             )
             locks.httpsPort?.let { LockNote(it) }
+            // Under its port rather than above it, so that the two ports line up.
+            LabeledCheckbox(
+              checked = form.httpsEnabled,
+              onChange = { form = form.copy(httpsEnabled = it) },
+              label = strings.secureAddress,
+              help = strings.secureAddressHelp,
+              enabled = locks.httpsPort == null && idle,
+            )
           }
         }
       }
 
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Card(Modifier.widthIn(min = 300.dp, max = 520.dp)) {
+      EqualColumns(minColumn = 340.dp, gap = 18.dp) {
+        Card {
           Caption(strings.sectionApp)
-          FieldLabel(strings.language)
-          Segmented(
-            options = listOf(null to strings.languageSystem, "en" to "English", "de" to "Deutsch"),
-            selected = form.language,
-            onSelect = { form = form.copy(language = it) },
-            enabled = idle,
-          )
+          Field(strings.language) {
+            Segmented(
+              options = listOf(null to strings.languageSystem, "en" to "English", "de" to "Deutsch"),
+              selected = form.language,
+              onSelect = { form = form.copy(language = it) },
+              enabled = idle,
+            )
+          }
+          Field(strings.theme) {
+            Segmented(
+              options =
+              listOf(
+                ThemeChoice.System to strings.themeSystem,
+                ThemeChoice.Light to strings.themeLight,
+                ThemeChoice.Dark to strings.themeDark,
+              ),
+              selected = form.theme,
+              onSelect = { form = form.copy(theme = it) },
+              enabled = idle,
+            )
+          }
           LabeledCheckbox(
             checked = form.startMinimized,
             onChange = { form = form.copy(startMinimized = it) },
@@ -193,40 +202,42 @@ fun SettingsPage(
             help = strings.startMinimizedHelp,
             enabled = idle,
           )
-          FieldLabel(strings.whenClosed)
-          Segmented(
-            options =
-            listOf(
-              CloseAction.Ask to strings.closeAsk,
-              CloseAction.KeepRunning to strings.closeKeepRunning,
-              CloseAction.Quit to strings.closeQuit,
-            ),
-            selected = form.onClose,
-            onSelect = { form = form.copy(onClose = it) },
-            enabled = idle,
-          )
+          Field(strings.whenClosed) {
+            Segmented(
+              options =
+              listOf(
+                CloseAction.Ask to strings.closeAsk,
+                CloseAction.KeepRunning to strings.closeKeepRunning,
+                CloseAction.Quit to strings.closeQuit,
+              ),
+              selected = form.onClose,
+              onSelect = { form = form.copy(onClose = it) },
+              enabled = idle,
+            )
+          }
           LabeledCheckbox(
             checked = form.updateCheck,
             onChange = { form = form.copy(updateCheck = it) },
             label = strings.updateCheck,
-            help = strings.updateCheckHelp,
+            help = strings.updateCheckHelp + " " + strings.restartsServer + ".",
             enabled = locks.updateCheck == null && idle,
           )
           locks.updateCheck?.let { LockNote(it) }
         }
-        Card(Modifier.widthIn(min = 300.dp, max = 520.dp)) {
+        Card {
           Caption(strings.sectionTroubleshooting)
-          FieldLabel(strings.logDetail)
-          Segmented(
-            options = listOf("DEBUG" to strings.logDebug, "INFO" to strings.logInfo, "WARN" to strings.logWarn),
-            selected = form.logLevel,
-            onSelect = { form = form.copy(logLevel = it) },
-            enabled = locks.logLevel == null && idle,
-          )
-          Help(strings.logDetailHelp)
-          locks.logLevel?.let { LockNote(it) }
+          Field(strings.logDetail) {
+            Segmented(
+              options = listOf("DEBUG" to strings.logDebug, "INFO" to strings.logInfo, "WARN" to strings.logWarn),
+              selected = form.logLevel,
+              onSelect = { form = form.copy(logLevel = it) },
+              enabled = locks.logLevel == null && idle,
+            )
+            Help(strings.logDetailHelp)
+            locks.logLevel?.let { LockNote(it) }
+          }
           ActionButton(strings.openSettingsFolder, DesktopIcons.FolderOpen, onClick = {
-            Platform.openFolder(effective.dataDir)
+            Platform.openOwnFolder(effective.dataDir)
           })
         }
       }
@@ -360,6 +371,9 @@ private suspend fun applySettings(
   }
   val result = controller.restartAndWait(target)
   if (result is ServerState.Running) return if (httpsMissing(target, result)) ApplyProblem.HttpsOff else null
+  // Quit while it restarted: the new settings were never tried, so nothing says they are wrong. They stay
+  // saved for the next start.
+  if (controller.stopping && result !is ServerState.Failed) return null
   // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —
   // in the file, and in the attempt offered again, so a retry does not write the old choice back.
   val offered = attempt.withLaterChoices(saved, store.stored.value)
@@ -401,6 +415,7 @@ private fun changedFields(base: SettingsForm, form: SettingsForm): Int = listOf(
   base.updateCheck != form.updateCheck,
   base.logLevel != form.logLevel,
   base.language != form.language,
+  base.theme != form.theme,
   base.startMinimized != form.startMinimized,
   base.onClose != form.onClose,
 ).count { it }
@@ -431,39 +446,39 @@ private fun GameSection(
 
   Card(Modifier.fillMaxWidth()) {
     Caption(strings.sectionGame)
-    FieldLabel(strings.gameFolder, strings.restartsServer)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-      TextInput(
-        value = form.gameDir,
-        onValue = onFolder,
-        enabled = locks.gameDir == null && editable,
-        mono = true,
-        error =
-        when {
-          FormError.EmptyFolder in errors -> strings.errorEmptyFolder
-          FormError.InvalidFolder in errors -> strings.errorInvalidFolder
-          else -> null
-        },
-        modifier = Modifier.weight(1f),
-      )
-      // Not while an environment variable decides the folder: what Browse picked would be shown, and
-      // then never used.
-      if (locks.gameDir == null) {
-        ActionButton(
-          strings.browse,
-          DesktopIcons.FolderOpen,
-          onClick = {
-            if (!choosing) {
-              choosing = true
-              scope.launch {
-                chooseFolder(folder, strings.gameFolder, parent)?.let(onFolder)
-                choosing = false
-              }
-            }
+    Field(strings.gameFolder, strings.restartsServer) {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        TextInput(
+          value = form.gameDir,
+          onValue = onFolder,
+          enabled = locks.gameDir == null && editable,
+          mono = true,
+          error =
+          when {
+            FormError.EmptyFolder in errors -> strings.errorEmptyFolder
+            FormError.InvalidFolder in errors -> strings.errorInvalidFolder
+            else -> null
           },
-          modifier = Modifier.padding(top = 2.dp),
-          enabled = editable,
+          modifier = Modifier.weight(1f),
         )
+        // Not while an environment variable decides the folder: what Browse picked would be shown, and
+        // then never used.
+        if (locks.gameDir == null) {
+          ActionButton(
+            strings.browse,
+            DesktopIcons.FolderOpen,
+            onClick = {
+              if (!choosing) {
+                choosing = true
+                scope.launch {
+                  chooseFolder(folder, strings.gameFolder, parent)?.let(onFolder)
+                  choosing = false
+                }
+              }
+            },
+            enabled = editable,
+          )
+        }
       }
     }
     locks.gameDir?.let { LockNote(it) }
@@ -599,11 +614,52 @@ private fun ApplyBar(
 
 // --- The page's small parts ----------------------------------------------------------------------
 
+/**
+ * Its children side by side in columns of one width and one height, filling the page; under each other
+ * where a column would be narrower than [minColumn].
+ */
 @Composable
-private fun FieldLabel(label: String, note: String? = null) {
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = VdtColors.TextDark)
-    note?.let { Text(it, fontSize = 12.sp, color = VdtColors.DarkGray) }
+private fun EqualColumns(minColumn: Dp, gap: Dp, content: @Composable () -> Unit) {
+  Layout(content) { measurables, constraints ->
+    val count = measurables.size
+    val gapPx = gap.roundToPx()
+    val gaps = gapPx * (count - 1)
+    val sideBySide = constraints.maxWidth >= minColumn.roundToPx() * count + gaps
+    val width = if (sideBySide) (constraints.maxWidth - gaps) / count else constraints.maxWidth
+    // At least as tall as the tallest, never cut to it.
+    val height = if (sideBySide) measurables.maxOf { it.minIntrinsicHeight(width) } else 0
+    val placed =
+      measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width, minHeight = height)) }
+    val total = if (sideBySide) placed.maxOf { it.height } else placed.sumOf { it.height } + gaps
+    layout(constraints.maxWidth, total) {
+      var offset = 0
+      placed.forEach {
+        if (sideBySide) it.placeRelative(offset, 0) else it.placeRelative(0, offset)
+        offset += (if (sideBySide) it.width else it.height) + gapPx
+      }
+    }
+  }
+}
+
+/** One setting: its name, at the far end what changing it does ([note]), and under them the control. */
+@Composable
+private fun Field(label: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+      Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        label,
+        Modifier.weight(1f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = VdtColors.TextDark,
+      )
+      note?.let { Text(it, fontSize = 12.sp, color = VdtColors.DarkGray) }
+    }
+    content()
   }
 }
 
@@ -622,7 +678,14 @@ private fun LockNote(variable: String) {
   }
 }
 
-/** A text field; a refused value says why under it in words. */
+/**
+ * A text field; a refused value says why under it in words.
+ *
+ * On the field that takes a value rather than the newer one with a state of its own: the form holds the
+ * text, and Discard, Browse and every Apply set it from outside. A second copy to keep in step with it
+ * could drop a letter typed in between.
+ */
+@Suppress("DEPRECATION")
 @Composable
 private fun TextInput(
   value: String,
@@ -632,22 +695,23 @@ private fun TextInput(
   mono: Boolean = false,
   error: String? = null,
 ) {
+  val interactions = remember { MutableInteractionSource() }
+  val focused by interactions.collectIsFocusedAsState()
   Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    OutlinedTextField(
+    BasicTextField(
       value = value,
       onValueChange = onValue,
+      modifier = Modifier.fillMaxWidth(),
       enabled = enabled,
       singleLine = true,
-      isError = error != null,
-      textStyle = TextStyle(fontSize = 13.sp, fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default),
-      colors =
-      OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = VdtColors.Surface,
-        unfocusedContainerColor = VdtColors.Surface,
-        disabledContainerColor = VdtColors.Panel,
-        unfocusedBorderColor = VdtColors.PanelBorder,
-      ),
-      modifier = Modifier.fillMaxWidth(),
+      textStyle = fieldTextStyle(enabled, mono),
+      cursorBrush = SolidColor(VdtColors.TextDark),
+      interactionSource = interactions,
+      decorationBox = { input ->
+        FieldFrame(focused, enabled = enabled, error = error != null) {
+          Box(Modifier.weight(1f)) { input() }
+        }
+      },
     )
     error?.let { StatusLine(DesktopIcons.ErrorOutline, VdtColors.Red, it) }
   }
@@ -675,7 +739,7 @@ private fun LabeledCheckbox(
       enabled = enabled,
       colors = CheckboxDefaults.colors(checkedColor = VdtColors.Green, checkmarkColor = VdtColors.OnFill),
     )
-    Column(Modifier.padding(top = 2.dp)) {
+    Column {
       Text(
         label,
         fontSize = 13.sp,
@@ -683,37 +747,6 @@ private fun LabeledCheckbox(
         color = if (enabled) VdtColors.TextDark else VdtColors.TextDisabled,
       )
       help?.let { Help(it) }
-    }
-  }
-}
-
-/** One of a few choices. The chosen one is dark and bold, not merely another colour. */
-@Composable
-private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, enabled: Boolean = true) {
-  val shape = RoundedCornerShape(6.dp)
-  Row(Modifier.clip(shape).border(1.dp, VdtColors.PanelBorder, shape).background(VdtColors.Surface).selectableGroup()) {
-    options.forEach { (option, label) ->
-      val chosen = option == selected
-      Box(
-        Modifier
-          .height(36.dp)
-          .background(if (chosen) VdtColors.TextDark else VdtColors.Surface)
-          .selectable(selected = chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
-          .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          label,
-          fontSize = 13.sp,
-          fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
-          color =
-          when {
-            chosen -> VdtColors.Surface
-            enabled -> VdtColors.TextDark
-            else -> VdtColors.TextDisabled
-          },
-        )
-      }
     }
   }
 }
@@ -737,6 +770,8 @@ private suspend fun chooseFolder(start: String, title: String, parent: Window?):
       )?.file
       ?.absolutePath
       .also { log.info("Folder chooser: {}", it ?: "cancelled") }
+  } catch (e: CancellationException) {
+    throw e // the page was left, not a failure
   } catch (e: Exception) {
     log.warn("The folder chooser could not be shown", e)
     null

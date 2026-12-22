@@ -49,8 +49,12 @@ object EnglishDesktop : DesktopStrings {
   override val startingDetail = "Starting the server…"
   override val failedTitle = "The server did not start"
   override val failedHint =
-    "The log has the details. If another program holds the port, close it, " +
-      "or start VDTerminal with VDT_PORT set to another one."
+    "The log has the details. If another program holds the port, close it and try again, " +
+      "or choose another port in Settings."
+  override val tryAgain = "Try again"
+
+  override fun environmentRefused(reason: String) =
+    "VDTerminal cannot start with the VDT_ environment variables it was given:\n$reason"
 
   override val logsTitle = "Logs"
   override val logsIntro = "Everything the console window used to show, kept while the window is closed."
@@ -131,6 +135,10 @@ object EnglishDesktop : DesktopStrings {
   override val sectionApp = "App"
   override val language = "Language"
   override val languageSystem = "System"
+  override val theme = "Theme"
+  override val themeSystem = "System"
+  override val themeLight = "Light"
+  override val themeDark = "Dark"
   override val startMinimized = "Start in the tray"
   override val startMinimizedHelp = "The server runs; the window stays closed until you open it."
   override val whenClosed = "Closing the window"
@@ -243,7 +251,7 @@ object EnglishDesktop : DesktopStrings {
   override val healthNotWritten = "Not written"
   override val noChannels = "The server is not running."
   override val dashboardsCaption = "Connected dashboards"
-  override val noDashboards = "No dashboard is connected. The Connect page has the addresses."
+  override val noDashboards = "No dashboard is connected. Open one of the addresses above."
   override val colBrowser = "Browser"
   override val colAddress = "Address"
   override val colConnected = "Connected for"

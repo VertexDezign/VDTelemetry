@@ -54,11 +54,9 @@ import net.vertexdezign.vdt.model.MapLayersInfo
 import org.slf4j.LoggerFactory
 import java.net.BindException
 import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.nio.file.Path
 import java.security.KeyStore
-import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import kotlin.io.path.isDirectory
 
@@ -107,22 +105,6 @@ private const val COVERAGE_PUBLISH_INTERVAL_MS = 2000L
  * line changes colour behind the machine, and at working speed it moves a metre or two in this time.
  */
 private const val COURSE_PROGRESS_PUBLISH_INTERVAL_MS = 250L
-
-/**
- * The addresses this server can be opened on from another device.
- *
- * Site-local IPv4 only — the whole point is the tablet in the cab, and `localhost` is already
- * printed beside these. Best-effort: an interface enumeration that throws costs us the hint, not
- * the startup.
- */
-private fun lanAddresses(): List<Inet4Address> = runCatching {
-  Collections
-    .list(NetworkInterface.getNetworkInterfaces())
-    .filter { it.isUp && !it.isLoopback }
-    .flatMap { Collections.list(it.inetAddresses) }
-    .filterIsInstance<Inet4Address>()
-    .filter { it.isSiteLocalAddress }
-}.getOrDefault(emptyList())
 
 /**
  * The HTTPS listener's certificate, or null to run without one: switched off, no certificate to be
@@ -508,7 +490,7 @@ class VdtServer(private val settings: ServerSettings) {
       java.util.concurrent.atomic
         .AtomicLong()
 
-    val lan = lanAddresses()
+    val lan = LanAddresses.find()
     val httpsKeys = httpsKeyStore(settings.httpsPort, settings.port, settings.dataDir, lan)
     // Null whenever there is no listener, which is what the app's /api/https-port is told.
     val httpsPort = settings.httpsPort.takeIf { httpsKeys != null }

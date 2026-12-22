@@ -80,6 +80,15 @@ class ServerSettingsTest {
     assertEquals(Config.probedGameDir(noEnvironment), settings.gameDir)
   }
 
+  /** `set VDT_PORT=5001 && VDTerminal.exe` in a batch file: the space is part of the value. */
+  @Test
+  fun aPortVariableWithATrailingSpaceStillCounts() {
+    val environment = environment(EnvVar.PORT to "5001 ", EnvVar.HTTPS_PORT to "0 ")
+    val settings = ServerSettings.resolve(StoredSettings(), dataDir, environment)
+    assertEquals(5001, settings.port)
+    assertNull(settings.httpsPort)
+  }
+
   @Test
   fun theEnvironmentIsTakenAsItIs() {
     assertFailsWith<IllegalArgumentException> {
@@ -117,7 +126,13 @@ class SettingsFileTest {
         httpsPort = 0,
         updateCheck = false,
         logLevel = "DEBUG",
-        window = WindowSettings(language = "de", startMinimized = true, onClose = CloseAction.KeepRunning),
+        window =
+        WindowSettings(
+          language = "de",
+          theme = ThemeChoice.Light,
+          startMinimized = true,
+          onClose = CloseAction.KeepRunning,
+        ),
       )
     SettingsFile.write(dir, settings)
     assertEquals(settings, SettingsFile.read(dir))
@@ -135,6 +150,7 @@ class SettingsFileTest {
     assertEquals(3005, settings.port)
     assertNull(settings.gameDir)
     assertEquals("en", settings.window.language)
+    assertEquals(ThemeChoice.System, settings.window.theme, "a file from before the theme could be chosen")
     assertEquals(CloseAction.Ask, settings.window.onClose)
   }
 

@@ -50,6 +50,10 @@ interface DesktopStrings {
   val startingDetail: String
   val failedTitle: String
   val failedHint: String
+  val tryAgain: String
+
+  /** Said in a window of its own ([showStartRefused]): the environment holds a value no server can be built from. */
+  fun environmentRefused(reason: String): String
 
   // Logs
   val logsTitle: String
@@ -118,6 +122,10 @@ interface DesktopStrings {
   val sectionApp: String
   val language: String
   val languageSystem: String
+  val theme: String
+  val themeSystem: String
+  val themeLight: String
+  val themeDark: String
   val startMinimized: String
   val startMinimizedHelp: String
   val whenClosed: String

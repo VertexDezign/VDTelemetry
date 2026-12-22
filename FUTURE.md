@@ -33,6 +33,7 @@ Retired plans, if the full reasoning is wanted (`git show <sha>:<file>`):
 | `mission-plan.md`      | `91e9fca` (2026-08-06)                             | issue #17 — contracts                           |
 | `split-layout-plan.md` | `9798758` (2026-09-26)                             | pages as split trees instead of a cell grid     |
 | `baler-plan.md`        | `b925d2a` (2026-09-29)                             | the baler and bale-wrapper ISOBUS screen        |
+| `bga-control-plan.md`  | `bf8a8b7` (2026-11-07)                             | PnH BGA Control — the biogas plant page         |
 | `desktop-plan.md`      | the parent of its removal (2026-12-19)¹            | issue #225 — the desktop app around the server  |
 
 ¹ The stacked pull requests of #225 were rebased while in review, so no hash is given:
@@ -672,22 +673,35 @@ choice rather than by blocker:
 - **The mode command counts from the last synced mode.** Two mode taps on a multiplayer client faster than the
   server's answer can overshoot; the panel shows the server's mode, so a third tap corrects it.
 
+## PnH BGA Control, what it left
+
+Built: the plant page in the Production app, with the process readings and the setpoint steppers (merged with #200).
+Validated in single player; `examples/json/production/pnhControl/` holds those captures. Three checks nobody has run:
+
+- **A multiplayer client on a dedicated server.** The `control` block should appear with the server's first broadcast,
+  the steppers should reach the server, and a write before that broadcast should be refused rather than lost. A capture
+  from the client is wanted as a fixture beside the single-player ones.
+- **The separator's state on a client.** Expected to be absent, since the flags live on the server's object.
+- **A slurry pit.** Does the plant's `parts[]` miss one? The plant page does not depend on it: it adds the liquid feed
+  up the way the mod's own screen does. If it is missing, `PumpsAndHoses.lua` wants a role for it.
+
 ## The desktop app (#225), what it left
 
 Built: the server as a start/stop-able `VdtServer`, the `:desktop` window (Connect, Status, Logs, Settings) with its
 Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the update notice. Seen on CachyOS / Hyprland
-(2026-12-16) up to the Connect and Logs pages, the tray and the close question; the rest is unit-tested only.
+(2026-12-16 and 2026-12-22): the Connect, Logs and Settings pages, the tray and the close question, "Start in the tray",
+a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. The rest is unit-tested only.
 
-- **Screenshots of the window** for the project page and the setup guides — the page shows the dashboard only, and the
-  guides describe the window in words.
-- **Not seen anywhere yet:** the Settings page (Browse through the XDG portal, a field locked by `VDT_PORT`, Apply going
-  Starting → Running with dashboards reconnecting, a failed Apply rolling back, "Start in the tray", setting the close
-  choice back to Ask, a broken `settings.yml` set aside); the Status page with a game running (channels going
-  Live/Quiet, a format mismatch, a tablet on the secure and on the plain address, a refused wake lock) and Save bug
-  report; the update banner, the rail's link and the tray entry against a real newer release.
+- **Not seen anywhere yet:** on the Settings page, Browse through the XDG portal, Apply going Starting → Running with
+  dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken `settings.yml`
+  set aside; the Status page with a game running (channels going Live/Quiet, a format mismatch) and Save bug report; the
+  Connect page's dashboard table with a tablet on the secure and on the plain address, and with a refused wake lock, and
+  its "Try again" after a taken port; a second start while the first copy is still quitting; the update banner, the
+  rail's link and the tray entry against a real newer release.
 - **Not seen on Windows, KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question
   without a tray, a second start bringing the window forward, and the packaged Windows image (`--icon`, no console
-  window, the `.ico` sizes).
+  window, the `.ico` sizes). On Windows also the order of the addresses: virtual adapters are told by the names in
+  `LanAddresses.kt`, which come from no real machine.
 - **An OS notification for a new release.** Nucleus' tray has none, so the update shows in the window and the tray menu
   only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
   left open.

@@ -47,7 +47,9 @@ class ServerController(initial: ServerSettings) {
 
   // Set by stop() before it waits its turn: a start or restart still queued behind it must not bind
   // afterwards, when nobody is left to stop it.
-  @Volatile private var stopping = false
+  @Volatile
+  var stopping = false
+    private set
 
   // Touched only while holding [turns].
   private var current: VdtServer? = null

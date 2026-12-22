@@ -65,6 +65,8 @@ QR-Code für das Tablet:
 - **Andere Geräte** — z. B. `http://192.168.1.42:3001`
 - **Andere Geräte, Bildschirm bleibt an** — z. B. `https://192.168.1.42:3443`
 
+![Die Seite Verbinden im Fenster von VDTerminal](https://raw.githubusercontent.com/VertexDezign/VDTelemetry/main/screenshots/desktop/connect_de.png)
+
 **Das Schließen des Fensters beendet VDTerminal nicht.** Die Dashboards bleiben verbunden, und
 VDTerminal läuft im Infobereich weiter (das Symbol neben der Uhr), wo du das Fenster zurückholst. Zum
 Beenden wählst du **VDTerminal beenden** im Menü des Symbols oder unten im Fenster. Beim ersten
@@ -125,7 +127,7 @@ weiterhin „Nicht sicher“ — das bezieht sich auf das Zertifikat, die Verbin
 Hast du das Dashboard schon zum Startbildschirm hinzugefügt, füge es von der sicheren Adresse aus neu
 hinzu: Das alte Symbol öffnet weiterhin die normale Adresse.
 
-Die Seite **Status** listet jedes verbundene Dashboard und ob es seinen Bildschirm anhält: *Gehalten*
+Die Seite **Verbinden** listet auch jedes verbundene Dashboard und ob es seinen Bildschirm anhält: *Gehalten*
 ist der richtige Weg, *Video läuft* der über die normale Adresse, den nur ein iPad beachtet. Die Seite
 **Protokoll** hat dasselbe als Zeile, und die gehört in jede Fehlermeldung:
 `Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`.

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,10 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,17 +36,16 @@ import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openFileSaver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.vertexdezign.vdt.ChannelStat
 import net.vertexdezign.vdt.ChannelStatsData
 import net.vertexdezign.vdt.ModFormat
 import net.vertexdezign.vdt.app.theme.VdtColors
-import net.vertexdezign.vdt.server.DashboardSession
 import net.vertexdezign.vdt.server.ServerSettings
 import org.slf4j.LoggerFactory
 import java.awt.Window
@@ -59,13 +54,18 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.StandardOpenOption
 import java.util.Locale
 import kotlin.io.path.deleteIfExists
+import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 import kotlin.io.path.outputStream
 
 private val log = LoggerFactory.getLogger("StatusPage")
 
 /** What the page reads off the disk, once a second: the folder checks that are not server state. */
-private data class DiskStatus(val gameFolder: GameFolderStatus, val commandFileAgeMs: Long?)
+private data class DiskStatus(
+  val gameFolder: GameFolderStatus,
+  val telemetryFolderExists: Boolean,
+  val commandFileAgeMs: Long?,
+)
 
 /** What the diagnostics buttons last did, said under them. */
 private sealed interface ReportOutcome {
@@ -84,8 +84,8 @@ private sealed interface ReportOutcome {
 
 /**
  * Whether the terminal can see the game, and how fresh each file from the mod is: the game folder, the
- * mod and the command file, every channel's cadence, and the connected dashboards with how each keeps
- * its screen on. Above them, the two ways to hand all of it to whoever answers a bug report.
+ * mod and the command file, and every channel's cadence. Above them, the two ways to hand all of it to
+ * whoever answers a bug report.
  */
 @Composable
 fun StatusPage(controller: ServerController, store: SettingsStore, parent: Window?, modifier: Modifier = Modifier) {
@@ -96,17 +96,15 @@ fun StatusPage(controller: ServerController, store: SettingsStore, parent: Windo
   val server = (state as? ServerState.Running)?.server
   val stats by remember(server) { server?.channelStats ?: MutableStateFlow(null) }.collectAsState()
   val versions by remember(server) { server?.formatVersions ?: MutableStateFlow(emptyMap()) }.collectAsState()
-  val dashboards by remember(server) { server?.dashboards ?: emptyDashboards }.collectAsState()
-  val now by produceState(System.currentTimeMillis()) {
-    while (true) {
-      delay(1_000)
-      value = System.currentTimeMillis()
-    }
-  }
+  val now by rememberNow()
   val disk by produceState<DiskStatus?>(null, settings) {
     while (true) {
       value = withContext(Dispatchers.IO) {
-        DiskStatus(GameFolderStatus.of(settings.gameDir), fileAgeMs(settings.commandPath))
+        DiskStatus(
+          gameFolder = GameFolderStatus.of(settings.gameDir),
+          telemetryFolderExists = settings.telemetryPath.parent.isDirectory(),
+          commandFileAgeMs = fileAgeMs(settings.commandPath),
+        )
       }
       delay(1_000)
     }
@@ -174,15 +172,19 @@ fun StatusPage(controller: ServerController, store: SettingsStore, parent: Windo
 
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       GameFolderCard(settings, disk?.gameFolder, Modifier.weight(1f).fillMaxHeight())
-      ModCard(settings, stats, versions, now, Modifier.weight(1f).fillMaxHeight())
+      ModCard(
+        settings,
+        stats,
+        versions,
+        now,
+        folderExists = disk?.telemetryFolderExists == true,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+      )
       CommandsCard(settings, disk?.commandFileAgeMs, Modifier.weight(1f).fillMaxHeight())
     }
     ChannelsCard(settings, stats, versions, now)
-    DashboardsCard(dashboards, now)
   }
 }
-
-private val emptyDashboards: StateFlow<List<DashboardSession>> = MutableStateFlow(emptyList())
 
 /**
  * Asks where to save the bug report and writes it there: the outcome to show, or null when the player
@@ -233,6 +235,8 @@ private suspend fun saveBugReport(
       ReportOutcome.Exists(target.path)
     }
   }
+} catch (e: CancellationException) {
+  throw e // the page was left, not a failure
 } catch (e: Exception) {
   log.error("Could not save the bug report", e)
   ReportOutcome.Failed
@@ -246,7 +250,12 @@ private fun GameFolderCard(settings: ServerSettings, status: GameFolderStatus?, 
     status?.let { FolderStatusLine(it) }
     PathText(settings.gameDir.toString())
     Spacer(Modifier.weight(1f))
-    ActionButton(strings.openFolder, DesktopIcons.FolderOpen, onClick = { Platform.openFolder(settings.gameDir) })
+    ActionButton(
+      strings.openFolder,
+      DesktopIcons.FolderOpen,
+      onClick = { Platform.openFolder(settings.gameDir) },
+      enabled = status != null && status != GameFolderStatus.Missing,
+    )
   }
 }
 
@@ -256,6 +265,7 @@ private fun ModCard(
   stats: ChannelStatsData?,
   versions: Map<String, String>,
   nowMs: Long,
+  folderExists: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val strings = LocalDesktopStrings.current
@@ -288,9 +298,12 @@ private fun ModCard(
       StatusLine(DesktopIcons.Warning, VdtColors.Amber, strings.updateTheTerminal)
     }
     Spacer(Modifier.weight(1f))
-    ActionButton(strings.openTelemetryFolder, DesktopIcons.FolderOpen, onClick = {
-      Platform.openFolder(settings.telemetryPath.parent)
-    })
+    ActionButton(
+      strings.openTelemetryFolder,
+      DesktopIcons.FolderOpen,
+      onClick = { Platform.openFolder(settings.telemetryPath.parent) },
+      enabled = folderExists,
+    )
   }
 }
 
@@ -392,109 +405,6 @@ private fun ChannelRow(channel: ChannelStat, format: Pair<String, String?>?, now
       }
     }
   }
-}
-
-private const val BROWSER_WEIGHT = 0.28f
-private const val ADDRESS_WEIGHT = 0.22f
-private const val CONNECTED_WEIGHT = 0.16f
-private const val SCREEN_WEIGHT = 0.34f
-
-@Composable
-private fun DashboardsCard(dashboards: List<DashboardSession>, nowMs: Long) {
-  val strings = LocalDesktopStrings.current
-  Card(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 16.dp), spacing = 0.dp) {
-    Caption(strings.dashboardsCaption, Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp))
-    if (dashboards.isEmpty()) {
-      Detail(strings.noDashboards, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-      return@Card
-    }
-    TableRow {
-      Heading(strings.colBrowser, BROWSER_WEIGHT)
-      Heading(strings.colAddress, ADDRESS_WEIGHT)
-      Heading(strings.colConnected, CONNECTED_WEIGHT)
-      Heading(strings.colScreen, SCREEN_WEIGHT)
-    }
-    dashboards.forEach { dashboard ->
-      HorizontalDivider(color = VdtColors.TrackGray)
-      DashboardRow(dashboard, nowMs)
-    }
-  }
-}
-
-@Composable
-private fun DashboardRow(dashboard: DashboardSession, nowMs: Long) {
-  val strings = LocalDesktopStrings.current
-  TableRow {
-    Box(Modifier.weight(BROWSER_WEIGHT)) { Plain(dashboard.browser ?: strings.unknownBrowser, bold = true) }
-    Box(Modifier.weight(ADDRESS_WEIGHT)) {
-      if (isLoopback(dashboard.address)) Plain(strings.thisPc) else Plain(dashboard.address, mono = true)
-    }
-    Box(Modifier.weight(CONNECTED_WEIGHT)) {
-      Plain(strings.duration((nowMs - dashboard.connectedAtEpochMs).coerceAtLeast(0)))
-    }
-    Column(Modifier.weight(SCREEN_WEIGHT), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      when (ScreenOn.of(dashboard.wakeLock)) {
-        ScreenOn.NotReported -> Marked(DesktopIcons.HourglassTop, VdtColors.DarkGray, strings.screenNotReported)
-
-        ScreenOn.Off -> Marked(DesktopIcons.DoNotDisturbOn, VdtColors.DarkGray, strings.screenOff)
-
-        ScreenOn.Held -> Marked(DesktopIcons.CheckCircle, VdtColors.Green, strings.screenHeld)
-
-        ScreenOn.VideoPlaying -> Marked(DesktopIcons.Check, VdtColors.DarkGray, strings.screenVideo)
-
-        ScreenOn.VideoMuted -> Marked(DesktopIcons.Warning, VdtColors.Amber, strings.screenVideoMuted)
-
-        ScreenOn.NotHeld -> {
-          Marked(DesktopIcons.ErrorOutline, VdtColors.Red, strings.screenNotHeld)
-          dashboard.wakeLock?.error?.let { Text(it, fontSize = 11.sp, color = VdtColors.DarkGray, maxLines = 2) }
-        }
-      }
-    }
-  }
-}
-
-// --- The page's small pieces ---------------------------------------------------------------------
-
-@Composable
-private fun TableRow(content: @Composable RowScope.() -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-    content = content,
-  )
-}
-
-@Composable
-private fun RowScope.Heading(text: String, weight: Float) {
-  Caption(text, Modifier.weight(weight))
-}
-
-@Composable
-private fun Plain(text: String, mono: Boolean = false, bold: Boolean = false) {
-  Text(
-    text,
-    fontSize = 13.sp,
-    fontFamily = if (mono) FontFamily.Monospace else null,
-    fontWeight = if (bold) FontWeight.SemiBold else null,
-    color = VdtColors.TextDark,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-  )
-}
-
-/** A table cell's state: an icon and a word, the colour only reinforcing them. */
-@Composable
-private fun Marked(icon: ImageVector, tint: Color, text: String) {
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
-  }
-}
-
-@Composable
-private fun Detail(text: String, modifier: Modifier = Modifier) {
-  Text(text, modifier, fontSize = 13.sp, lineHeight = 19.sp, color = VdtColors.TextDark)
 }
 
 @Composable

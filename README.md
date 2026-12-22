@@ -28,6 +28,7 @@ production process.
 | ![A tractor with trailers](screenshots/tractor_withTrailers.png) | ![On foot: map, tasks and crop rotation](screenshots/onFoot_page.png) |
 | ![Map with a ground layer](screenshots/map_withLayer.png) | ![Editing a page](screenshots/pageEdit.png) |
 | ![Light mode](screenshots/lightMode.png) | ![The pillar display](screenshots/pillar_display.png) |
+| ![The VDTerminal window: connecting a tablet](screenshots/desktop/connect_en.png) | ![The VDTerminal window: settings](screenshots/desktop/settings.png) |
 
 <details>
 <summary>The apps</summary>

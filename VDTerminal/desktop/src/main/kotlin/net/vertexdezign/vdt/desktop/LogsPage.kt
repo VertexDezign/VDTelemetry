@@ -3,14 +3,16 @@ package net.vertexdezign.vdt.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,16 +20,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -75,7 +80,8 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
   val strings = LocalDesktopStrings.current
   val version by log.version.collectAsState()
   var filter by rememberSaveable { mutableStateOf(LevelFilter.All) }
-  var text by rememberSaveable { mutableStateOf("") }
+  val query = rememberTextFieldState()
+  val text = query.text.toString()
   var follow by rememberSaveable { mutableStateOf(true) }
   val all = remember(version) { log.snapshot() }
   val shown = remember(all, filter, text) { all.filtered(filter, text) }
@@ -98,7 +104,7 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
       itemVerticalAlignment = Alignment.Bottom,
     ) {
       PageHeading(strings.logsTitle, strings.logsIntro, Modifier.weight(1f).widthIn(min = 280.dp))
-      ActionButton(strings.openLogFolder, DesktopIcons.FolderOpen, onClick = { Platform.openFolder(logFolder) })
+      ActionButton(strings.openLogFolder, DesktopIcons.FolderOpen, onClick = { Platform.openOwnFolder(logFolder) })
       ActionButton(strings.copyLog, DesktopIcons.ContentCopy, onClick = {
         Platform.copy(shown.joinToString("\n") { it.asText() })
       })
@@ -110,25 +116,21 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
       verticalArrangement = Arrangement.spacedBy(12.dp),
       itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-      LevelSwitch(filter, onFilter = { filter = it })
-      OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        placeholder = { Text(strings.filterLines, fontSize = 13.sp) },
-        leadingIcon = { Icon(DesktopIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-        singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = VdtColors.Surface,
-          unfocusedContainerColor = VdtColors.Surface,
-          unfocusedBorderColor = VdtColors.PanelBorder,
+      Segmented(
+        options = listOf(
+          LevelFilter.All to strings.levelAll,
+          LevelFilter.Warnings to strings.levelWarnings,
+          LevelFilter.Errors to strings.levelErrors,
         ),
-        modifier = Modifier.weight(1f).widthIn(min = 220.dp),
+        selected = filter,
+        onSelect = { filter = it },
       )
+      FilterField(query, Modifier.weight(1f).widthIn(min = 220.dp))
       Row(
         // toggleable, not selectable: a checkbox is read out as ticked or not, rather than selected.
         Modifier.toggleable(value = follow, role = Role.Checkbox, onValueChange = { follow = it }),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Checkbox(
           checked = follow,
@@ -160,33 +162,42 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
   }
 }
 
-/** All / Warnings / Errors. The chosen one is dark and bold, not merely another colour. */
+/** The text filter. */
 @Composable
-private fun LevelSwitch(filter: LevelFilter, onFilter: (LevelFilter) -> Unit) {
+private fun FilterField(query: TextFieldState, modifier: Modifier = Modifier) {
   val strings = LocalDesktopStrings.current
-  val shape = RoundedCornerShape(6.dp)
-  Row(Modifier.clip(shape).border(1.dp, VdtColors.PanelBorder, shape).background(VdtColors.Surface).selectableGroup()) {
-    LevelFilter.entries.forEach { option ->
-      val selected = option == filter
-      val label =
-        when (option) {
-          LevelFilter.All -> strings.levelAll
-          LevelFilter.Warnings -> strings.levelWarnings
-          LevelFilter.Errors -> strings.levelErrors
+  val interactions = remember { MutableInteractionSource() }
+  val focused by interactions.collectIsFocusedAsState()
+  BasicTextField(
+    state = query,
+    // The placeholder goes with the first letter; the name stays for a screen reader.
+    modifier = modifier.semantics { contentDescription = strings.filterLines },
+    lineLimits = TextFieldLineLimits.SingleLine,
+    textStyle = fieldTextStyle(),
+    cursorBrush = SolidColor(VdtColors.TextDark),
+    interactionSource = interactions,
+    decorator = { input ->
+      FieldFrame(focused) {
+        Icon(
+          DesktopIcons.Search,
+          contentDescription = null,
+          tint = VdtColors.DarkGray,
+          modifier = Modifier.size(16.dp),
+        )
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+          if (query.text.isEmpty()) {
+            Text(
+              strings.filterLines,
+              fontSize = 13.sp,
+              color = VdtColors.DarkGray,
+              maxLines = 1,
+            )
+          }
+          input()
         }
-      Text(
-        label,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        color = if (selected) VdtColors.Surface else VdtColors.TextDark,
-        modifier = Modifier
-          .height(36.dp)
-          .background(if (selected) VdtColors.TextDark else VdtColors.Surface)
-          .selectable(selected = selected, role = Role.RadioButton, onClick = { onFilter(option) })
-          .padding(horizontal = 14.dp, vertical = 9.dp),
-      )
-    }
-  }
+      }
+    },
+  )
 }
 
 /**

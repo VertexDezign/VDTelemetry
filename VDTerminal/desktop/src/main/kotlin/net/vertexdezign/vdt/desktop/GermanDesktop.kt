@@ -50,8 +50,12 @@ object GermanDesktop : DesktopStrings {
   override val startingDetail = "Server wird gestartet…"
   override val failedTitle = "Der Server ist nicht gestartet"
   override val failedHint =
-    "Details stehen im Protokoll. Belegt ein anderes Programm den Port, beende es " +
-      "oder starte VDTerminal mit VDT_PORT auf einem anderen."
+    "Details stehen im Protokoll. Belegt ein anderes Programm den Port, beende es und versuche es " +
+      "erneut, oder wähle in den Einstellungen einen anderen Port."
+  override val tryAgain = "Erneut versuchen"
+
+  override fun environmentRefused(reason: String) =
+    "VDTerminal kann mit den gesetzten VDT_-Umgebungsvariablen nicht starten:\n$reason"
 
   override val logsTitle = "Protokoll"
   override val logsIntro = "Alles, was früher im Konsolenfenster stand – auch bei geschlossenem Fenster."
@@ -135,6 +139,10 @@ object GermanDesktop : DesktopStrings {
   override val sectionApp = "Programm"
   override val language = "Sprache"
   override val languageSystem = "System"
+  override val theme = "Design"
+  override val themeSystem = "System"
+  override val themeLight = "Hell"
+  override val themeDark = "Dunkel"
   override val startMinimized = "Im Infobereich starten"
   override val startMinimizedHelp = "Der Server läuft; das Fenster bleibt zu, bis du es öffnest."
   override val whenClosed = "Beim Schließen des Fensters"
@@ -259,7 +267,7 @@ object GermanDesktop : DesktopStrings {
   override val healthNotWritten = "Nicht geschrieben"
   override val noChannels = "Der Server läuft nicht."
   override val dashboardsCaption = "Verbundene Dashboards"
-  override val noDashboards = "Kein Dashboard verbunden. Die Adressen stehen auf der Seite Verbinden."
+  override val noDashboards = "Kein Dashboard verbunden. Öffne eine der Adressen oben."
   override val colBrowser = "Browser"
   override val colAddress = "Adresse"
   override val colConnected = "Verbunden seit"

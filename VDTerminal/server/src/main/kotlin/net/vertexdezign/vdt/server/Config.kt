@@ -69,6 +69,13 @@ object Config {
     environment(name)?.takeIf { it.isNotBlank() }
 
   /**
+   * [name]'s value as a whole number, or null when unset or not one. Trimmed: `set VDT_PORT=4000 && …` in
+   * a batch file puts the space into the value.
+   */
+  fun envInt(name: String, environment: Environment = System::getenv): Int? =
+    env(name, environment)?.trim()?.toIntOrNull()
+
+  /**
    * Where the terminal keeps what it makes for itself — `settings.yml`, the HTTPS certificate, the
    * desktop app's log. The user's own application-data folder rather than anything near the game:
    * the certificate belongs to this terminal, and has to survive a game reinstall or a mod folder

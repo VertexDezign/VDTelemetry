@@ -36,7 +36,7 @@ internal fun loggable(text: String): String {
  * Where a dashboard reports how it keeps its screen on (see [WakeLockReport]). Logged, so a player can
  * read which route a tablet took and whether it held and paste it into a bug report, and handed to
  * [onReport] with the address it came from and the page that sent it (`?page=`, see [DashboardSessions]),
- * which is how the desktop app's Status page shows it beside that dashboard.
+ * which is how the desktop app's Connect page shows it beside that dashboard.
  */
 fun Route.wakeLockLogRoute(
   onReport: (address: String, page: String?, report: WakeLockReport) -> Unit = { _, _, _ -> },
