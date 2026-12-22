@@ -80,7 +80,7 @@ private val SIDE_BY_SIDE_WIDTH = 780.dp
 @Composable
 private fun Addresses(addresses: ServerAddresses) {
   // Which address the QR card shows; a PC with two networks (a VM adapter beside the real one) has
-  // two candidates, and only the player knows which one the tablet is on.
+  // two candidates. The likeliest comes first; only the player knows which one the tablet is on.
   var qrUrl by remember(addresses) { mutableStateOf(addresses.forTablets.firstOrNull()) }
 
   BoxWithConstraints(Modifier.fillMaxWidth()) {

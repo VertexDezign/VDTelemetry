@@ -13,14 +13,15 @@ data class ServerAddresses(
   val securePort: Int?,
   /** This PC: `http://localhost:<port>/`. */
   val local: String,
-  /** Another device, plain HTTP: one per site-local IPv4 address. */
+  /** Another device, plain HTTP: one per site-local IPv4 address, the likeliest first. */
   val lan: List<String>,
   /** Another device over the self-signed HTTPS listener; empty when there is none. */
   val secure: List<String>,
 ) {
   /**
    * The addresses to give a tablet: the secure ones when there are any — that is the address that can
-   * keep a tablet's screen on — else the plain ones. What the QR codes show.
+   * keep a tablet's screen on — else the plain ones. What the QR codes show; the first is the
+   * best guess (see [LanAddresses]).
    */
   val forTablets: List<String> get() = secure.ifEmpty { lan }
 
