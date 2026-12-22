@@ -45,10 +45,22 @@ import java.awt.Dimension
 import javax.imageio.ImageIO
 
 /** The app's icon — the mod's own, copied into the resources by the build. */
-private fun loadIcon(): ImageBitmap = ServerController::class.java
+internal fun loadIcon(): ImageBitmap = ServerController::class.java
   .getResourceAsStream("/vdterminal-icon.png")!!
   .use { ImageIO.read(it) }
   .toComposeImageBitmap()
+
+/** The palette the player chose for the window, or the system's. */
+@Composable
+internal fun WindowTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
+  val dark =
+    when (choice) {
+      ThemeChoice.System -> isSystemInDarkTheme()
+      ThemeChoice.Light -> false
+      ThemeChoice.Dark -> true
+    }
+  VdtTheme(if (dark) VdtPalette.Dark else VdtPalette.Light, content)
+}
 
 /** Whether the close question is up, and which wording (see [DesktopApp]). */
 private enum class CloseQuestion {
@@ -180,13 +192,7 @@ fun ApplicationScope.DesktopApp(
           window.requestFocus()
         }
       }
-      val dark =
-        when (stored.window.theme) {
-          ThemeChoice.System -> isSystemInDarkTheme()
-          ThemeChoice.Light -> false
-          ThemeChoice.Dark -> true
-        }
-      VdtTheme(if (dark) VdtPalette.Dark else VdtPalette.Light) {
+      WindowTheme(stored.window.theme) {
         DesktopShell(controller = controller, store = store, log = log, icon = icon, window = window, onQuit = onQuit)
         if (question == CloseQuestion.NoWayBack) {
           NoWayBackDialog(onQuit = onQuit, onCancel = { question = CloseQuestion.None })

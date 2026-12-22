@@ -6,7 +6,6 @@ import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import org.slf4j.LoggerFactory
 import java.awt.GraphicsEnvironment
-import javax.swing.JOptionPane
 import kotlin.system.exitProcess
 
 /**
@@ -44,13 +43,8 @@ fun main() {
       // for that to be loud in: a start that ends without a word looks like a broken download.
       LoggerFactory.getLogger("VDTerminal").error("The environment's settings cannot be used", e)
       instance.close()
-      val strings = DesktopStrings.of(store.stored.value.window.language)
-      JOptionPane.showMessageDialog(
-        null,
-        strings.environmentRefused(e.message ?: e.toString()),
-        strings.appName,
-        JOptionPane.ERROR_MESSAGE,
-      )
+      val choices = store.stored.value.window
+      showStartRefused(DesktopStrings.of(choices.language).environmentRefused(e.message ?: e.toString()), choices)
       exitProcess(1)
     }
   val controller = ServerController(settings)
