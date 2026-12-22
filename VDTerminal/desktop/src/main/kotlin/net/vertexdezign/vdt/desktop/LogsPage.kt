@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
@@ -125,7 +126,8 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
         modifier = Modifier.weight(1f).widthIn(min = 220.dp),
       )
       Row(
-        Modifier.selectable(selected = follow, role = Role.Checkbox, onClick = { follow = !follow }),
+        // toggleable, not selectable: a checkbox is read out as ticked or not, rather than selected.
+        Modifier.toggleable(value = follow, role = Role.Checkbox, onValueChange = { follow = it }),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Checkbox(

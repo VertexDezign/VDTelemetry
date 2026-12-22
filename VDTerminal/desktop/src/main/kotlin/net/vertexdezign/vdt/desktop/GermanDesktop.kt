@@ -41,6 +41,8 @@ object GermanDesktop : DesktopStrings {
   override val otherDevicesScreenOn = "Andere Geräte, Bildschirm bleibt an"
   override val copy = "Kopieren"
   override val copied = "Kopiert"
+
+  override fun qrCodeFor(url: String) = "QR-Code für $url"
   override val open = "Öffnen"
   override val showQr = "QR"
   override val qrShown = "QR angezeigt"
@@ -148,6 +150,9 @@ object GermanDesktop : DesktopStrings {
   override val errorEmptyFolder = "Wähle den Spielordner"
   override val errorInvalidPort = "Ein Port ist eine Zahl von 1 bis 65535"
   override val errorSamePorts = "Die beiden Ports müssen sich unterscheiden"
+  override val warnHttpsOff =
+    "Übernommen, aber die HTTPS-Adresse konnte nicht eingerichtet werden; Tablets erhalten nur die einfache. " +
+      "Das Protokoll sagt, warum."
   override val errorSaveFailed =
     "Die Einstellungen konnten nicht gespeichert werden, es hat sich also nichts geändert; das Protokoll sagt, warum."
   override val errorInvalidFolder = "Das ist kein Ordnerpfad"
@@ -175,4 +180,82 @@ object GermanDesktop : DesktopStrings {
   override val closeChoiceNotSaved =
     "Deine Auswahl konnte nicht gespeichert werden (das Protokoll sagt, warum). Entferne den Haken bei " +
       "\u201eAuswahl merken\u201c, um ohne sie weiterzumachen."
+
+  override val navStatus = "Status"
+  override val statusTitle = "Status"
+  override val statusIntro = "Ob das Terminal das Spiel sieht und wie frisch jede Datei der Mod ist."
+  override val copyDiagnostics = "Diagnose kopieren"
+  override val saveBugReport = "Fehlerbericht speichern"
+  override val savingBugReport = "Wird gespeichert\u2026"
+
+  override fun bugReportSaved(path: String) = "Fehlerbericht gespeichert in $path"
+
+  override val bugReportFailed = "Der Fehlerbericht konnte nicht gespeichert werden; das Protokoll sagt, warum."
+
+  override fun bugReportExists(path: String) =
+    "$path gibt es schon; die Datei wurde nicht überschrieben. Speichere unter einem anderen Namen."
+
+  override val copyFailed = "Die Diagnose konnte nicht kopiert werden; die Zwischenablage hat sie abgelehnt."
+  override val diagnosticsPrivacy =
+    "Beide enthalten Ordnerpfade und Netzwerkadressen; der Fehlerbericht enthält dazu settings.yml und die " +
+      "neuesten Protokolldateien. Dein Benutzerordner steht als ~, wo er gefunden wird; sieh sie trotzdem durch, " +
+      "bevor du sie öffentlich postest."
+  override val cardGameFolder = "Spielordner"
+  override val openFolder = "Ordner öffnen"
+  override val cardMod = "Mod"
+  override val modWriting = "Schreibt"
+  override val modIdle = "Schreibt nicht"
+  override val modIdleHint = "Läuft das Spiel mit geladenem Spielstand?"
+  override val modNotWritten = "Noch keine Telemetrie"
+  override val modNotWrittenHint =
+    "Starte das Spiel und lade einen Spielstand; der Export muss in den Spieleinstellungen an sein."
+
+  override fun lastWrite(ageMs: Long) = "Zuletzt geschrieben ${age(ageMs)}"
+
+  override fun formatLine(version: String, expected: Int) = "Format $version \u00b7 Terminal liest $expected"
+
+  override val updateTheMod = "Einige Dateien sind älter, als dieses Terminal liest: Aktualisiere die Mod."
+  override val updateTheTerminal = "Einige Dateien sind neuer, als dieses Terminal liest: Aktualisiere VDTerminal."
+  override val openTelemetryFolder = "Telemetrie-Ordner öffnen"
+  override val cardCommands = "Befehle"
+
+  override fun commandsSent(ageMs: Long) = "Gesendet ${age(ageMs)}"
+
+  override val commandsNone = "Nichts ausstehend"
+  override val commandsNoneHint = "Die Mod holt die Datei ab, wenn sie eine Karte lädt; das Dashboard schreibt sie neu."
+  override val channelsCaption = "Kanäle"
+  override val channelsMeasured = "Vom Terminal gemessen, jede Sekunde aktualisiert"
+  override val colChannel = "Datei"
+  override val colFormat = "Format"
+  override val colEvery = "Alle"
+  override val colLastWrite = "Zuletzt"
+  override val colState = "Zustand"
+
+  override fun interval(ms: Long) = if (ms < 1_000) "$ms ms" else "%.1f s".format(java.util.Locale.GERMAN, ms / 1000.0)
+
+  override fun ago(ms: Long) = age(ms)
+
+  override fun duration(ms: Long) = when {
+    ms < 60_000 -> "${ms / 1_000} s"
+    ms < 3_600_000 -> "${ms / 60_000} min"
+    else -> "${ms / 3_600_000} h"
+  }
+
+  override val healthLive = "Aktiv"
+  override val healthQuiet = "Ruhig"
+  override val healthNotWritten = "Nicht geschrieben"
+  override val noChannels = "Der Server läuft nicht."
+  override val dashboardsCaption = "Verbundene Dashboards"
+  override val noDashboards = "Kein Dashboard verbunden. Die Adressen stehen auf der Seite Verbinden."
+  override val colBrowser = "Browser"
+  override val colAddress = "Adresse"
+  override val colConnected = "Verbunden seit"
+  override val colScreen = "Bildschirm bleibt an"
+  override val unknownBrowser = "Unbekannter Browser"
+  override val screenNotReported = "Nicht gemeldet"
+  override val screenOff = "Ausgeschaltet"
+  override val screenHeld = "Gehalten"
+  override val screenVideo = "Video läuft (nur iPad)"
+  override val screenVideoMuted = "Video stumm: schläft bis zur ersten Berührung"
+  override val screenNotHeld = "Nicht gehalten"
 }

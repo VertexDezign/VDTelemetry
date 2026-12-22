@@ -68,8 +68,10 @@ QR-Code für das Tablet:
 **Das Schließen des Fensters beendet VDTerminal nicht.** Die Dashboards bleiben verbunden, und
 VDTerminal läuft im Infobereich weiter (das Symbol neben der Uhr), wo du das Fenster zurückholst. Zum
 Beenden wählst du **VDTerminal beenden** im Menü des Symbols oder unten im Fenster. Beim ersten
-Schließen fragt das Fenster, was von beidem du willst. Startest du VDTerminal ein zweites Mal, kommt
-einfach das laufende Fenster wieder nach vorne.
+Schließen fragt das Fenster, was von beidem du willst. Antwortest du **Beenden** und setzt den Haken
+bei *Auswahl merken*, beendet das Schließen VDTerminal von da an; *Beim Schließen des Fensters* in den
+**Einstellungen** stellt das zurück. Startest du VDTerminal ein zweites Mal, kommt einfach das laufende
+Fenster wieder nach vorne.
 
 Unter Linux braucht das Symbol einen Desktop, der es anzeigt: KDE und die meisten Wayland-Leisten
 (z. B. Waybar) tun das, ein unverändertes GNOME braucht die Erweiterung *AppIndicator*. Ohne
@@ -83,8 +85,9 @@ fragt dann, ob es beendet werden soll.
 - **Auf Tablet oder Handy:** den QR-Code auf der Seite **Verbinden** mit der Kamera des Geräts
   scannen, oder die Adresse unter *Andere Geräte* eintippen, also z. B. `http://192.168.1.42:3001`.
   Der Code zeigt die sichere Adresse (siehe *Die sichere Adresse* unten), außer du wählst mit dem
-  Knopf **QR** daneben eine andere; beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
-  der PC.
+  Knopf **QR** daneben eine andere; beim ersten Mal kommt also die Zertifikatswarnung. Ist die sichere
+  Adresse in den Einstellungen abgeschaltet, zeigt er die einfache. Das Gerät muss im selben Netzwerk
+  (WLAN) sein wie der PC.
 
 Auf dem Tablet lohnt sich **Zum Startbildschirm hinzufügen**: das gibt ein eigenes Symbol und ein
 Vollbild ohne Browserleisten.
@@ -122,10 +125,10 @@ weiterhin „Nicht sicher“ — das bezieht sich auf das Zertifikat, die Verbin
 Hast du das Dashboard schon zum Startbildschirm hinzugefügt, füge es von der sicheren Adresse aus neu
 hinzu: Das alte Symbol öffnet weiterhin die normale Adresse.
 
-Die Seite **Protokoll** zeigt, wie jedes Gerät seinen Bildschirm wachhält — das gehört in jede
-Fehlermeldung:
-`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* ist der Weg
-über die normale Adresse, *screen API* der richtige.
+Die Seite **Status** listet jedes verbundene Dashboard und ob es seinen Bildschirm anhält: *Gehalten*
+ist der richtige Weg, *Video läuft* der über die normale Adresse, den nur ein iPad beachtet. Die Seite
+**Protokoll** hat dasselbe als Zeile, und die gehört in jede Fehlermeldung:
+`Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`.
 
 Die Einstellung, die immer funktioniert und sich für ein Tablet in der Kabine lohnt: *Einstellungen →
 Anzeige & Helligkeit → Automatische Sperre → Nie* unter iOS, *Einstellungen → Display →
@@ -148,7 +151,8 @@ entstehen keine Kosten, denn jeder Client schreibt seine eigenen Dateien auf sei
 Lade einen Spielstand und setz dich in ein Fahrzeug. Das Dashboard sollte sich innerhalb von ein bis
 zwei Sekunden füllen.
 
-Wenn das klappt, bist du fertig — der Rest dieser Seite wird nur gebraucht, wenn etwas fehlt.
+Wenn das klappt, bist du fertig — der Rest dieser Seite wird nur gebraucht, wenn etwas fehlt. Die
+Seite **Status** im Fenster von VDTerminal zeigt die Mod als *Schreibt*, sobald Daten ankommen.
 
 ## Wenn das Dashboard leer bleibt
 
@@ -158,7 +162,7 @@ die Ursache ist.
 **Die Seite meldet, dass sie nicht verbinden kann, oder lädt gar nicht**
 
 - VDTerminal läuft nicht — es wurde beendet, oder der PC wurde neu gestartet. Starte es erneut.
-  (Das Schließen seines Fensters beendet es nicht.)
+  (Das Schließen seines Fensters beendet es nicht, außer du hast es so eingestellt.)
 - Auf dem Tablet: falsche Adresse, falsches Netzwerk, oder die Firewall-Abfrage wurde weggeklickt.
   Prüfe unter Windows in der Windows Defender Firewall → *App zulassen*, ob `VDTerminal` für
   **private** Netzwerke angehakt ist.
@@ -172,19 +176,21 @@ die Ursache ist.
    stillschweigend ab — eine Meldung im Spiel gibt es dafür noch nicht. Such in der `log.txt` des
    Spiels nach: `FS25_additionalInputs is required but not present`.
    Die Logdatei liegt bei den Spielständen im Ordner `FarmingSimulator2025`.
-3. **Hat VDTerminal deinen Spielordner gefunden?** Schau auf der Seite **Protokoll** nach:
+3. **Hat VDTerminal deinen Spielordner gefunden?** Das sagt die Karte *Spielordner* auf der Seite
+   **Status**, und die Karte *Mod*, ob die Mod schreibt. Auf der Seite **Protokoll** steht es so:
    ```text
    Game directory not found: C:\Users\du\Documents\My Games\FarmingSimulator2025
    ```
-   Wenn das dort steht, musst du den Ordner selbst angeben (siehe unten).
+   Ist der Ordner falsch, musst du ihn selbst angeben (siehe unten).
 
 **VDTerminal den Spielordner mitteilen**
 
 Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen. Öffne im Fenster von
 VDTerminal die **Einstellungen**, wähle unter *Spiel* den Ordner mit **Durchsuchen…** und drücke
 **Übernehmen und Server neu starten**. Die Zeile unter dem Feld sagt, ob der Ordner stimmt: *Die Mod
-hat hier … geschrieben* heißt ja, und dass der Export an ist. *Wo VDTerminal sucht* zeigt die Orte,
-die es von sich aus prüft.
+hat hier … geschrieben* heißt ja. Dass der Export noch an ist, heißt es nicht — die Datei bleibt
+liegen, wenn er abgeschaltet wird; eine alte Zeit dort führt also zurück zu Punkt 1 oben. *Wo
+VDTerminal sucht* zeigt die Orte, die es von sich aus prüft.
 
 (Die Umgebungsvariable `VDT_GAME_DIR` funktioniert weiterhin und hat dann Vorrang vor den
 Einstellungen, die das Feld gesperrt anzeigen. Beende VDTerminal, bevor du es mit der Variable
@@ -233,7 +239,12 @@ Alles Weitere stellst du im Terminal selbst ein oder in
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
 - **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:
   `%APPDATA%\VDTerminal\logs\vdterminal.log` unter Windows, `~/.config/VDTerminal/logs/vdterminal.log`
-  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin. Sie enthält
-  Ordnerpfade und Netzwerkadressen deines PCs, schau sie also vor dem Anhängen durch.
+  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin. Noch
+  einfacher: **Fehlerbericht speichern** auf der Seite Status packt, was VDTerminal sieht, deine
+  `settings.yml` und die neuesten Protokolldateien in ein Zip, und **Diagnose kopieren** legt den ersten
+  Teil zum Einfügen in ein Issue in die Zwischenablage. Alles davon enthält Ordnerpfade und
+  Netzwerkadressen. Im Zip und im kopierten Text schreibt VDTerminal deinen Benutzerordner als `~`, wo
+  es ihn findet, aber verlassen kannst du dich darauf nicht, und die Protokolldatei im Protokollordner
+  bleibt, wie sie ist: Schau durch, was du anhängst, bevor du es postest.
 - Einen Fehler gefunden, oder passt etwas in dieser Anleitung nicht zu dem, was du siehst? Dann
   bitte ein Issue aufmachen unter <https://github.com/VertexDezign/VDTelemetry/issues>.

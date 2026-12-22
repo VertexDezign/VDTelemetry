@@ -11,6 +11,7 @@ import io.ktor.http.contentType
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.app.alerts.AlertEngine
@@ -27,6 +29,7 @@ import net.vertexdezign.vdt.app.alerts.AlertInputs
 import net.vertexdezign.vdt.app.alerts.AlertSeverity
 import net.vertexdezign.vdt.app.alerts.ModFormatAlerts
 import net.vertexdezign.vdt.app.apps.AppRegistry
+import net.vertexdezign.vdt.app.net.ConnectionState
 import net.vertexdezign.vdt.app.net.TelemetryRepository
 import net.vertexdezign.vdt.app.pages.PageStore
 import net.vertexdezign.vdt.app.state.DisplayRequest
@@ -36,6 +39,7 @@ import net.vertexdezign.vdt.app.state.LanguageStore
 import net.vertexdezign.vdt.app.state.ThemeStore
 import net.vertexdezign.vdt.app.state.UiScaleStore
 import net.vertexdezign.vdt.app.state.VdtStore
+import kotlin.random.Random
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
@@ -48,7 +52,10 @@ fun main() {
   // Build URLs from the page location, same as the old socket.ts / API proxy.
   val location = window.location
   val wsProtocol = if (location.protocol == "https:") "wss:" else "ws:"
-  val wsUrl = "$wsProtocol//${location.host}/ws"
+  // Made up once per page load and sent with the socket and the wake-lock reports alike, so the server
+  // can tell which reports belong to which dashboard — an address can't, two browsers share one.
+  val page = Random.nextLong().toULong().toString(36)
+  val wsUrl = "$wsProtocol//${location.host}/ws?page=$page"
   val mapUrl = "${location.protocol}//${location.host}/api/map-image"
   val mapLayerUrl = "${location.protocol}//${location.host}/api/map-layer"
   val brandImageUrl = "${location.protocol}//${location.host}/api/brand-image"
@@ -78,13 +85,23 @@ fun main() {
   // The same poll tells the server which route this page took and whether it held, for its console
   // (see WakeLockReport) — once each time that settles into something new.
   val wakeReports = SettledChange<WakeLockReport>()
-  val wakeReportUrl = "${location.protocol}//${location.host}/api/wake-lock"
+  val wakeReportUrl = "${location.protocol}//${location.host}/api/wake-lock?page=$page"
+  // Posted one at a time, so a slow post can't land after the newer one; conflated, so only the newest
+  // waits. The last one goes again whenever the socket connects: a restarted server knows no report,
+  // and an unchanged state would not be sent again on its own.
+  val reportQueue = Channel<WakeLockReport>(Channel.CONFLATED)
+  var lastReport: WakeLockReport? = null
+  scope.launch { for (report in reportQueue) postWakeLockReport(wakeReportUrl, report) }
+  scope.launch {
+    repository.connection.collect { if (it == ConnectionState.Connected) lastReport?.let(reportQueue::trySend) }
+  }
   scope.launch {
     while (isActive && WakeLock.supported) {
       wakeLock.value = currentWakeStatus()
       wakeReports.offer(WakeLock.report())?.let { report ->
         println("VDT: wake lock $report")
-        launch { postWakeLockReport(wakeReportUrl, report) }
+        lastReport = report
+        reportQueue.trySend(report)
       }
       delay(500)
     }
@@ -208,12 +225,18 @@ private val reportJson = Json { encodeDefaults = false }
 private suspend fun postWakeLockReport(url: String, report: WakeLockReport) {
   val client = HttpClient()
   try {
-    client.post(url) {
-      contentType(ContentType.Application.Json)
-      setBody(reportJson.encodeToString(WakeLockReport.serializer(), report))
+    // Bounded: reports go one at a time, and a post the network never settles would hold every newer
+    // one behind it. A report given up on is only a line the console misses; the next one follows.
+    withTimeoutOrNull(WAKE_REPORT_TIMEOUT_MS) {
+      client.post(url) {
+        contentType(ContentType.Application.Json)
+        setBody(reportJson.encodeToString(WakeLockReport.serializer(), report))
+      }
     }
   } catch (_: Exception) {
   } finally {
     client.close()
   }
 }
+
+private const val WAKE_REPORT_TIMEOUT_MS = 5_000L

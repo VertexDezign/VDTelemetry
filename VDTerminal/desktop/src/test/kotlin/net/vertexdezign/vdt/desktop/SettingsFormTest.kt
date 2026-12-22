@@ -12,6 +12,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,6 +33,26 @@ class SettingsFormTest {
     val form = SettingsForm.of(stored, effective(stored), noEnvironment)
     // The defaults stay unwritten, so a later version's better default still reaches the player.
     assertEquals(StoredSettings(), form.toStored(stored, Locks(), probed))
+  }
+
+  @Test
+  fun onlyOtherSettingsRestartAServerThatHasEveryListener() {
+    val runs = effective(StoredSettings())
+    assertFalse(restartNeeded(null, runs, ServerState.Stopped))
+    assertFalse(restartNeeded(runs, runs, ServerState.Failed("port taken")))
+    assertTrue(restartNeeded(runs.copy(port = 4001), runs, ServerState.Stopped))
+  }
+
+  /** The server started on the default over it (see ServerSettings.resolve); the page must save over it. */
+  @Test
+  fun aStoredGameFolderThatIsNoPathCanBeSavedOver() {
+    val stored = StoredSettings(gameDir = "/games/FS25\u0000")
+    val fallback = effective(stored).gameDir
+    val form = SettingsForm.of(stored, effective(stored), noEnvironment)
+    assertEquals(fallback.toString(), form.gameDir)
+    assertNull(form.toStored(stored, Locks(), fallback).gameDir)
+    val chosen = form.copy(gameDir = "/games").toStored(stored, Locks(), probed)
+    assertEquals(folderOrNull("/games").toString(), chosen.gameDir)
   }
 
   @Test
@@ -91,6 +112,10 @@ class SettingsFormTest {
     assertEquals(setOf(FormError.InvalidPort), form.copy(port = "70000").errors())
     assertEquals(setOf(FormError.InvalidSecurePort), form.copy(httpsPort = "abc").errors())
     assertEquals(setOf(FormError.SamePorts), form.copy(httpsPort = "3001").errors())
+    // Unless the environment sets both: nothing on the page could change either.
+    val bothLocked = Locks(port = EnvVar.PORT, httpsPort = EnvVar.HTTPS_PORT)
+    assertEquals(emptySet(), form.copy(httpsPort = "3001").errors(bothLocked))
+    assertEquals(setOf(FormError.SamePorts), form.copy(httpsPort = "3001").errors(Locks(port = EnvVar.PORT)))
     // A switched-off secure port is not checked at all.
     assertEquals(emptySet(), form.copy(httpsEnabled = false, httpsPort = "3001").errors())
     // Text that is no path at all is refused, not thrown while the page draws (`C:\bad|dir` on

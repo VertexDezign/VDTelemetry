@@ -98,23 +98,28 @@ fun SettingsPage(
   val strings = LocalDesktopStrings.current
   val stored by store.stored.collectAsState()
   val effective by controller.settings.collectAsState()
+  val serverState by controller.state.collectAsState()
   val locks = remember { Locks.from() }
   val base = remember(stored, effective) { SettingsForm.of(stored, effective) }
   // Reset by every Apply that took, too: one that saved what was already there (`3001 ` for 3001)
   // changes neither settings flow, and would otherwise leave its form showing as unapplied.
-  var form by remember(base, apply.applied) { mutableStateOf(apply.retry ?: base) }
+  // A retry takes the window choices saved since it was kept (the close question's), so applying it
+  // again does not write the old ones back.
+  var form by remember(base, apply.applied) {
+    mutableStateOf(apply.retry?.let { it.form.withLaterChoices(it.against, stored) } ?: base)
+  }
   // The form is still while an Apply runs: the baseline moves under it twice (the save, then the
   // restart), and every move resets it — an edit made meanwhile would vanish without being applied.
   val idle = !apply.applying
 
-  val errors = form.errors()
+  val errors = form.errors(locks)
   val probed = remember { Config.probedGameDir() }
   // What the server would be built from, once the form can be saved; compared with what it runs on.
   val next =
     remember(form, stored) {
       if (errors.isEmpty()) ServerSettings.resolve(form.toStored(stored, locks, probed), effective.dataDir) else null
     }
-  val restart = next != null && next != effective
+  val restart = restartNeeded(next, effective, serverState)
   val changes = changedFields(base, form)
 
   Column(modifier.fillMaxSize()) {
@@ -265,7 +270,7 @@ class SettingsApply(private val scope: CoroutineScope) {
     private set
 
   /** An attempt that was rolled back: the form shows it again instead of the restored baseline. */
-  var retry by mutableStateOf<SettingsForm?>(null)
+  var retry by mutableStateOf<Retry?>(null)
     private set
 
   /** How many Applies took; the page resets its form on each. */
@@ -277,7 +282,7 @@ class SettingsApply(private val scope: CoroutineScope) {
    * again when the attempt did not take. A second Apply while one runs is ignored: one that slips in
    * before the page redraws would restart from the same old settings and cross the first's rollback.
    */
-  fun run(work: suspend (keepAttempt: (SettingsForm) -> Unit) -> ApplyProblem?) {
+  fun run(work: suspend (keepAttempt: (Retry) -> Unit) -> ApplyProblem?) {
     if (applying) return
     applying = true
     problem = null
@@ -285,7 +290,7 @@ class SettingsApply(private val scope: CoroutineScope) {
       // Shown again once the restored baseline arrives.
       val outcome = withContext(NonCancellable) { work { retry = it } }
       problem = outcome
-      if (outcome == null) {
+      if (outcome == null || outcome.tookEffect) {
         retry = null
         applied++
       }
@@ -299,9 +304,23 @@ class SettingsApply(private val scope: CoroutineScope) {
   }
 }
 
-/** Why the last Apply did not take. */
+/**
+ * A form offered again after its Apply did not take, with the settings file as it stood then: a window
+ * choice that differs from [against] by the time the form is shown again was made later, and wins.
+ */
+data class Retry(val form: SettingsForm, val against: StoredSettings)
+
+/** Why the last Apply did not take, or what it could not do. */
 sealed interface ApplyProblem {
+  /** The settings are in force anyway, and the form starts over from them. */
+  val tookEffect: Boolean get() = false
+
   data object NotSaved : ApplyProblem
+
+  /** The server runs on the new settings, but without the HTTPS listener they ask for — the log says why. */
+  data object HttpsOff : ApplyProblem {
+    override val tookEffect = true
+  }
 
   /**
    * The new server did not start ([reason]), and the previous settings were put back: in the file when
@@ -325,20 +344,28 @@ private suspend fun applySettings(
   previous: StoredSettings,
   target: ServerSettings?,
   previousServer: ServerSettings,
-  keepAttempt: (SettingsForm) -> Unit,
+  keepAttempt: (Retry) -> Unit,
 ): ApplyProblem? {
   if (!store.save(saved)) {
-    keepAttempt(attempt)
+    keepAttempt(Retry(attempt, store.stored.value))
     return ApplyProblem.NotSaved
   }
   LogLevels.apply(saved.logLevel)
-  if (target == null || target == previousServer) return null
+  if (target == null) return null
+  val running = controller.state.value
+  // No restart can still leave HTTPS missing (both listeners on one port): the warning stays rather than
+  // clear as though this Apply had brought it back.
+  if (!restartNeeded(target, previousServer, running)) {
+    return if (httpsMissing(target, running)) ApplyProblem.HttpsOff else null
+  }
   val result = controller.restartAndWait(target)
-  if (result is ServerState.Running) return null
+  if (result is ServerState.Running) return if (httpsMissing(target, result)) ApplyProblem.HttpsOff else null
   // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —
   // in the file, and in the attempt offered again, so a retry does not write the old choice back.
-  keepAttempt(attempt.withLaterChoices(saved, store.stored.value))
+  val offered = attempt.withLaterChoices(saved, store.stored.value)
   val restored = store.update { current -> current.rolledBack(saved, previous) }
+  // Kept against the file as rolled back, before anything can redraw the page from it.
+  keepAttempt(Retry(offered, store.stored.value))
   val current = store.stored.value
   LogLevels.apply(current.logLevel)
   val runningAgain = controller.restartAndWait(previousServer) is ServerState.Running
@@ -348,6 +375,22 @@ private suspend fun applySettings(
     runningAgain = runningAgain,
   )
 }
+
+/**
+ * Whether applying [target] restarts the server — decided here for the button's label and for the
+ * Apply itself alike, so the button never says "Apply" for one that disconnects the dashboards.
+ * Settings other than those it [runs] on restart it, and so do the same ones while the HTTPS listener
+ * they ask for did not come up: a restart is how that is tried again. Not when both listeners are given
+ * the same port, which only the environment can do (the form refuses it): no restart would change that,
+ * so the warning stays without an Apply that only disconnects the dashboards again.
+ */
+internal fun restartNeeded(target: ServerSettings?, runs: ServerSettings, state: ServerState): Boolean =
+  target != null && (target != runs || (httpsMissing(target, state) && target.httpsPort != target.port))
+
+/** The server runs, but without the HTTPS listener [settings] ask for — its certificate could not be made, say. */
+internal fun httpsMissing(settings: ServerSettings, state: ServerState): Boolean = state is ServerState.Running &&
+  settings.httpsPort != null &&
+  state.server.addresses.value?.let { it.securePort == null } == true
 
 /** How many fields [form] changed from [base]. */
 private fun changedFields(base: SettingsForm, form: SettingsForm): Int = listOf(
@@ -446,9 +489,9 @@ private fun GameSection(
   }
 }
 
-/** The folder's state in an icon and words; the colour only reinforces them. */
+/** The folder's state in an icon and words; the colour only reinforces them. Also on the Status page. */
 @Composable
-private fun FolderStatusLine(status: GameFolderStatus) {
+internal fun FolderStatusLine(status: GameFolderStatus) {
   val strings = LocalDesktopStrings.current
   val (icon, tint, text) =
     when (status) {
@@ -517,6 +560,8 @@ private fun ApplyBar(
           VdtColors.Red,
           strings.errorSaveFailed,
         )
+
+        problem is ApplyProblem.HttpsOff -> StatusLine(DesktopIcons.Warning, VdtColors.Amber, strings.warnHttpsOff)
 
         problem is ApplyProblem.NotStarted ->
           StatusLine(

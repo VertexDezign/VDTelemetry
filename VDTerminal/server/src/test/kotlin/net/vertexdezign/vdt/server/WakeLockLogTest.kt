@@ -67,7 +67,8 @@ class WakeLockLogTest {
 
   @Test
   fun acceptsAReportAndRefusesGarbage() = testApplication {
-    application { routing { wakeLockLogRoute() } }
+    val reports = mutableListOf<WakeLockReport>()
+    application { routing { wakeLockLogRoute { _, _, report -> reports += report } } }
     val ok =
       client.post("/api/wake-lock") {
         contentType(ContentType.Application.Json)
@@ -78,6 +79,8 @@ class WakeLockLogTest {
     assertEquals(HttpStatusCode.BadRequest, bad.status)
     val huge = client.post("/api/wake-lock") { setBody("x".repeat(100_000)) }
     assertEquals(HttpStatusCode.PayloadTooLarge, huge.status)
+    // Only the report that was accepted is handed on, to be shown beside its dashboard.
+    assertEquals(listOf(WakeLockReport(WakeLockRoute.Video, wanted = true, held = true, muted = true)), reports)
   }
 
   /** The error is whatever the poster sent; a newline in it must not become a line of its own. */

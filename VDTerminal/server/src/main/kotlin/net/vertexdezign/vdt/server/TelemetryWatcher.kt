@@ -56,6 +56,9 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
   private inner class WatchedFile<T>(val fileName: String, val nullOnAbsent: Boolean, val parse: (String) -> T) {
     val flow = MutableStateFlow<T?>(null)
 
+    /** Whether the file was there at the last look; a [nullOnAbsent] = false flow keeps its value without it. */
+    val present = MutableStateFlow(false)
+
     // Observed write cadence for the diagnostics channel (see snapshotCadence). Only successful
     // content parses feed it; an absent/torn-read reparse is not a write.
     val cadence = CadenceTracker(fileName)
@@ -71,13 +74,17 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
       val path = dir.resolve(fileName)
       try {
         if (!path.exists()) {
+          present.value = false
           if (nullOnAbsent) {
             flow.value = null
+            // Forgotten with the value: a file put back unchanged (a folder renamed back) is a new read.
+            lastGoodMtimeMs = null
           } else {
             log.warn("File not present (yet): {}", path)
           }
           return
         }
+        present.value = true
         val mtimeMs = path.getLastModifiedTime().toMillis()
         if (mtimeMs == lastGoodMtimeMs) return // duplicate event for a write we already processed
         flow.value = parse(path.readText())
@@ -181,6 +188,12 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
   }
 
   /**
+   * Whether the registered [fileName] is on disk, as of the watcher's last look: what a flow registered
+   * with `nullOnAbsent = false` can't say, as it keeps its last value when the file goes.
+   */
+  fun presence(fileName: String): StateFlow<Boolean> = channels.first { it.fileName == fileName }.present.asStateFlow()
+
+  /**
    * Watch every other `*.json` in the directory as one keyed map — see [WatchedRest]. At most one
    * per watcher, and files claimed by [register] are excluded however late they are registered.
    */
@@ -242,16 +255,28 @@ class TelemetryWatcher(private val dir: Path, private val debounceMs: Long = 40L
       // Not an error: the mod creates the folder on map load, so before the first session there is
       // simply nothing to watch yet. Retry rather than give up (this used to end the coroutine).
       log.warn("Watch directory does not exist: {} — serving last good state only", dir)
+      // Its files went with it: an absent file resets what resets on absence, and says it is gone.
+      reparseAll()
       return
     }
 
     FileSystems.getDefault().newWatchService().use { ws ->
       dir.register(ws, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE)
       log.info("Watching {} for {}", dir, channels.map { it.fileName })
+      // A watch reports what happens from now on: whatever was written before it — the folder appearing
+      // during the retry delay, files and all, or a write while the last watch was down — is read here.
+      // Unchanged files are skipped by their mtime, so the first session's double look costs nothing.
+      reparseAll()
 
       while (currentCoroutineContext().isActive) {
         // Poll (rather than take()) so the coroutine stays cancellable.
-        val key = ws.poll(1, TimeUnit.SECONDS) ?: continue
+        val key = ws.poll(1, TimeUnit.SECONDS)
+        if (key == null) {
+          // A folder renamed or unmounted away can leave the key valid and send nothing: looked for
+          // once a second, and gone, it ends this session for the retry loop.
+          if (!dir.exists()) return
+          continue
+        }
         val changed = mutableSetOf<WatchedFile<*>>()
         var restChanged = false
         for (event in key.pollEvents()) {

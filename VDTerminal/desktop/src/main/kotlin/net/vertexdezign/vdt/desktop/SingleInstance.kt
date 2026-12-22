@@ -113,10 +113,17 @@ class SingleInstance private constructor(
             StandardOpenOption.WRITE,
           )
           // Null when another process holds it; this JVM already holding it throws instead, which
-          // means the same thing.
+          // means the same thing. Any other failure lets go of the file before it is reported.
           val held = runCatching {
             channel.tryLock()
-          }.getOrElse { if (it is OverlappingFileLockException) null else throw it }
+          }.getOrElse {
+            if (it is OverlappingFileLockException) {
+              null
+            } else {
+              channel.close()
+              throw it
+            }
+          }
           held ?: run {
             channel.close()
             askRunningToShow(dataDir)

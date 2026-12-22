@@ -9,7 +9,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlin.io.path.createDirectories
-import kotlin.io.path.exists
+import kotlin.io.path.notExists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
@@ -96,7 +96,9 @@ object SettingsFile {
 
   fun read(dataDir: Path): StoredSettings {
     val file = path(dataDir)
-    if (!file.exists()) return StoredSettings()
+    // notExists, not !exists: a file whose existence can't be told (no permission on the folder) is read
+    // and, failing that, kept from being overwritten, rather than taken for absent.
+    if (file.notExists()) return StoredSettings()
     return try {
       val text = file.readText()
       if (text.isBlank()) StoredSettings() else yaml.decodeFromString(StoredSettings.serializer(), text)
@@ -130,14 +132,13 @@ object SettingsFile {
     dataDir.createDirectories()
     val file = path(dataDir)
     val key = file.toAbsolutePath()
-    if (key in unpreserved) {
-      if (file.exists() && !setAside(file)) {
-        throw java.io.IOException("$file could not be read nor set aside; not replacing the only copy of it")
-      }
-      unpreserved.remove(key)
+    if (key in unpreserved && !file.notExists() && !setAside(file)) {
+      throw java.io.IOException("$file could not be read nor set aside; not replacing the only copy of it")
     }
     val tmp = file.resolveSibling("$FILE_NAME.tmp")
     tmp.writeText(HEADER + yaml.encodeToString(StoredSettings.serializer(), settings) + "\n")
     Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    // Only now: the unreadable one is out of the way and a good one in its place.
+    unpreserved.remove(key)
   }
 }

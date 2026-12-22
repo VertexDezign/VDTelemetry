@@ -1,5 +1,7 @@
 package net.vertexdezign.vdt.server
 
+import org.slf4j.LoggerFactory
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
@@ -47,6 +49,35 @@ data class ServerSettings(
 
   companion object {
     private val OFF = setOf("off", "false", "0", "no")
+    private val log = LoggerFactory.getLogger(ServerSettings::class.java)
+    private val PORTS = 1..65535
+
+    /**
+     * A stored value that cannot be used is dropped with a warning, so the default stands in: the file
+     * is edited by hand as well as by the desktop app, and a typo in it must not keep the program from
+     * starting — the desktop app's window, where it would be put right, only opens once this resolved.
+     * The environment, set on purpose by whoever runs the server, is taken as it is and fails loudly.
+     */
+    private fun <T : Any> usable(value: T?, name: String, valid: (T) -> Boolean): T? = value?.takeIf {
+      valid(it).also { ok ->
+        if (!ok) log.warn("Ignoring {}: {} in {}; using the default", name, it, SettingsFile.FILE_NAME)
+      }
+    }
+
+    private fun storedGameDir(value: String?): Path? {
+      val text = value?.takeIf { it.isNotBlank() } ?: return null
+      return try {
+        Path(text)
+      } catch (e: InvalidPathException) {
+        log.warn(
+          "Ignoring gameDir {} in {} ({}); looking for the folder instead",
+          text,
+          SettingsFile.FILE_NAME,
+          e.reason,
+        )
+        null
+      }
+    }
 
     /** From `settings.yml` in the data folder, under the environment — what the program starts with. */
     fun load(environment: Environment = System::getenv): ServerSettings {
@@ -65,19 +96,22 @@ data class ServerSettings(
     fun resolve(stored: StoredSettings, dataDir: Path, environment: Environment = System::getenv): ServerSettings {
       fun env(name: String) = Config.env(name, environment)
 
-      val named = env(EnvVar.GAME_DIR) ?: stored.gameDir?.takeIf { it.isNotBlank() }
+      val named = env(EnvVar.GAME_DIR)?.let { Path(it) } ?: storedGameDir(stored.gameDir)
       // Probed only when nothing names the folder; the candidates then go along for the warning.
       val candidates = if (named == null) Config.gameDirCandidates(environment).distinct() else emptyList()
       val gameDir =
-        named?.let { Path(it).toAbsolutePath().normalize() }
+        named?.toAbsolutePath()?.normalize()
           ?: candidates.firstOrNull { it.isDirectory() }
           ?: candidates.first()
       val telemetryPath =
         (env(EnvVar.FILE)?.let { Path(it) } ?: Config.telemetryPathIn(gameDir)).toAbsolutePath().normalize()
-      val httpsPort = env(EnvVar.HTTPS_PORT)?.toIntOrNull() ?: stored.httpsPort ?: Config.DEFAULT_HTTPS_PORT
+      // 0 (or below) is "no HTTPS listener", in the file as in the environment.
+      val httpsPort =
+        env(EnvVar.HTTPS_PORT)?.toIntOrNull()
+          ?: usable(stored.httpsPort, "httpsPort") { it <= 0 || it in PORTS }
+          ?: Config.DEFAULT_HTTPS_PORT
       return ServerSettings(
-        port = env(EnvVar.PORT)?.toIntOrNull() ?: stored.port ?: Config.DEFAULT_PORT,
-        // 0 (or anything not a port) is "no HTTPS listener".
+        port = env(EnvVar.PORT)?.toIntOrNull() ?: usable(stored.port, "port") { it in PORTS } ?: Config.DEFAULT_PORT,
         httpsPort = httpsPort.takeIf { it > 0 },
         gameDir = gameDir,
         gameDirCandidates = candidates,

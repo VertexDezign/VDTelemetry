@@ -73,7 +73,14 @@ object Platform {
   private fun open(target: String, viaAwt: () -> Unit) {
     val awt = runCatching { if (Desktop.isDesktopSupported()) viaAwt() else error("no AWT desktop") }
     if (awt.isSuccess) return
-    runCatching { ProcessBuilder("xdg-open", target).start() }
-      .onFailure { log.warn("Could not open {}: {}", target, awt.exceptionOrNull()?.toString() ?: it.toString()) }
+    // Output discarded: a browser it starts can hold an inherited pipe open for as long as it runs.
+    val discard = ProcessBuilder.Redirect.DISCARD
+    runCatching { ProcessBuilder("xdg-open", target).redirectOutput(discard).redirectError(discard).start() }
+      .onSuccess { process ->
+        // It starts whether or not anything can open the target; only its exit says so.
+        process.onExit().thenAccept {
+          if (it.exitValue() != 0) log.warn("xdg-open could not open {} (exit {})", target, it.exitValue())
+        }
+      }.onFailure { log.warn("Could not open {}: {}", target, awt.exceptionOrNull()?.toString() ?: it.toString()) }
   }
 }

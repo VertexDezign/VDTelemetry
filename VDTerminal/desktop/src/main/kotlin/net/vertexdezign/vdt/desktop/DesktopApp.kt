@@ -106,6 +106,24 @@ fun ApplicationScope.DesktopApp(
     raise += 1
   }
 
+  // Looks for a tray, then decides: from the close button, or from "Keep running" when a second start
+  // could not bring the window back (the dialog may have stood open while the bar went away).
+  fun closeAfterTrayCheck() {
+    checking = true
+    scope.launch {
+      val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
+      checking = false
+      // Read again: the choice may have changed in the Settings while the check ran.
+      val decided = stored.window.onClose == CloseAction.KeepRunning || asked
+      when {
+        stored.window.onClose == CloseAction.Quit -> onQuit()
+        !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
+        decided -> visible = false
+        else -> question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
+      }
+    }
+  }
+
   LaunchedEffect(instance) { instance.showRequests.collect { show() } }
   // This run's answer stands for this run's setting only: choosing "Ask" again in the settings asks.
   LaunchedEffect(stored.window.onClose) { asked = false }
@@ -140,19 +158,7 @@ fun ApplicationScope.DesktopApp(
             if ((stored.window.onClose == CloseAction.KeepRunning || asked) && instance.reachable) {
               visible = false
             } else {
-              checking = true
-              scope.launch {
-                val tray = withContext(Dispatchers.IO) { Platform.trayAvailable() }
-                checking = false
-                // Read again: the choice may have changed in the Settings while the check ran.
-                val decided = stored.window.onClose == CloseAction.KeepRunning || asked
-                when {
-                  stored.window.onClose == CloseAction.Quit -> onQuit()
-                  !tray && !instance.reachable -> question = CloseQuestion.NoWayBack
-                  decided -> visible = false
-                  else -> question = if (tray) CloseQuestion.WithTray else CloseQuestion.WithoutTray
-                }
-              }
+              closeAfterTrayCheck()
             }
           }
         }
@@ -185,7 +191,7 @@ fun ApplicationScope.DesktopApp(
               if (kept) {
                 question = CloseQuestion.None
                 asked = true
-                visible = false
+                if (instance.reachable) visible = false else closeAfterTrayCheck()
               }
               kept
             },
