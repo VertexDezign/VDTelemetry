@@ -33,6 +33,7 @@ Retired plans, if the full reasoning is wanted (`git show <sha>:<file>`):
 | `mission-plan.md`      | `91e9fca` (2026-08-06)                             | issue #17 — contracts                           |
 | `split-layout-plan.md` | `9798758` (2026-09-26)                             | pages as split trees instead of a cell grid     |
 | `baler-plan.md`        | `b925d2a` (2026-09-29)                             | the baler and bale-wrapper ISOBUS screen        |
+| `bga-control-plan.md`  | `bf8a8b7` (2026-11-07)                             | PnH BGA Control — the biogas plant page         |
 | `desktop-plan.md`      | the parent of its removal (2026-12-19)¹            | issue #225 — the desktop app around the server  |
 
 ¹ The stacked pull requests of #225 were rebased while in review, so no hash is given:
@@ -671,6 +672,18 @@ choice rather than by blocker:
   selection the state module streams. Single selection — what a plain click in its HUD does — is built.
 - **The mode command counts from the last synced mode.** Two mode taps on a multiplayer client faster than the
   server's answer can overshoot; the panel shows the server's mode, so a third tap corrects it.
+
+## PnH BGA Control, what it left
+
+Built: the plant page in the Production app, with the process readings and the setpoint steppers (merged with #200).
+Validated in single player; `examples/json/production/pnhControl/` holds those captures. Three checks nobody has run:
+
+- **A multiplayer client on a dedicated server.** The `control` block should appear with the server's first broadcast,
+  the steppers should reach the server, and a write before that broadcast should be refused rather than lost. A capture
+  from the client is wanted as a fixture beside the single-player ones.
+- **The separator's state on a client.** Expected to be absent, since the flags live on the server's object.
+- **A slurry pit.** Does the plant's `parts[]` miss one? The plant page does not depend on it: it adds the liquid feed
+  up the way the mod's own screen does. If it is missing, `PumpsAndHoses.lua` wants a role for it.
 
 ## The desktop app (#225), what it left
 
