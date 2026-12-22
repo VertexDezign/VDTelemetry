@@ -1,11 +1,14 @@
 package net.vertexdezign.vdt
 
 import kotlinx.serialization.json.Json
+import net.vertexdezign.vdt.model.ClogCause
+import net.vertexdezign.vdt.model.ClogState
 import net.vertexdezign.vdt.model.DischargeReason
 import net.vertexdezign.vdt.model.DischargeState
 import net.vertexdezign.vdt.model.DriveDirection
 import net.vertexdezign.vdt.model.FillDisplayType
 import net.vertexdezign.vdt.model.FoldableState
+import net.vertexdezign.vdt.model.HarvesterClog
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.MixState
 import net.vertexdezign.vdt.model.MotorState
@@ -903,6 +906,40 @@ class VdtModelTest {
         ?.motor
         ?.state,
     )
+  }
+
+  @Test
+  fun decodesRealisticHarvesting() {
+    // Mod version 39. Inline until a capture with the mod installed exists (see FUTURE.md).
+    val text =
+      """{"version":"39","vehicle":{"harvest":{"filling":true,"realisticHarvesting":{"tier":2,"load":1.04,""" +
+        """"targetLoad":0.9,"throughput":43.8,"yield":8.2,"speedLimit":6.4,"loss":1.26,"moisture":16.2,""" +
+        """"moistureLimit":14.5,"moistureMode":"GRAIN","highMoisture":true,"weeds":12.0,""" +
+        """"clog":{"state":"SLIPPING","level":70.5,"cause":"MOISTURE","reversing":false}}}}}"""
+    val data = VdtParser.parseJson(text)
+    assertJsonRoundTrips(data)
+    val harvest = assertNotNull(data.vehicle?.harvest)
+    assertNull(harvest.combineXp)
+    val rh = assertNotNull(harvest.realisticHarvesting)
+    assertEquals(2, rh.tier)
+    assertEquals(1.04, rh.load)
+    assertEquals(1.26, rh.loss)
+    assertEquals(true, rh.highMoisture)
+    assertEquals(HarvesterClog(ClogState.SLIPPING, 70.5, ClogCause.MOISTURE), rh.clog)
+
+    // A mechanical machine: no loss sensor, and nothing said about a clog — absent, not zero.
+    val mechanical =
+      VdtParser.parseJson("""{"version":"39","vehicle":{"harvest":{"realisticHarvesting":{"tier":1,"load":0.6}}}}""")
+        .vehicle?.harvest?.realisticHarvesting
+    assertNull(mechanical?.loss)
+    assertNull(mechanical?.clog)
+
+    // A stage or cause this build does not know must not cost the feed.
+    val ahead =
+      VdtParser.parseJson(
+        """{"vehicle":{"harvest":{"realisticHarvesting":{"clog":{"state":"MELTED","level":5.0,"cause":"GREMLINS"}}}}}""",
+      ).vehicle?.harvest?.realisticHarvesting?.clog
+    assertEquals(HarvesterClog(level = 5.0), ahead)
   }
 
   @Test

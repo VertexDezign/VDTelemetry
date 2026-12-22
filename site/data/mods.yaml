@@ -17,6 +17,11 @@
       what:
         en: the combine's real capacity
         de: die echte Leistung des Dreschers
+    - name: Realistic Harvesting
+      url: https://github.com/exekx/FS25_RealisticHarvesting
+      what:
+        en: engine load, grain loss, moisture and clogging
+        de: Motorlast, Kornverlust, Feuchte und Verstopfung
     - name: Enhanced Vehicle
       url: https://github.com/ZhooL/FS25_EnhancedVehicle
       what:

@@ -25,10 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Grass
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -55,9 +57,11 @@ import net.vertexdezign.vdt.app.resources.Res
 import net.vertexdezign.vdt.app.resources.isobus_combine
 import net.vertexdezign.vdt.app.resources.isobus_forage_harvester
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.model.ClogState
 import net.vertexdezign.vdt.model.Cutter
 import net.vertexdezign.vdt.model.FillUnit
 import net.vertexdezign.vdt.model.Harvest
+import net.vertexdezign.vdt.model.HarvesterClog
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.roundToInt
 
@@ -127,6 +131,28 @@ internal data class CombineRig(val combine: IsoBusMachine?, val header: IsoBusMa
     get() = header?.workAreas?.firstOrNull { it.type == "CUTTER" }?.width
       ?: header?.workAreas?.firstOrNull()?.width
 }
+
+/**
+ * What a capacity mod measures on the machine, whichever of the two is installed.
+ *
+ * Combine XP and Realistic Harvesting answer the same four questions and a farm runs one of them, so
+ * the screen asks here rather than each mod in turn. What only Realistic Harvesting knows — loss, a
+ * moisture in percent, weeds, a clog — is read off its own block.
+ */
+internal data class HarvestFigures(
+  val throughput: Double?,
+  val yield: Double?,
+  /** `1` is the machine's capacity. */
+  val load: Double?,
+  /** Whether [load] is the engine's (Realistic Harvesting) or the drum's (Combine XP). */
+  val engineLoad: Boolean,
+  val speedLimit: Double?,
+)
+
+internal val Harvest.figures: HarvestFigures?
+  get() =
+    realisticHarvesting?.let { HarvestFigures(it.throughput, it.yield, it.load, engineLoad = true, it.speedLimit) }
+      ?: combineXp?.let { HarvestFigures(it.throughput, it.yield, it.load, engineLoad = false, it.speedLimit) }
 
 /** The pair on this rig, or null when nothing on it harvests. */
 internal fun combineRigOf(machines: List<IsoBusMachine>): CombineRig? {
@@ -212,6 +238,17 @@ private val BOTTOM_STRIP_HEIGHT = 25.dp
 private val COMPACT_BELOW = 190.dp
 
 /**
+ * From here the grain loss is a figure of its own; below it is a chip beside the speed limit.
+ *
+ * The right column with all three figures, the bar, the chip and the captioned straw control comes to
+ * about 215dp, which is more than [COMPACT_BELOW] promises.
+ */
+private val LOSS_FIGURE_FROM = 220.dp
+
+/** Percent of weeds worth a chip — where Realistic Harvesting's own HUD stops calling them fine. */
+private const val WEEDS_SHOWN_ABOVE = 5.0
+
+/**
  * Between the readouts in a flank.
  *
  * The compact figure is the tighter of the two and still buys back about 9dp over the column, which
@@ -227,8 +264,8 @@ private val FLANK_GAP_COMPACT = 5.dp
  *
  * The layout is the one thing here that is not derived from the data — it is the shape a harvester's
  * own terminal has, and the shape the issue asked for. Everything inside it is: the bin is drawn only
- * where there is a tank, the performance column is empty of everything Combine XP would have supplied
- * when that mod is absent, and the straw control appears only on a machine that offers the choice.
+ * where there is a tank, the performance column is empty of everything a capacity mod would have
+ * supplied when there is none ([HarvestFigures]), and the straw control appears only on a machine that offers the choice.
  *
  * Measures itself and thins out rather than taking a "compact" flag, like every other panel here.
  */
@@ -290,7 +327,14 @@ internal fun CombineSection(
             // in the width the flanks were measured against, so the row adds up.
             Box(Modifier.width(TANK_LINE_WIDTH), contentAlignment = Alignment.Center) { TankLine(rig) }
           }
-          WorkColumn(rig, target, onCommand, compact, Modifier.width(flank).fillMaxHeight())
+          WorkColumn(
+            rig,
+            target,
+            onCommand,
+            compact,
+            lossFigure = columnHeight >= LOSS_FIGURE_FROM,
+            Modifier.width(flank).fillMaxHeight(),
+          )
         }
       } else {
         // Narrow: the same three groups, stacked. The machine keeps its place between them — it is
@@ -303,7 +347,7 @@ internal fun CombineSection(
           } else {
             TankLine(rig)
           }
-          WorkColumn(rig, target, onCommand, compact, Modifier.fillMaxWidth())
+          WorkColumn(rig, target, onCommand, compact, lossFigure = false, Modifier.fillMaxWidth())
         }
       }
 
@@ -399,9 +443,11 @@ private fun CropColumn(rig: CombineRig, compact: Boolean, modifier: Modifier = M
       )
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      ClogChip(rig.harvest?.realisticHarvesting?.clog)
       FlowChip(rig)
       RainChip(rig.harvest)
       MoistureChip(rig.harvest)
+      WeedsChip(rig.harvest)
     }
     // Whatever else the machine is carrying — the additive tank, most often — since the panel's own
     // fill-unit block stands down wherever a section is drawn. See [CombineRig.otherUnits].
@@ -450,11 +496,58 @@ private fun RainChip(harvest: Harvest?) {
   }
 }
 
-/** Combine XP's own "too damp for full speed", which is a different complaint from rain falling now. */
+/**
+ * Too damp for full speed, which is a different complaint from rain falling now.
+ *
+ * Combine XP only says that it is; Realistic Harvesting measures it, so there the percentage is shown
+ * dry or damp and the words tell which. On a root crop the moisture is the soil's.
+ */
 @Composable
 private fun MoistureChip(harvest: Harvest?) {
+  val s = LocalStrings.current.combine
   if (harvest?.combineXp?.highMoisture == true) {
-    Chip(Icons.Filled.WaterDrop, LocalStrings.current.combine.damp, VdtColors.Amber)
+    Chip(Icons.Filled.WaterDrop, s.damp, VdtColors.Amber)
+  }
+  val rh = harvest?.realisticHarvesting
+  val percent = rh?.moisture?.let { LocalStrings.current.numbers.fixed(it, 1) } ?: return
+  val soil = rh.moistureMode == "SOIL"
+  if (rh.highMoisture == true) {
+    Chip(Icons.Filled.WaterDrop, if (soil) s.wetSoil(percent) else s.dampAt(percent), VdtColors.Amber)
+  } else {
+    Chip(Icons.Filled.WaterDrop, if (soil) s.soilMoisture(percent) else s.moisture(percent), VdtColors.DarkGray)
+  }
+}
+
+/** Weeds in the crop, once there are enough of them to cost the machine something. */
+@Composable
+private fun WeedsChip(harvest: Harvest?) {
+  val weeds = harvest?.realisticHarvesting?.weeds ?: return
+  if (weeds > WEEDS_SHOWN_ABOVE) {
+    Chip(Icons.Filled.Grass, LocalStrings.current.combine.weeds(weeds.roundToInt()), VdtColors.Amber)
+  }
+}
+
+/** The feeder clogging, first in the row because at its end the machine stands still. */
+@Composable
+private fun ClogChip(clog: HarvesterClog?) {
+  val label = clog?.let { clogLabel(LocalStrings.current, it) } ?: return
+  val tint = if (clog.state == ClogState.JAMMED && !clog.reversing) VdtColors.Red else VdtColors.Amber
+  Chip(Icons.Filled.Warning, label, tint)
+}
+
+/**
+ * The clog in words. Reversing outranks the stage it is clearing: the driver holding the key wants to
+ * see the percentage come down, which is also why a jam only shows one then.
+ */
+internal fun clogLabel(strings: Strings, clog: HarvesterClog): String? {
+  val s = strings.combine
+  val percent = clog.level.roundToInt()
+  return when {
+    clog.reversing -> s.clogReversing(percent)
+    clog.state == ClogState.JAMMED -> s.clogJammed
+    clog.state == ClogState.SLIPPING -> s.clogSlipping(percent)
+    clog.state == ClogState.BUILDING -> s.clogBuilding(percent)
+    else -> null
   }
 }
 
@@ -594,7 +687,7 @@ private fun TankLine(rig: CombineRig) {
 /**
  * The performance figures and the straw choice.
  *
- * Throughput and yield come from FS25_CombineXP and simply are not there without it — the base game
+ * Throughput and yield come from a capacity mod and simply are not there without one — the base game
  * measures neither, and inventing a figure from litres per second would be a number the driver could
  * not check against anything in the cab. Worked hectares are the engine's own and always present.
  */
@@ -604,12 +697,14 @@ private fun WorkColumn(
   target: ControlTarget?,
   onCommand: (ClientMessage) -> Unit,
   compact: Boolean,
+  lossFigure: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val numbers = LocalStrings.current.numbers
   val s = LocalStrings.current.combine
   val harvest = rig.harvest
-  val xp = harvest?.combineXp
+  val figures = harvest?.figures
+  val loss = harvest?.realisticHarvesting?.loss?.let { numbers.fixed(it, 1) }
   Column(
     modifier,
     verticalArrangement = Arrangement.spacedBy(
@@ -617,15 +712,21 @@ private fun WorkColumn(
       Alignment.CenterVertically,
     ),
   ) {
-    xp?.throughput?.let { Figure(s.throughput, "${numbers.fixed(it.toFloat(), 2)} t/h", null, compact) }
-    xp?.yield?.let { Figure(s.yield, "${numbers.fixed(it.toFloat(), 2)} t/ha", null, compact) }
+    figures?.throughput?.let { Figure(s.throughput, "${numbers.fixed(it.toFloat(), 2)} t/h", null, compact) }
+    figures?.yield?.let { Figure(s.yield, "${numbers.fixed(it.toFloat(), 2)} t/ha", null, compact) }
+    if (loss != null && lossFigure) Figure(s.loss, "$loss%", null, compact)
 
     LoadBar(rig)
 
-    // The limiter's own ceiling, and only where it is real: the mod computes it server-side and never
-    // streams it, so on a joined client it is absent rather than the load-time default.
-    xp?.speedLimit?.let {
-      Chip(Icons.Filled.Speed, s.limit(numbers.fixed(it.toFloat(), 2)), VdtColors.DarkGray)
+    // The limiter's own ceiling, and only where it is real: Combine XP computes it server-side and
+    // never streams it, so on a joined client it is absent rather than the load-time default.
+    val limit = figures?.speedLimit
+    val lossChip = loss.takeIf { !lossFigure }
+    if (limit != null || lossChip != null) {
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        lossChip?.let { Chip(Icons.Filled.Grain, s.lossOf(it), VdtColors.DarkGray) }
+        limit?.let { Chip(Icons.Filled.Speed, s.limit(numbers.fixed(it.toFloat(), 2)), VdtColors.DarkGray) }
+      }
     }
 
     StrawControl(harvest, target, onCommand, compact)
@@ -635,20 +736,22 @@ private fun WorkColumn(
 /**
  * How hard the machine is being worked, as a bar.
  *
- * Two different measurements can answer it and they are not interchangeable, so the bar says which
+ * Three different measurements can answer it and they are not interchangeable, so the bar says which
  * one it is drawing. Combine XP's `load` is the **drum** against the machine's rated capacity, which
- * is the number that mod exists to publish and the one its own HUD shows. Without that mod the only
+ * is the number that mod exists to publish and the one its own HUD shows; Realistic Harvesting's is
+ * the **engine** against the power the harvest is asking of it. Without either mod the only
  * load anywhere is the **header's**, and that one is server-side — absent on a joined client, where a
  * hard zero would claim an idle header rather than an unknown one. Nothing is drawn when neither is
  * available, which is the honest state on a vanilla multiplayer client.
  */
 @Composable
 private fun LoadBar(rig: CombineRig) {
-  val drum = rig.harvest?.combineXp?.load
+  val figures = rig.harvest?.figures
+  val measured = figures?.load
   val head = rig.cutter?.load
   val s = LocalStrings.current.combine
   val (fraction, label) = when {
-    drum != null -> drum.toFloat() to s.drum
+    measured != null -> measured.toFloat() to if (figures.engineLoad) s.engine else s.drum
     head != null -> head.toFloat() to s.header
     else -> return
   }

@@ -632,6 +632,20 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 - **The two rain states are drawn but never seen.** Both captures are dry. The wording ("Rain coming" at the engine's
   early warning, "Rain — stopped" once it bites) is a guess at what reads best in a cab and wants one rainy harvest.
 
+## Realistic Harvesting (#219), what it left
+
+- **Nothing of it has been seen in a game.** The mod half is written against the 1.6.5.5 source, the screen against
+  inline JSON. To see: the load bar against the mod's own HUD, a tier 1 machine showing neither loss nor a clog
+  building up, a slip and a jam raising their alerts, the jam alert holding while the driver clears it on foot, and the
+  speed limit on a multiplayer client. And with CombineXP alone, that its figures still arrive: whether it is
+  installed is now settled at map load instead of read off the machine.
+- **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
+  shows moisture on every tier, and so does the export. Worth another look if a later version of the mod gates it.
+- **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
+- **Calibration from the terminal**: rotor, concave, fan, sieves and the target load. The mod has an event for it
+  (`RHM_CombineSettingsEvent`); its server-side path has not been read through yet.
+- **The harvest history and the moisture map**, each a channel of its own.
+
 ## Loader tools (#169), what it left
 
 The tool's angle and height, the loader's cylinders, "set level" per tool model, and a loader screen in the ISOBUS
@@ -757,6 +771,8 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   on a client neither number exists, so the bar is simply not drawn. Mid-pass either way: CombineXP's measurement resets
   to zero the
   moment the drum stops being fed, so a headland capture shows nothing.
+- **A harvester with FS25_RealisticHarvesting (#219)**, inline JSON in `VdtModelTest.decodesRealisticHarvesting`
+  meanwhile. Wanted: one mid-pass on the host, one with the feeder clogged, and one mid-pass on a multiplayer client.
 - **Export v27's cab reads**, all inline JSON in `VdtModelTest.decodesTheV27CabReads` meanwhile: a tractor with a
   lowered three-point implement (for `hitch`, ideally mid-travel) pulling or carrying something strapped (for
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer

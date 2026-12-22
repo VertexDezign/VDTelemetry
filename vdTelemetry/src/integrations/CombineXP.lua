@@ -47,6 +47,18 @@ VDT.CombineXP = {}
 local MOD_NAME = "FS25_CombineXP"
 local SPEC_KEY = "spec_" .. MOD_NAME .. ".xpCombine"
 
+---Whether Combine XP is the capacity model of this session. Asked once, at map load (see registry.lua).
+---
+---The spec on the machine is not proof of it: Realistic Harvesting plants a `spec_xpCombine` of its own
+---on every harvester, so that dashboards written for Combine XP keep working. Its load is on another
+---scale (85 % arrives here as 85, not 0.85), and it has an integration that reads the real thing -- so
+---this one asks for the mod itself, and leaves the machine to the other where both are installed.
+---@return boolean
+function VDT.CombineXP.isInstalled()
+  return VDT.Integrations.findSpecializationOwner("xpCombine") ~= nil
+    and VDT.Integrations.findSpecializationOwner("rhm_Combine") == nil
+end
+
 ---A number worth exporting: the mod divides by measured quantities that can be zero, so NaN reaches
 ---these fields (its own HUD checks for it before drawing). NaN is exported as null by the encoder,
 ---and a null throughput claims less than an absent one does.
