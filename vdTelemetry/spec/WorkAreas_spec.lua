@@ -194,6 +194,117 @@ describe("WorkAreas", function()
     })
     assert.are.equal(1, #VDT.WorkAreas.collect(tool({ workArea() })))
   end)
+
+  -- Why an area that is off would stay off with the tool lowered (issue #202).
+  describe("unavailable", function()
+    local function reason(area, over)
+      area.isActive = area.isActive == true
+      return VDT.WorkAreas.collect(tool({ workArea(area) }, over))[1].unavailable
+    end
+
+    -- Unfolded at 0, folded at 1, as Foldable:getIsUnfolded has it for turnOnFoldDirection -1.
+    local function folding(animTime, middle)
+      return {
+        spec_foldable = {
+          hasFoldingParts = true,
+          foldAnimTime = animTime,
+          foldMiddleAnimTime = middle,
+          turnOnFoldDirection = -1,
+        },
+        getIsUnfolded = function()
+          return animTime < (middle or 0) + 0.01
+        end,
+      }
+    end
+
+    it("is absent on a tool that is merely raised", function()
+      assert.is_nil(reason({}))
+      assert.is_nil(reason({ foldMinLimit = 0, foldMaxLimit = 1 }, folding(0)))
+    end)
+
+    it("reports a folded tool, limits or not", function()
+      assert.are.equal("FOLDED", reason({ foldMinLimit = 0, foldMaxLimit = 1 }, folding(1)))
+      assert.are.equal("FOLDED", reason({ foldMinLimit = 0, foldMaxLimit = 0.1 }, folding(1)))
+    end)
+
+    it("keeps a tool raised to its fold middle", function()
+      assert.is_nil(reason({ foldMinLimit = 0, foldMaxLimit = 0.1 }, folding(0.3, 0.3)))
+      assert.are.equal("FOLDED", reason({ foldMinLimit = 0, foldMaxLimit = 0.1 }, folding(1, 0.3)))
+    end)
+
+    it("follows an area's limits when it is made for a folded position", function()
+      local half = { foldMinLimit = 0.4, foldMaxLimit = 0.6 }
+      assert.is_nil(reason(half, folding(0.5)))
+      assert.are.equal("FOLDED", reason(half, folding(0)))
+    end)
+
+    it("handles limits that exclude the middle instead of the ends", function()
+      local outer = { foldLimitedOuterRange = true, foldMinLimit = 0.2, foldMaxLimit = 0.8 }
+      assert.is_nil(reason(outer, folding(0)))
+      assert.are.equal("FOLDED", reason(outer, folding(0.5)))
+    end)
+
+    it("never contradicts the engine calling the area active", function()
+      assert.is_nil(reason({ isActive = true }, folding(1)))
+    end)
+
+    local FERTILIZER, LIME = 5, 6
+    local function spreader(level, fillType, sources)
+      return {
+        spec_sprayer = {
+          needsToBeFilledToTurnOn = true,
+          supportedSprayTypes = { FERTILIZER, LIME },
+          fillTypeSources = { [FERTILIZER] = sources or {}, [LIME] = {} },
+          sprayTypes = { { accepts = FERTILIZER }, { accepts = LIME } },
+        },
+        getIsAIActive = function()
+          return false
+        end,
+        getSprayerFillUnitIndex = function()
+          return 1
+        end,
+        getFillUnitFillLevel = function()
+          return level
+        end,
+        getIsSprayTypeActive = function(_, sprayType)
+          return sprayType.accepts == fillType
+        end,
+      }
+    end
+
+    it("reports the area meant for the material that is not loaded", function()
+      assert.is_nil(reason({ sprayType = 1 }, spreader(100, FERTILIZER)))
+      assert.are.equal("FILL_TYPE", reason({ sprayType = 2 }, spreader(100, FERTILIZER)))
+    end)
+
+    it("reports an empty spreader, but not the seeder in front of its tank", function()
+      assert.are.equal("EMPTY", reason({ sprayType = 1 }, spreader(0)))
+      assert.are.equal("EMPTY", reason({}, spreader(0)))
+      assert.is_nil(reason({ type = 2 }, spreader(0)))
+    end)
+
+    it("counts the tank feeding a tool that has none", function()
+      local function barrel(level)
+        return {
+          fillUnitIndex = 1,
+          vehicle = {
+            getFillUnitFillType = function()
+              return FERTILIZER
+            end,
+            getFillUnitFillLevel = function()
+              return level
+            end,
+          },
+        }
+      end
+      assert.is_nil(reason({}, spreader(0, nil, { barrel(50) })))
+      assert.are.equal("EMPTY", reason({}, spreader(0, nil, { barrel(0) })))
+    end)
+
+    it("survives an engine call that fails", function()
+      assert.is_nil(reason({}, { spec_sprayer = { needsToBeFilledToTurnOn = true } }))
+    end)
+  end)
 end)
 
 describe("Work.collectWidth sections", function()

@@ -16,6 +16,11 @@
 -- corners of a parallelogram — start, width, height — and so do we; the fourth corner is
 -- width + height - start, which the consumer can derive.
 --
+-- `unavailable` says why an area that is off could not work even if the tool were lowered and switched
+-- on right now (issue #202): folded away, meant for another material, or nothing left to spread. The
+-- predicates above answer false for all of those and for a merely raised tool alike, and only the
+-- raised one is worth showing where it would work.
+--
 -- Every engine call here is pcall'd: the nodes belong to an i3d that a mod may have built oddly, and
 -- the cost of being wrong has to be a missing overlay rather than a broken telemetry write.
 
@@ -78,6 +83,106 @@ local function worldPos(node)
   return x, z
 end
 
+---Whether a fold position in [low, high] satisfies the area's own fold limits -- the test
+---Foldable:getIsWorkAreaActive makes for a single position.
+---@param area table
+---@param low number
+---@param high number
+---@return boolean
+local function foldLimitsAllow(area, low, high)
+  local min, max = area.foldMinLimit, area.foldMaxLimit
+  if min == nil or max == nil then
+    return true
+  end
+  if area.foldLimitedOuterRange then
+    return low <= min or high > max
+  end
+  return low <= max and high >= min
+end
+
+---Whether the area is folded away.
+---
+---An unfolded tool is judged over its whole working range rather than at its current position: with a
+---fold-middle configured, raising it on the headland IS a fold movement, and an area whose limits only
+---admit the lowered end would otherwise vanish on every turn.
+---
+---Most tools put no limits on their areas at all, so a tool that is not unfolded hides those -- but an
+---area that does declare limits, and is inside them, is meant to work in that position (a boom's
+---half-folded width).
+---@param object table
+---@param area table
+---@return boolean
+local function isFoldedAway(object, area)
+  local spec = object.spec_foldable
+  if spec == nil or spec.foldAnimTime == nil then
+    return false
+  end
+  local now = spec.foldAnimTime
+  if not spec.hasFoldingParts then
+    return not foldLimitsAllow(area, now, now)
+  end
+
+  if object:getIsUnfolded() then
+    local workingEnd = spec.turnOnFoldDirection == 1 and 1 or 0
+    local raised = spec.foldMiddleAnimTime or workingEnd
+    return not foldLimitsAllow(area, math.min(workingEnd, raised), math.max(workingEnd, raised))
+  end
+
+  local hasLimits = area.foldLimitedOuterRange == true or (area.foldMinLimit or 0) > 0 or (area.foldMaxLimit or 1) < 1
+  return not (hasLimits and foldLimitsAllow(area, now, now))
+end
+
+---Whether the sprayer has nothing to put down, by the test Sprayer:getCanBeTurnedOn makes: its own tank
+---is empty and so is everything feeding it. A dribble bar has no tank and lives off the second half.
+---@param object table
+---@param spec table spec_sprayer
+---@return boolean
+local function isOutOfMaterial(object, spec)
+  -- A hired worker may be topped up by the game, tank or no tank.
+  if not spec.needsToBeFilledToTurnOn or object:getIsAIActive() then
+    return false
+  end
+  if (object:getFillUnitFillLevel(object:getSprayerFillUnitIndex()) or 0) > 0 then
+    return false
+  end
+  for _, fillType in ipairs(spec.supportedSprayTypes or {}) do
+    for _, source in ipairs((spec.fillTypeSources or {})[fillType] or {}) do
+      local vehicle, unit = source.vehicle, source.fillUnitIndex
+      if vehicle:getFillUnitFillType(unit) == fillType and (vehicle:getFillUnitFillLevel(unit) or 0) > 0 then
+        return false
+      end
+    end
+  end
+  return true
+end
+
+---Why an area that is off could not work even if the tool were lowered and switched on, or nil when it
+---could.
+---@param object table
+---@param area table
+---@param token string|nil the area's type token
+---@return string|nil "FOLDED" | "EMPTY" | "FILL_TYPE"
+local function unavailableReason(object, area, token)
+  if isFoldedAway(object, area) then
+    return "FOLDED"
+  end
+  local sprayer = object.spec_sprayer
+  if sprayer == nil then
+    return nil
+  end
+  -- Only the spreading areas: a fertilizing seeder still sows on an empty fertilizer tank.
+  if token == "SPRAYER" and isOutOfMaterial(object, sprayer) then
+    return "EMPTY"
+  end
+  -- A spreader has one area per material, because lime does not fly as far as fertilizer. `sprayType` is
+  -- an index into the vehicle's own spray types, see the first trap in Spraying.lua.
+  local sprayType = area.sprayType ~= nil and (sprayer.sprayTypes or {})[area.sprayType] or nil
+  if sprayType ~= nil and not object:getIsSprayTypeActive(sprayType) then
+    return "FILL_TYPE"
+  end
+  return nil
+end
+
 ---Build one work area's model, or nil when it is a helper volume or its nodes can't be read.
 ---@param object table
 ---@param area table an entry of spec_workArea.workAreas
@@ -101,6 +206,11 @@ local function collectArea(object, area, frame)
   model.active = okActive and isActive == true
   local okProcessing, isProcessing = pcall(object.getIsWorkAreaProcessing, object, area)
   model.processing = okProcessing and isProcessing == true
+  -- An area the engine lets work is available, whatever the fold state suggests.
+  if not model.active and not model.processing then
+    local okReason, reason = pcall(unavailableReason, object, area, token)
+    model.unavailable = okReason and reason or nil
+  end
 
   local startX, startZ = worldPos(area.start)
   local widthX, widthZ = worldPos(area.width)

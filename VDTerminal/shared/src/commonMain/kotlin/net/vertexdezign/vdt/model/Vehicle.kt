@@ -954,6 +954,12 @@ data class WorkArea(
   val type: String? = null,
   val active: Boolean = false,
   val processing: Boolean = false,
+  /**
+   * Why an area that is off could not work even with the tool lowered and switched on: `"FOLDED"`,
+   * `"EMPTY"` (nothing left to spread) or `"FILL_TYPE"` (a spreader's area for another material than the
+   * one loaded). Null when it could, and always from a mod older than version 38.
+   */
+  val unavailable: String? = null,
   /** How far the area reaches across the tool, in [unit] — not the length of any one edge. */
   val width: Float? = null,
   val unit: String? = null,
