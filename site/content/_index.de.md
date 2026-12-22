@@ -35,9 +35,9 @@ setup:
     - heading: Mods installieren
       text: Leg `FS25_vdTelemetry` und [FS25_additionalInputs](https://github.com/VertexDezign/AdditionalInputs/releases) (1.2 oder neuer) in deinen Mod-Ordner und aktiviere beide.
     - heading: VDTerminal starten
-      text: Lade VDTerminal für Windows oder Linux herunter und starte es auf dem PC, auf dem das Spiel läuft. Keine Installation - Java ist dabei.
+      text: Lade VDTerminal für Windows oder Linux herunter und starte es auf dem PC, auf dem das Spiel läuft. Keine Installation - Java ist dabei. Sein Fenster hat die Einstellungen; geschlossen läuft es im Tray weiter.
     - heading: Dashboard öffnen
-      text: "Öffne die angezeigte Adresse in einem Browser: auf diesem PC oder auf einem Tablet oder Handy im selben Netzwerk."
+      text: "Öffne die Adresse aus seinem Fenster in einem Browser auf diesem PC, oder scanne den QR-Code mit einem Tablet oder Handy im selben Netzwerk."
   outro: Die [Anleitung](setup.de.md) geht jeden Schritt durch, mit dem, was du prüfen kannst, wenn etwas nicht erscheint.
 
 mods:

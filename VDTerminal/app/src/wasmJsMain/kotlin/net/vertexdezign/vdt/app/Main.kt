@@ -141,7 +141,6 @@ fun main() {
         fieldStatus = fieldStatus,
       )
     }.combine(repository.formatVersions) { inputs, formatVersions -> inputs.copy(formatVersions = formatVersions) }
-      .combine(repository.update) { inputs, update -> inputs.copy(update = update) }
       .collect { alerts.process(it) }
   }
 

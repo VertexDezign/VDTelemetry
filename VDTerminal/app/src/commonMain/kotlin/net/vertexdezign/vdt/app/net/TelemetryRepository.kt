@@ -15,7 +15,6 @@ import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.ChannelStatsData
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ServerMessage
-import net.vertexdezign.vdt.UpdateCheck
 import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.CourseProgress
 import net.vertexdezign.vdt.model.CropCalendarData
@@ -194,11 +193,6 @@ class TelemetryRepository(private val scope: CoroutineScope, private val wsUrl: 
   private val _channelStats = MutableStateFlow<ChannelStatsData?>(null)
   val channelStats: StateFlow<ChannelStatsData?> = _channelStats.asStateFlow()
 
-  // The server's last look at GitHub for a newer release. Null until a check has answered -- "unknown",
-  // which the update alert freezes on rather than reading as "up to date".
-  private val _update = MutableStateFlow<UpdateCheck?>(null)
-  val update: StateFlow<UpdateCheck?> = _update.asStateFlow()
-
   // Ground-layer legends (crops/growth/soil), on the mod's sweep cadence; same null-when-absent
   // contract as mapData/mapVehicles. Raster rows never cross the WebSocket -- only legends.
   private val _mapLayers = MutableStateFlow<MapLayersInfo?>(null)
@@ -367,10 +361,6 @@ class TelemetryRepository(private val scope: CoroutineScope, private val wsUrl: 
 
                     is ServerMessage.ChannelStats -> {
                       _channelStats.value = msg.data
-                    }
-
-                    is ServerMessage.Update -> {
-                      _update.value = msg.data
                     }
 
                     is ServerMessage.MapLayers -> {

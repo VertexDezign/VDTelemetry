@@ -1,6 +1,5 @@
 package net.vertexdezign.vdt.server
 
-import net.vertexdezign.vdt.UpdateCheck
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

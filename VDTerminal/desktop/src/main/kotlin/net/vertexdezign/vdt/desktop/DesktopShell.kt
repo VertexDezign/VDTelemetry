@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.server.TerminalVersion
+import net.vertexdezign.vdt.server.UpdateCheck
 import java.awt.Window
 
 /** The window's pages, in rail order. */
@@ -67,21 +68,52 @@ fun DesktopShell(
   // Outlives the Settings page, so an Apply finishes — rollback included — when the player moves on.
   val scope = rememberCoroutineScope()
   val settingsApply = remember { SettingsApply(scope) }
+  val update = availableUpdate(controller)
+  // The release "Later" was said to; a newer one shows again. Kept for this run only, not in
+  // settings.yml, on purpose: "later" is a reminder, and the next start is when it comes back.
+  var later by rememberSaveable { mutableStateOf<String?>(null) }
   Row(modifier.fillMaxSize().background(VdtColors.Light)) {
-    Rail(page = page, onPage = { page = it }, state = state, icon = icon, onQuit = onQuit)
-    Box(Modifier.weight(1f).fillMaxHeight()) {
-      when (page) {
-        Page.Connect -> ConnectPage(state)
-        Page.Status -> StatusPage(controller, store, parent = window)
-        Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
-        Page.Settings -> SettingsPage(controller, store, settingsApply, parent = window)
+    Rail(page = page, onPage = { page = it }, state = state, update = update, icon = icon, onQuit = onQuit)
+    Column(Modifier.weight(1f).fillMaxHeight()) {
+      if (update != null && update.latest != later) {
+        UpdateBanner(update, onLater = {
+          later = update.latest
+        }, Modifier.padding(start = 32.dp, end = 32.dp, top = 20.dp))
+      }
+      Box(Modifier.weight(1f).fillMaxWidth()) {
+        PageContent(page, controller, store, log, settingsApply, window, state)
       }
     }
   }
 }
 
 @Composable
-private fun Rail(page: Page, onPage: (Page) -> Unit, state: ServerState, icon: Painter, onQuit: () -> Unit) {
+private fun PageContent(
+  page: Page,
+  controller: ServerController,
+  store: SettingsStore,
+  log: LogBuffer,
+  settingsApply: SettingsApply,
+  window: Window?,
+  state: ServerState,
+) {
+  when (page) {
+    Page.Connect -> ConnectPage(state)
+    Page.Status -> StatusPage(controller, store, parent = window)
+    Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
+    Page.Settings -> SettingsPage(controller, store, settingsApply, parent = window)
+  }
+}
+
+@Composable
+private fun Rail(
+  page: Page,
+  onPage: (Page) -> Unit,
+  state: ServerState,
+  update: UpdateCheck?,
+  icon: Painter,
+  onQuit: () -> Unit,
+) {
   val strings = LocalDesktopStrings.current
   Column(
     Modifier
@@ -102,12 +134,15 @@ private fun Rail(page: Page, onPage: (Page) -> Unit, state: ServerState, icon: P
     NavItem(strings.navSettings, DesktopIcons.Settings, selected = page == Page.Settings) { onPage(Page.Settings) }
     Spacer(Modifier.weight(1f))
     ServerStatusCard(state)
-    Text(
-      strings.version(TerminalVersion.raw?.takeUnless { "-dev" in it }),
-      fontSize = 12.sp,
-      color = VdtColors.DarkGray,
-      modifier = Modifier.padding(start = 6.dp, top = 10.dp),
-    )
+    Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        strings.version(TerminalVersion.raw?.takeUnless { "-dev" in it }),
+        fontSize = 12.sp,
+        color = VdtColors.DarkGray,
+        modifier = Modifier.weight(1f),
+      )
+      update?.let { UpdateLink(it) }
+    }
     QuitButton(onQuit)
   }
 }
