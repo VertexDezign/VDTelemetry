@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,7 +30,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +46,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -165,14 +162,10 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
   }
 }
 
-/**
- * The text filter, as tall as the switch beside it. Not Material's text field: that one is made for a
- * label floating inside it, and squeezed to a button's height it cuts its own text off.
- */
+/** The text filter. */
 @Composable
 private fun FilterField(query: TextFieldState, modifier: Modifier = Modifier) {
   val strings = LocalDesktopStrings.current
-  val shape = RoundedCornerShape(6.dp)
   val interactions = remember { MutableInteractionSource() }
   val focused by interactions.collectIsFocusedAsState()
   BasicTextField(
@@ -180,21 +173,11 @@ private fun FilterField(query: TextFieldState, modifier: Modifier = Modifier) {
     // The placeholder goes with the first letter; the name stays for a screen reader.
     modifier = modifier.semantics { contentDescription = strings.filterLines },
     lineLimits = TextFieldLineLimits.SingleLine,
-    textStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, color = VdtColors.TextDark)),
+    textStyle = fieldTextStyle(),
     cursorBrush = SolidColor(VdtColors.TextDark),
     interactionSource = interactions,
     decorator = { input ->
-      Row(
-        Modifier
-          .fillMaxWidth()
-          .height(36.dp)
-          .clip(shape)
-          .background(VdtColors.Surface)
-          .border(if (focused) 2.dp else 1.dp, if (focused) VdtColors.Green else VdtColors.PanelBorder, shape)
-          .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
+      FieldFrame(focused) {
         Icon(
           DesktopIcons.Search,
           contentDescription = null,
