@@ -1,6 +1,8 @@
 package net.vertexdezign.vdt.desktop
 
 import androidx.compose.ui.window.application
+import net.vertexdezign.vdt.server.Config
+import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import org.slf4j.LoggerFactory
 import java.awt.GraphicsEnvironment
@@ -19,23 +21,28 @@ fun main() {
     return
   }
 
-  val settings = ServerSettings.fromEnvironment()
+  val dataDir = Config.dataDir()
 
   // A second copy would only fail on the port the first one holds. It hands over instead: the running
   // one brings its window forward, and this one leaves — before it opens the log file the first one
   // is writing to.
-  val instance = SingleInstance.acquire(settings.dataDir)
+  val instance = SingleInstance.acquire(dataDir)
   if (instance == null) {
     LoggerFactory.getLogger("VDTerminal").info("VDTerminal is already running; asked it to show its window")
     exitProcess(0)
   }
-  val log = DesktopLogging.install(settings.dataDir)
+  val log = DesktopLogging.install(dataDir)
 
-  val controller = ServerController(settings)
+  val store = SettingsStore(dataDir)
+  LogLevels.apply(store.stored.value.logLevel)
+  val controller = ServerController(ServerSettings.resolve(store.stored.value, dataDir))
   controller.start()
 
+  // Starting hidden only where the tray can bring the window back; asked before the first frame.
+  val startHidden = store.stored.value.window.startMinimized && Platform.trayAvailable()
+
   application(exitProcessOnExit = false) {
-    DesktopApp(controller, log, instance, onQuit = ::exitApplication)
+    DesktopApp(controller, store, log, instance, startHidden, onQuit = ::exitApplication)
   }
 
   controller.stop()

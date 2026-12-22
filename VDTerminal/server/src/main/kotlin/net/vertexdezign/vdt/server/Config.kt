@@ -6,17 +6,40 @@ import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 
+/** Reads one environment variable; [System.getenv] in the program, a map in the tests. */
+typealias Environment = (String) -> String?
+
 /**
- * Runtime configuration. Ports `paths.go`: env overrides, OS-specific default game dir.
+ * The environment variables the terminal reads. Each one wins over `settings.yml` (see
+ * [ServerSettings.resolve]) — they are what a `start.bat` or a service unit sets, and the desktop
+ * app shows a field one of them sets as locked, naming it.
+ */
+object EnvVar {
+  const val PORT = "VDT_PORT"
+  const val HTTPS_PORT = "VDT_HTTPS_PORT"
+  const val GAME_DIR = "VDT_GAME_DIR"
+  const val FILE = "VDT_FILE"
+  const val COMMAND_FILE = "VDT_COMMAND_FILE"
+  const val DATA_DIR = "VDT_DATA_DIR"
+  const val DEBOUNCE_MS = "VDT_DEBOUNCE_MS"
+  const val UPDATE_CHECK = "VDT_UPDATE_CHECK"
+
+  /** Read by `logback.xml` itself, at startup; see [LogLevels]. */
+  const val LOG_LEVEL = "VDT_LOG_LEVEL"
+}
+
+/**
+ * Where things are: the OS-specific guesses and derivations behind [ServerSettings]. Ports
+ * `paths.go`.
  *
  * The mod writes JSON into `modSettings/<MOD_DIR>/telemetry/vdTelemetry.json` (it can only manage
- * files under its own modSettings folder). Override the full path with `VDT_FILE`.
+ * files under its own modSettings folder).
  */
 object Config {
   private val log = LoggerFactory.getLogger(Config::class.java)
 
   /** The mod's folder name under modSettings/ (matches the packaged zip `FS25_vdTelemetry`). */
-  private const val MOD_DIR = "FS25_vdTelemetry"
+  const val MOD_DIR = "FS25_vdTelemetry"
 
   /** The folder the mod writes its channel files into, inside its modSettings folder. */
   private const val TELEMETRY_DIR = "telemetry"
@@ -37,36 +60,25 @@ object Config {
    */
   private val PROFILE_TAIL = arrayOf("Documents", *GAME_TAIL)
 
-  val port: Int
-    get() = System.getenv("VDT_PORT")?.toIntOrNull() ?: 3001
+  const val DEFAULT_PORT = 3001
+  const val DEFAULT_HTTPS_PORT = 3443
+  private const val DEFAULT_DEBOUNCE_MS = 40L
+
+  /** [name]'s value, or null when unset or blank — a blank variable is how a script unsets one. */
+  fun env(name: String, environment: Environment = System::getenv): String? =
+    environment(name)?.takeIf { it.isNotBlank() }
 
   /**
-   * Whether to ask GitHub for a newer release (see [UpdateChecker]). On unless `VDT_UPDATE_CHECK` says
-   * otherwise (`off`, `false`, `0`, `no`): the check tells GitHub this PC's address once a day, which
-   * someone may reasonably not want.
+   * Where the terminal keeps what it makes for itself — `settings.yml`, the HTTPS certificate, the
+   * desktop app's log. The user's own application-data folder rather than anything near the game:
+   * the certificate belongs to this terminal, and has to survive a game reinstall or a mod folder
+   * being cleared, or every tablet would be shown the warning again. `VDT_DATA_DIR` overrides it;
+   * it cannot come from `settings.yml`, which lives in it.
    */
-  val updateCheck: Boolean
-    get() = System.getenv("VDT_UPDATE_CHECK")?.trim()?.lowercase() !in setOf("off", "false", "0", "no")
-
-  /**
-   * The HTTPS listener's port, or null for none (`VDT_HTTPS_PORT=0`). It exists for the tablet's
-   * wake lock — see [TlsCertificate] — and runs beside [port], which stays plain HTTP: the PC opens
-   * the dashboard at `localhost`, which is already a secure context, and a certificate warning there
-   * would buy nothing.
-   */
-  val httpsPort: Int?
-    get() = (System.getenv("VDT_HTTPS_PORT")?.toIntOrNull() ?: 3443).takeIf { it > 0 }
-
-  /**
-   * Where the terminal keeps what it makes for itself — so far only the HTTPS certificate. The
-   * user's own application-data folder rather than anything near the game: the certificate belongs to
-   * this terminal, and has to survive a game reinstall or a mod folder being cleared, or every
-   * tablet would be shown the warning again. `VDT_DATA_DIR` overrides it.
-   */
-  fun dataDir(): Path {
+  fun dataDir(environment: Environment = System::getenv): Path {
     // Resolved before anything starts, so a value that isn't a path at all (`C:\bad|dir`) falls back to
     // the default with a warning: it only ever cost the HTTPS certificate, never the plain listener.
-    System.getenv("VDT_DATA_DIR")?.takeIf { it.isNotBlank() }?.let {
+    env(EnvVar.DATA_DIR, environment)?.let {
       try {
         return Path(it).toAbsolutePath().normalize()
       } catch (e: InvalidPathException) {
@@ -76,10 +88,10 @@ object Config {
     val home = System.getProperty("user.home")
     val os = System.getProperty("os.name").lowercase()
     if (os.contains("win")) {
-      System.getenv("APPDATA")?.takeIf { it.isNotBlank() }?.let { return Path(it, "VDTerminal") }
+      env("APPDATA", environment)?.let { return Path(it, "VDTerminal") }
       return Path(home, "AppData", "Roaming", "VDTerminal")
     }
-    System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }?.let { return Path(it, "VDTerminal") }
+    env("XDG_CONFIG_HOME", environment)?.let { return Path(it, "VDTerminal") }
     return Path(home, ".config", "VDTerminal")
   }
 
@@ -96,10 +108,11 @@ object Config {
    * is, which is the only answer once OneDrive has moved it — it then carries its *localized* name on
    * disk (`OneDrive\Documentos`, #224). The guesses after it only matter if that call fails.
    *
-   * None of this replaces `VDT_GAME_DIR`: a second Steam library on another drive is unguessable,
-   * and that is what the override is for.
+   * None of this replaces choosing the folder (the desktop app's Settings, or `VDT_GAME_DIR`): a
+   * second Steam library on another drive is unguessable. The desktop app lists these, so the player
+   * can see where it looked.
    */
-  private fun gameDirCandidates(): List<Path> {
+  fun gameDirCandidates(environment: Environment = System::getenv): List<Path> {
     val home = System.getProperty("user.home")
     val os = System.getProperty("os.name").lowercase()
     return if (os.contains("win")) {
@@ -109,9 +122,9 @@ object Config {
         add(Path(home, "OneDrive", *PROFILE_TAIL))
         // OneDrive names its own root in the environment, which covers a business tenant that
         // parks it outside the user profile entirely.
-        System.getenv("OneDrive")?.takeIf { it.isNotBlank() }?.let { add(Path(it, *PROFILE_TAIL)) }
-        System.getenv("OneDriveCommercial")?.takeIf { it.isNotBlank() }?.let { add(Path(it, *PROFILE_TAIL)) }
-      }
+        env("OneDrive", environment)?.let { add(Path(it, *PROFILE_TAIL)) }
+        env("OneDriveCommercial", environment)?.let { add(Path(it, *PROFILE_TAIL)) }
+      }.distinct()
     } else {
       // Linux: the Steam / Proton prefix for FS25, wherever Steam itself was installed from.
       val prefixTail =
@@ -131,51 +144,17 @@ object Config {
     }
   }
 
-  /**
-   * Resolved once: [gameDir] is called per map-image request, and the answer cannot change while
-   * the server runs — the game writes its profile folder on first launch, long before anyone starts
-   * a terminal against it.
-   */
-  private val probed: Pair<Path, List<Path>> by lazy {
-    val candidates = gameDirCandidates().distinct()
-    (candidates.firstOrNull { it.isDirectory() } ?: candidates.first()) to candidates
+  /** The first [gameDirCandidates] that exists, else the first one — the guess when nothing is set. */
+  fun probedGameDir(environment: Environment = System::getenv): Path {
+    val candidates = gameDirCandidates(environment).distinct()
+    return candidates.firstOrNull { it.isDirectory() } ?: candidates.first()
   }
 
-  /** Every folder the game directory was looked for in, for the "not found" warning. */
-  val gameDirCandidatesChecked: List<Path>
-    get() = probed.second
+  /** The mod's own folder in [gameDir]: `modSettings/FS25_vdTelemetry`. */
+  fun modFolder(gameDir: Path): Path = gameDir.resolve("modSettings").resolve(MOD_DIR)
 
-  fun gameDir(): Path {
-    System.getenv("VDT_GAME_DIR")?.takeIf { it.isNotBlank() }?.let { return Path(it) }
-    return probed.first
-  }
-
-  /**
-   * The telemetry file to watch. Absolute and normalized, because the watchers are built from its
-   * *folder* — `telemetryPath().parent`, plus that parent's `mapLayers/` — and a relative
-   * `VDT_FILE=vdTelemetry.json` (or a relative `VDT_GAME_DIR`) has no parent at all to take. Both
-   * env vars are a user's free text, so neither can be assumed absolute.
-   */
-  fun telemetryPath(): Path {
-    val configured =
-      System.getenv("VDT_FILE")?.takeIf { it.isNotBlank() }?.let { Path(it) }
-        ?: gameDir()
-          .resolve("modSettings")
-          .resolve(MOD_DIR)
-          .resolve(TELEMETRY_DIR)
-          .resolve("vdTelemetry.json")
-    return configured.toAbsolutePath().normalize()
-  }
-
-  /**
-   * The app -> mod command file the server writes. A sibling of the telemetry file's `telemetry/`
-   * folder: `modSettings/<MOD_DIR>/commands/commands.xml`. Derived from [telemetryPath] so a single
-   * `VDT_FILE` override moves both; override the command file directly with `VDT_COMMAND_FILE`.
-   */
-  fun commandPath(): Path {
-    System.getenv("VDT_COMMAND_FILE")?.takeIf { it.isNotBlank() }?.let { return Path(it) }
-    return commandPathFor(telemetryPath())
-  }
+  /** Where the mod writes its telemetry in [gameDir]. */
+  fun telemetryPathIn(gameDir: Path): Path = modFolder(gameDir).resolve(TELEMETRY_DIR).resolve("vdTelemetry.json")
 
   /**
    * `<mod>/telemetry/vdTelemetry.json` -> `<mod>/commands/commands.xml`: step out of the folder the
@@ -210,7 +189,8 @@ object Config {
    * Debounce window (ms) coalescing the burst of filesystem events from a single mod write. Kept a
    * small constant — it only needs to cover one file save, not the write interval — so it stays
    * below the mod's interval (default 100 ms) and doesn't throttle the stream. Override with
-   * `VDT_DEBOUNCE_MS`.
+   * `VDT_DEBOUNCE_MS`; not a setting, as nobody but a developer has reason to touch it.
    */
-  fun debounceMs(): Long = System.getenv("VDT_DEBOUNCE_MS")?.toLongOrNull()?.takeIf { it >= 0 } ?: 40L
+  fun debounceMs(environment: Environment = System::getenv): Long =
+    env(EnvVar.DEBOUNCE_MS, environment)?.toLongOrNull()?.takeIf { it >= 0 } ?: DEFAULT_DEBOUNCE_MS
 }
