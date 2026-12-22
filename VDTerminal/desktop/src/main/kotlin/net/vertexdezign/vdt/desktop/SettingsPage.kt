@@ -1,22 +1,17 @@
 package net.vertexdezign.vdt.desktop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,8 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -687,37 +680,6 @@ private fun LabeledCheckbox(
         color = if (enabled) VdtColors.TextDark else VdtColors.TextDisabled,
       )
       help?.let { Help(it) }
-    }
-  }
-}
-
-/** One of a few choices. The chosen one is dark and bold, not merely another colour. */
-@Composable
-private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, enabled: Boolean = true) {
-  val shape = RoundedCornerShape(6.dp)
-  Row(Modifier.clip(shape).border(1.dp, VdtColors.PanelBorder, shape).background(VdtColors.Surface).selectableGroup()) {
-    options.forEach { (option, label) ->
-      val chosen = option == selected
-      Box(
-        Modifier
-          .height(36.dp)
-          .background(if (chosen) VdtColors.TextDark else VdtColors.Surface)
-          .selectable(selected = chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
-          .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          label,
-          fontSize = 13.sp,
-          fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
-          color =
-          when {
-            chosen -> VdtColors.Surface
-            enabled -> VdtColors.TextDark
-            else -> VdtColors.TextDisabled
-          },
-        )
-      }
     }
   }
 }

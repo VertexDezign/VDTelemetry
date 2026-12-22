@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -318,5 +320,44 @@ fun ActionButton(
       ),
       border = androidx.compose.foundation.BorderStroke(1.dp, VdtColors.PanelBorder),
     ) { content() }
+  }
+}
+
+/** One of a few choices. The chosen one is dark and bold, not merely another colour. */
+@Composable
+fun <T> Segmented(
+  options: List<Pair<T, String>>,
+  selected: T,
+  onSelect: (T) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
+  val shape = RoundedCornerShape(6.dp)
+  Row(
+    modifier.clip(shape).border(1.dp, VdtColors.PanelBorder, shape).background(VdtColors.Surface).selectableGroup(),
+  ) {
+    options.forEach { (option, label) ->
+      val chosen = option == selected
+      Box(
+        Modifier
+          .height(36.dp)
+          .background(if (chosen) VdtColors.TextDark else VdtColors.Surface)
+          .selectable(selected = chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
+          .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          label,
+          fontSize = 13.sp,
+          fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
+          color =
+          when {
+            chosen -> VdtColors.Surface
+            enabled -> VdtColors.TextDark
+            else -> VdtColors.TextDisabled
+          },
+        )
+      }
+    }
   }
 }
