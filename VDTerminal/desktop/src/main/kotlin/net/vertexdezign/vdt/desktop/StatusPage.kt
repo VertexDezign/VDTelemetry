@@ -40,6 +40,7 @@ import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openFileSaver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,13 +60,18 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.StandardOpenOption
 import java.util.Locale
 import kotlin.io.path.deleteIfExists
+import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 import kotlin.io.path.outputStream
 
 private val log = LoggerFactory.getLogger("StatusPage")
 
 /** What the page reads off the disk, once a second: the folder checks that are not server state. */
-private data class DiskStatus(val gameFolder: GameFolderStatus, val commandFileAgeMs: Long?)
+private data class DiskStatus(
+  val gameFolder: GameFolderStatus,
+  val telemetryFolderExists: Boolean,
+  val commandFileAgeMs: Long?,
+)
 
 /** What the diagnostics buttons last did, said under them. */
 private sealed interface ReportOutcome {
@@ -106,7 +112,11 @@ fun StatusPage(controller: ServerController, store: SettingsStore, parent: Windo
   val disk by produceState<DiskStatus?>(null, settings) {
     while (true) {
       value = withContext(Dispatchers.IO) {
-        DiskStatus(GameFolderStatus.of(settings.gameDir), fileAgeMs(settings.commandPath))
+        DiskStatus(
+          gameFolder = GameFolderStatus.of(settings.gameDir),
+          telemetryFolderExists = settings.telemetryPath.parent.isDirectory(),
+          commandFileAgeMs = fileAgeMs(settings.commandPath),
+        )
       }
       delay(1_000)
     }
@@ -174,7 +184,14 @@ fun StatusPage(controller: ServerController, store: SettingsStore, parent: Windo
 
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       GameFolderCard(settings, disk?.gameFolder, Modifier.weight(1f).fillMaxHeight())
-      ModCard(settings, stats, versions, now, Modifier.weight(1f).fillMaxHeight())
+      ModCard(
+        settings,
+        stats,
+        versions,
+        now,
+        folderExists = disk?.telemetryFolderExists == true,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+      )
       CommandsCard(settings, disk?.commandFileAgeMs, Modifier.weight(1f).fillMaxHeight())
     }
     ChannelsCard(settings, stats, versions, now)
@@ -233,6 +250,8 @@ private suspend fun saveBugReport(
       ReportOutcome.Exists(target.path)
     }
   }
+} catch (e: CancellationException) {
+  throw e // the page was left, not a failure
 } catch (e: Exception) {
   log.error("Could not save the bug report", e)
   ReportOutcome.Failed
@@ -246,7 +265,12 @@ private fun GameFolderCard(settings: ServerSettings, status: GameFolderStatus?, 
     status?.let { FolderStatusLine(it) }
     PathText(settings.gameDir.toString())
     Spacer(Modifier.weight(1f))
-    ActionButton(strings.openFolder, DesktopIcons.FolderOpen, onClick = { Platform.openFolder(settings.gameDir) })
+    ActionButton(
+      strings.openFolder,
+      DesktopIcons.FolderOpen,
+      onClick = { Platform.openFolder(settings.gameDir) },
+      enabled = status != null && status != GameFolderStatus.Missing,
+    )
   }
 }
 
@@ -256,6 +280,7 @@ private fun ModCard(
   stats: ChannelStatsData?,
   versions: Map<String, String>,
   nowMs: Long,
+  folderExists: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val strings = LocalDesktopStrings.current
@@ -288,9 +313,12 @@ private fun ModCard(
       StatusLine(DesktopIcons.Warning, VdtColors.Amber, strings.updateTheTerminal)
     }
     Spacer(Modifier.weight(1f))
-    ActionButton(strings.openTelemetryFolder, DesktopIcons.FolderOpen, onClick = {
-      Platform.openFolder(settings.telemetryPath.parent)
-    })
+    ActionButton(
+      strings.openTelemetryFolder,
+      DesktopIcons.FolderOpen,
+      onClick = { Platform.openFolder(settings.telemetryPath.parent) },
+      enabled = folderExists,
+    )
   }
 }
 

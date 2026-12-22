@@ -28,10 +28,13 @@ data class Locks(
   companion object {
     fun from(environment: Environment = System::getenv): Locks {
       fun lock(name: String) = name.takeIf { Config.env(it, environment) != null }
+
+      // A port that is no number is passed over (see ServerSettings.resolve), so it decides nothing.
+      fun lockPort(name: String) = name.takeIf { Config.envInt(it, environment) != null }
       return Locks(
         gameDir = lock(EnvVar.GAME_DIR),
-        port = lock(EnvVar.PORT),
-        httpsPort = lock(EnvVar.HTTPS_PORT),
+        port = lockPort(EnvVar.PORT),
+        httpsPort = lockPort(EnvVar.HTTPS_PORT),
         updateCheck = lock(EnvVar.UPDATE_CHECK),
         logLevel = lock(EnvVar.LOG_LEVEL),
       )
@@ -160,6 +163,14 @@ data class SettingsForm(
     private fun String.toPortOrNull(): Int? = trim().toIntOrNull()?.takeIf { it in 1..65535 }
   }
 }
+
+/**
+ * The game folder the form takes for the default: the one the running server ([runs]) guessed, when it
+ * guessed. Not a fresh guess — the game may have made its folder since, and the old guess, untouched in
+ * the form, would then look chosen and be written to `settings.yml` for good.
+ */
+internal fun defaultGameDir(runs: ServerSettings): Path =
+  if (runs.gameDirCandidates.isNotEmpty()) runs.gameDir else Config.probedGameDir()
 
 /** What a chosen game folder holds, as far as VDTerminal is concerned. */
 sealed interface GameFolderStatus {

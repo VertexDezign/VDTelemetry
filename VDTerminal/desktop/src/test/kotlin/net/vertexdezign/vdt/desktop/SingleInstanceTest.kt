@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
 import java.net.Socket
+import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.readText
 import kotlin.test.Test
@@ -72,6 +73,33 @@ class SingleInstanceTest {
       }
     } finally {
       first.close()
+    }
+  }
+
+  /** Quit, then started again while the old copy still stops its server: the new one takes over. */
+  @Test
+  fun aStartWaitsForACopyThatIsQuitting() {
+    val dir = createTempDirectory("vdt-instance")
+    val quitting = assertNotNull(SingleInstance.acquire(dir))
+    quitting.stopListening()
+    val stopped = thread {
+      Thread.sleep(500)
+      quitting.close()
+    }
+    assertNotNull(SingleInstance.acquire(dir)).close()
+    stopped.join()
+  }
+
+  /** One that never answers and never leaves still keeps this copy from starting. */
+  @Test
+  fun aCopyThatNeitherAnswersNorLeavesKeepsItsClaim() {
+    val dir = createTempDirectory("vdt-instance")
+    val silent = assertNotNull(SingleInstance.acquire(dir))
+    silent.stopListening()
+    try {
+      assertNull(SingleInstance.acquire(dir, waitMs = 300))
+    } finally {
+      silent.close()
     }
   }
 

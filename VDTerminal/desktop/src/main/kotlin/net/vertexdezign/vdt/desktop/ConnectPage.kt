@@ -41,7 +41,7 @@ private const val COPIED_FEEDBACK_MS = 2000L
 
 /** Where to open the dashboard: the addresses, and a QR code for the tablet's camera. */
 @Composable
-fun ConnectPage(state: ServerState, modifier: Modifier = Modifier) {
+fun ConnectPage(state: ServerState, onRetry: () -> Unit, modifier: Modifier = Modifier) {
   val strings = LocalDesktopStrings.current
   Column(
     modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 28.dp),
@@ -59,7 +59,7 @@ fun ConnectPage(state: ServerState, modifier: Modifier = Modifier) {
       }
 
       is ServerState.Failed -> {
-        Failed(state.reason)
+        Failed(state.reason, onRetry)
       }
     }
   }
@@ -194,7 +194,7 @@ private fun CopyButton(text: String) {
 }
 
 @Composable
-private fun Failed(reason: String) {
+private fun Failed(reason: String, onRetry: () -> Unit) {
   val strings = LocalDesktopStrings.current
   Card(Modifier.widthIn(max = 720.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,5 +208,6 @@ private fun Failed(reason: String) {
     }
     Text(reason, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = VdtColors.TextDark)
     Text(strings.failedHint, fontSize = 13.sp, lineHeight = 19.sp, color = VdtColors.DarkGray)
+    ActionButton(strings.tryAgain, icon = null, onClick = onRetry, primary = true)
   }
 }

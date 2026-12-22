@@ -50,8 +50,12 @@ object GermanDesktop : DesktopStrings {
   override val startingDetail = "Server wird gestartet…"
   override val failedTitle = "Der Server ist nicht gestartet"
   override val failedHint =
-    "Details stehen im Protokoll. Belegt ein anderes Programm den Port, beende es " +
-      "oder starte VDTerminal mit VDT_PORT auf einem anderen."
+    "Details stehen im Protokoll. Belegt ein anderes Programm den Port, beende es und versuche es " +
+      "erneut, oder wähle in den Einstellungen einen anderen Port."
+  override val tryAgain = "Erneut versuchen"
+
+  override fun environmentRefused(reason: String) =
+    "VDTerminal kann mit den gesetzten VDT_-Umgebungsvariablen nicht starten:\n$reason"
 
   override val logsTitle = "Protokoll"
   override val logsIntro = "Alles, was früher im Konsolenfenster stand – auch bei geschlossenem Fenster."

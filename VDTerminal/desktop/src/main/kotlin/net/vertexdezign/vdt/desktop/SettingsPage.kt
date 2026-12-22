@@ -51,6 +51,7 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -113,10 +114,10 @@ fun SettingsPage(
   val idle = !apply.applying
 
   val errors = form.errors(locks)
-  val probed = remember { Config.probedGameDir() }
+  val probed = remember(effective) { defaultGameDir(effective) }
   // What the server would be built from, once the form can be saved; compared with what it runs on.
   val next =
-    remember(form, stored) {
+    remember(form, stored, probed) {
       if (errors.isEmpty()) ServerSettings.resolve(form.toStored(stored, locks, probed), effective.dataDir) else null
     }
   val restart = restartNeeded(next, effective, serverState)
@@ -209,7 +210,7 @@ fun SettingsPage(
             checked = form.updateCheck,
             onChange = { form = form.copy(updateCheck = it) },
             label = strings.updateCheck,
-            help = strings.updateCheckHelp,
+            help = strings.updateCheckHelp + " " + strings.restartsServer + ".",
             enabled = locks.updateCheck == null && idle,
           )
           locks.updateCheck?.let { LockNote(it) }
@@ -226,7 +227,7 @@ fun SettingsPage(
           Help(strings.logDetailHelp)
           locks.logLevel?.let { LockNote(it) }
           ActionButton(strings.openSettingsFolder, DesktopIcons.FolderOpen, onClick = {
-            Platform.openFolder(effective.dataDir)
+            Platform.openOwnFolder(effective.dataDir)
           })
         }
       }
@@ -360,6 +361,9 @@ private suspend fun applySettings(
   }
   val result = controller.restartAndWait(target)
   if (result is ServerState.Running) return if (httpsMissing(target, result)) ApplyProblem.HttpsOff else null
+  // Quit while it restarted: the new settings were never tried, so nothing says they are wrong. They stay
+  // saved for the next start.
+  if (controller.stopping && result !is ServerState.Failed) return null
   // Only what this Apply changed goes back: a close choice remembered while the restart ran stays —
   // in the file, and in the attempt offered again, so a retry does not write the old choice back.
   val offered = attempt.withLaterChoices(saved, store.stored.value)
@@ -737,6 +741,8 @@ private suspend fun chooseFolder(start: String, title: String, parent: Window?):
       )?.file
       ?.absolutePath
       .also { log.info("Folder chooser: {}", it ?: "cancelled") }
+  } catch (e: CancellationException) {
+    throw e // the page was left, not a failure
   } catch (e: Exception) {
     log.warn("The folder chooser could not be shown", e)
     null

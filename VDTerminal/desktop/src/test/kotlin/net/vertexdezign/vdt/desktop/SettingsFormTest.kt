@@ -35,6 +35,22 @@ class SettingsFormTest {
     assertEquals(StoredSettings(), form.toStored(stored, Locks(), probed))
   }
 
+  /** The game made its folder after the start: the old guess, never touched, must not be written as a choice. */
+  @Test
+  fun theFolderTheServerGuessedIsNotWrittenOnceAnotherOneWouldBeGuessed() {
+    val stored = StoredSettings()
+    val guess = Path("/guessed/at/the/start").toAbsolutePath().normalize()
+    val runs = effective(stored).copy(gameDir = guess, gameDirCandidates = listOf(guess))
+    val form = SettingsForm.of(stored, runs, noEnvironment).copy(language = "de")
+    assertNull(form.toStored(stored, Locks(), defaultGameDir(runs)).gameDir)
+  }
+
+  @Test
+  fun aPortVariableThatIsNoNumberLocksNothing() {
+    assertNull(Locks.from(mapOf(EnvVar.PORT to "abc")::get).port)
+    assertEquals(EnvVar.PORT, Locks.from(mapOf(EnvVar.PORT to "4000 ")::get).port)
+  }
+
   @Test
   fun onlyOtherSettingsRestartAServerThatHasEveryListener() {
     val runs = effective(StoredSettings())

@@ -98,7 +98,7 @@ fun LogsPage(log: LogBuffer, logFolder: Path, modifier: Modifier = Modifier) {
       itemVerticalAlignment = Alignment.Bottom,
     ) {
       PageHeading(strings.logsTitle, strings.logsIntro, Modifier.weight(1f).widthIn(min = 280.dp))
-      ActionButton(strings.openLogFolder, DesktopIcons.FolderOpen, onClick = { Platform.openFolder(logFolder) })
+      ActionButton(strings.openLogFolder, DesktopIcons.FolderOpen, onClick = { Platform.openOwnFolder(logFolder) })
       ActionButton(strings.copyLog, DesktopIcons.ContentCopy, onClick = {
         Platform.copy(shown.joinToString("\n") { it.asText() })
       })

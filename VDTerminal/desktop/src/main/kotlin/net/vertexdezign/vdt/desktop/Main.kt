@@ -6,6 +6,7 @@ import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import org.slf4j.LoggerFactory
 import java.awt.GraphicsEnvironment
+import javax.swing.JOptionPane
 import kotlin.system.exitProcess
 
 /**
@@ -35,7 +36,24 @@ fun main() {
 
   val store = SettingsStore(dataDir)
   LogLevels.apply(store.stored.value.logLevel)
-  val controller = ServerController(ServerSettings.resolve(store.stored.value, dataDir))
+  val settings =
+    try {
+      ServerSettings.resolve(store.stored.value, dataDir)
+    } catch (e: IllegalArgumentException) {
+      // The environment's own values fail loudly (see ServerSettings.resolve), and there is no console here
+      // for that to be loud in: a start that ends without a word looks like a broken download.
+      LoggerFactory.getLogger("VDTerminal").error("The environment's settings cannot be used", e)
+      instance.close()
+      val strings = DesktopStrings.of(store.stored.value.window.language)
+      JOptionPane.showMessageDialog(
+        null,
+        strings.environmentRefused(e.message ?: e.toString()),
+        strings.appName,
+        JOptionPane.ERROR_MESSAGE,
+      )
+      exitProcess(1)
+    }
+  val controller = ServerController(settings)
   controller.start()
 
   // Starting hidden only where the tray can bring the window back; asked before the first frame.
@@ -45,6 +63,9 @@ fun main() {
     DesktopApp(controller, store, log, instance, startHidden, onQuit = ::exitApplication)
   }
 
+  // Deaf first, the claim let go last: stopping takes seconds, and a start in that time must wait for the
+  // ports to be free rather than ask a window that is gone to show itself.
+  instance.stopListening()
   controller.stop()
   instance.close()
   exitProcess(0)
