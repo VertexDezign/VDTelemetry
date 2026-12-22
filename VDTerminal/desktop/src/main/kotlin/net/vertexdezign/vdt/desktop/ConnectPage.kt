@@ -45,9 +45,12 @@ import net.vertexdezign.vdt.server.ServerAddresses
 /** How long a Copy button says "Copied" before it goes back to saying Copy. */
 private const val COPIED_FEEDBACK_MS = 2000L
 
-/** Where to open the dashboard: the addresses, a QR code for the tablet's camera, and who is connected. */
+/**
+ * Where to open the dashboard: the addresses, a QR code for the tablet's camera, and who is connected.
+ * A server that did not start is offered again, unless something else is about to start one ([canRetry]).
+ */
 @Composable
-fun ConnectPage(state: ServerState, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun ConnectPage(state: ServerState, canRetry: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
   val strings = LocalDesktopStrings.current
   Column(
     modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 28.dp),
@@ -67,7 +70,7 @@ fun ConnectPage(state: ServerState, onRetry: () -> Unit, modifier: Modifier = Mo
       }
 
       is ServerState.Failed -> {
-        Failed(state.reason, onRetry)
+        Failed(state.reason, canRetry, onRetry)
       }
     }
   }
@@ -235,7 +238,7 @@ private fun CopyButton(text: String) {
 }
 
 @Composable
-private fun Failed(reason: String, onRetry: () -> Unit) {
+private fun Failed(reason: String, canRetry: Boolean, onRetry: () -> Unit) {
   val strings = LocalDesktopStrings.current
   Card(Modifier.widthIn(max = 720.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -249,6 +252,6 @@ private fun Failed(reason: String, onRetry: () -> Unit) {
     }
     Text(reason, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = VdtColors.TextDark)
     Text(strings.failedHint, fontSize = 13.sp, lineHeight = 19.sp, color = VdtColors.DarkGray)
-    ActionButton(strings.tryAgain, icon = null, onClick = onRetry, primary = true)
+    ActionButton(strings.tryAgain, icon = null, onClick = onRetry, primary = true, enabled = canRetry)
   }
 }

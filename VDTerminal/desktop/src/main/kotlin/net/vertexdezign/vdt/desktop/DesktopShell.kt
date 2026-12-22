@@ -100,9 +100,18 @@ private fun PageContent(
   state: ServerState,
 ) {
   when (page) {
-    Page.Connect -> ConnectPage(state, onRetry = { controller.restart(controller.settings.value) })
+    // Not while an Apply runs: between its failed start and its rollback the controller still holds the
+    // refused settings, and a retry would start those again after the previous ones were put back.
+    Page.Connect -> ConnectPage(
+      state,
+      canRetry = !settingsApply.applying,
+      onRetry = { if (!settingsApply.applying) controller.restart(controller.settings.value) },
+    )
+
     Page.Status -> StatusPage(controller, store, parent = window)
+
     Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
+
     Page.Settings -> SettingsPage(controller, store, settingsApply, parent = window)
   }
 }

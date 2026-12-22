@@ -3,6 +3,7 @@ package net.vertexdezign.vdt.desktop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
 import kotlin.concurrent.thread
@@ -101,6 +102,19 @@ class SingleInstanceTest {
     } finally {
       silent.close()
     }
+  }
+
+  /** Seen holding the claim once, the other copy is still there when looking again fails. */
+  @Test
+  fun aFailedSecondLookDoesNotStartBesideTheOtherCopy() {
+    val dir = createTempDirectory("vdt-instance")
+    var looks = 0
+    val instance = SingleInstance.acquire(dir, waitMs = 300) {
+      if (looks++ == 0) null else throw IOException("no locks right now")
+    }
+    instance?.close()
+    assertNull(instance)
+    assertTrue(looks > 1)
   }
 
   /** Without a lock there is no published port, so a closed window could not be found again. */

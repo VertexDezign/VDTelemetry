@@ -116,14 +116,22 @@ class SingleInstance private constructor(
      * window and returns null. One that holds it without answering is waited for, up to [waitMs].
      *
      * A folder that can't be locked at all (read-only, a filesystem without locks) is not a reason to
-     * refuse to start: the claim is a convenience, so it is then skipped and this copy runs anyway.
+     * refuse to start: the claim is a convenience, so it is then skipped and this copy runs anyway. Only
+     * when the first look says so, though: once another copy was seen holding the claim, a later look that
+     * fails does not mean it has gone, and two copies would write the same log and settings.
+     *
+     * [claim] is [tryClaim], except in a test.
      */
-    fun acquire(dataDir: Path, waitMs: Long = CLAIM_WAIT_MS): SingleInstance? {
+    fun acquire(
+      dataDir: Path,
+      waitMs: Long = CLAIM_WAIT_MS,
+      claim: (Path) -> FileLock? = ::tryClaim,
+    ): SingleInstance? {
       val lock =
         try {
           dataDir.createDirectories()
           val deadline = System.nanoTime() + waitMs * 1_000_000L
-          var held = tryClaim(dataDir)
+          var held = claim(dataDir)
           while (held == null) {
             val asked = askRunningToShow(dataDir)
             if (asked.isSuccess) return null
@@ -132,7 +140,9 @@ class SingleInstance private constructor(
               return null
             }
             Thread.sleep(CLAIM_RETRY_MS)
-            held = tryClaim(dataDir)
+            held = runCatching { claim(dataDir) }
+              .onFailure { log.debug("Could not look at the claim on {} again", dataDir, it) }
+              .getOrNull()
           }
           held
         } catch (e: Exception) {
