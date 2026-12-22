@@ -122,6 +122,10 @@ interface DesktopStrings {
   val sectionApp: String
   val language: String
   val languageSystem: String
+  val theme: String
+  val themeSystem: String
+  val themeLight: String
+  val themeDark: String
   val startMinimized: String
   val startMinimizedHelp: String
   val whenClosed: String

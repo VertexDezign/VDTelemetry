@@ -39,9 +39,24 @@ data class StoredSettings(
 data class WindowSettings(
   /** `en` or `de`; unset follows the system. */
   val language: String? = null,
+  val theme: ThemeChoice = ThemeChoice.System,
   val startMinimized: Boolean = false,
   val onClose: CloseAction = CloseAction.Ask,
 )
+
+/** The window's palette. The dashboards choose their own, each on its device. */
+@Serializable
+enum class ThemeChoice {
+  /** Light or dark as the system is. */
+  @SerialName("system")
+  System,
+
+  @SerialName("light")
+  Light,
+
+  @SerialName("dark")
+  Dark,
+}
 
 /** What closing the window does. */
 @Serializable

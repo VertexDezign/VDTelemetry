@@ -99,7 +99,7 @@ variables apply; only one of the two can hold port 3001):
 
 The desktop app's **Settings** page writes `settings.yml` in the data folder (`VDT_DATA_DIR`, below):
 the game folder, both ports, the update check, the log level, and the window's own choices
-(language, start in the tray, what closing the window does). The headless server reads the same file.
+(language, light or dark, start in the tray, what closing the window does). The headless server reads the same file.
 Every setting resolves the same way (`ServerSettings.resolve`): **the environment variable if set,
 else `settings.yml`, else the default** — so a `start.bat` or a service unit keeps working, and the
 Settings page shows a field an environment variable decides as locked, naming the variable. A key

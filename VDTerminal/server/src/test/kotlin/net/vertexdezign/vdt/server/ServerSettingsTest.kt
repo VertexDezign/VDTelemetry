@@ -126,7 +126,13 @@ class SettingsFileTest {
         httpsPort = 0,
         updateCheck = false,
         logLevel = "DEBUG",
-        window = WindowSettings(language = "de", startMinimized = true, onClose = CloseAction.KeepRunning),
+        window =
+        WindowSettings(
+          language = "de",
+          theme = ThemeChoice.Light,
+          startMinimized = true,
+          onClose = CloseAction.KeepRunning,
+        ),
       )
     SettingsFile.write(dir, settings)
     assertEquals(settings, SettingsFile.read(dir))
@@ -144,6 +150,7 @@ class SettingsFileTest {
     assertEquals(3005, settings.port)
     assertNull(settings.gameDir)
     assertEquals("en", settings.window.language)
+    assertEquals(ThemeChoice.System, settings.window.theme, "a file from before the theme could be chosen")
     assertEquals(CloseAction.Ask, settings.window.onClose)
   }
 

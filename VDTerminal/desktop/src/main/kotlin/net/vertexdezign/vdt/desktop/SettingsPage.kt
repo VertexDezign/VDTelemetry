@@ -60,6 +60,7 @@ import net.vertexdezign.vdt.server.Config
 import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.StoredSettings
+import net.vertexdezign.vdt.server.ThemeChoice
 import org.slf4j.LoggerFactory
 import java.awt.Window
 import java.io.File
@@ -178,6 +179,19 @@ fun SettingsPage(
               options = listOf(null to strings.languageSystem, "en" to "English", "de" to "Deutsch"),
               selected = form.language,
               onSelect = { form = form.copy(language = it) },
+              enabled = idle,
+            )
+          }
+          Field(strings.theme) {
+            Segmented(
+              options =
+              listOf(
+                ThemeChoice.System to strings.themeSystem,
+                ThemeChoice.Light to strings.themeLight,
+                ThemeChoice.Dark to strings.themeDark,
+              ),
+              selected = form.theme,
+              onSelect = { form = form.copy(theme = it) },
               enabled = idle,
             )
           }
@@ -401,6 +415,7 @@ private fun changedFields(base: SettingsForm, form: SettingsForm): Int = listOf(
   base.updateCheck != form.updateCheck,
   base.logLevel != form.logLevel,
   base.language != form.language,
+  base.theme != form.theme,
   base.startMinimized != form.startMinimized,
   base.onClose != form.onClose,
 ).count { it }

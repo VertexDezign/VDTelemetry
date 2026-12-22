@@ -7,6 +7,7 @@ import net.vertexdezign.vdt.server.Environment
 import net.vertexdezign.vdt.server.LogLevels
 import net.vertexdezign.vdt.server.ServerSettings
 import net.vertexdezign.vdt.server.StoredSettings
+import net.vertexdezign.vdt.server.ThemeChoice
 import net.vertexdezign.vdt.server.WindowSettings
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -69,6 +70,7 @@ data class SettingsForm(
   val logLevel: String,
   /** `en`, `de`, or null for the system's language. */
   val language: String?,
+  val theme: ThemeChoice,
   val startMinimized: Boolean,
   val onClose: CloseAction,
 ) {
@@ -135,7 +137,8 @@ data class SettingsForm(
       } else {
         keepDefault(logLevel, LogLevels.DEFAULT, previous.logLevel)
       },
-      window = WindowSettings(language = language, startMinimized = startMinimized, onClose = onClose),
+      window =
+      WindowSettings(language = language, theme = theme, startMinimized = startMinimized, onClose = onClose),
     )
   }
 
@@ -156,6 +159,7 @@ data class SettingsForm(
         ?.uppercase()
         ?.takeIf { it in LogLevels.offered } ?: LogLevels.DEFAULT,
       language = stored.window.language,
+      theme = stored.window.theme,
       startMinimized = stored.window.startMinimized,
       onClose = stored.window.onClose,
     )
@@ -223,6 +227,7 @@ fun StoredSettings.rolledBack(saved: StoredSettings, previous: StoredSettings): 
     window =
     window.copy(
       language = back(window.language, saved.window.language, previous.window.language),
+      theme = back(window.theme, saved.window.theme, previous.window.theme),
       startMinimized = back(window.startMinimized, saved.window.startMinimized, previous.window.startMinimized),
       onClose = back(window.onClose, saved.window.onClose, previous.window.onClose),
     ),
@@ -237,6 +242,7 @@ fun SettingsForm.withLaterChoices(saved: StoredSettings, current: StoredSettings
   fun <T> later(form: T, wrote: T, now: T): T = if (now != wrote) now else form
   return copy(
     language = later(language, saved.window.language, current.window.language),
+    theme = later(theme, saved.window.theme, current.window.theme),
     startMinimized = later(startMinimized, saved.window.startMinimized, current.window.startMinimized),
     onClose = later(onClose, saved.window.onClose, current.window.onClose),
   )

@@ -40,6 +40,7 @@ import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.app.theme.VdtPalette
 import net.vertexdezign.vdt.app.theme.VdtTheme
 import net.vertexdezign.vdt.server.CloseAction
+import net.vertexdezign.vdt.server.ThemeChoice
 import java.awt.Dimension
 import javax.imageio.ImageIO
 
@@ -179,8 +180,13 @@ fun ApplicationScope.DesktopApp(
           window.requestFocus()
         }
       }
-      val palette = if (isSystemInDarkTheme()) VdtPalette.Dark else VdtPalette.Light
-      VdtTheme(palette) {
+      val dark =
+        when (stored.window.theme) {
+          ThemeChoice.System -> isSystemInDarkTheme()
+          ThemeChoice.Light -> false
+          ThemeChoice.Dark -> true
+        }
+      VdtTheme(if (dark) VdtPalette.Dark else VdtPalette.Light) {
         DesktopShell(controller = controller, store = store, log = log, icon = icon, window = window, onQuit = onQuit)
         if (question == CloseQuestion.NoWayBack) {
           NoWayBackDialog(onQuit = onQuit, onCancel = { question = CloseQuestion.None })
