@@ -48,32 +48,38 @@ your Desktop is fine. There is no installer and nothing is written to your syste
 
 - **Windows** — run `VDTerminal\VDTerminal.exe`.
   Windows will warn that the app is unsigned ("Windows protected your PC"). Choose **More info →
-  Run anyway**. A black console window opens and stays open: that window *is* the program, so leave
-  it running and close it when you're done playing.
+  Run anyway**. The VDTerminal window opens.
   On the first start Windows Firewall will ask whether to allow network access. **Allow it on
   private networks** — without that, the tablet cannot reach the dashboard.
-- **Linux** — extract the `.tar.gz` and run `VDTerminal/bin/VDTerminal` from a terminal.
+- **Linux** — extract the `.tar.gz` and run `VDTerminal/bin/VDTerminal`.
 
 You do **not** need to install Java. The download brings its own.
 
-The console prints the addresses to use — keep them, you need them in the next step:
+The window's **Connect** page shows the addresses to use, and a QR code for the tablet — you need
+them in the next step:
 
-```text
-Game directory: /home/you/.steam/.../FarmingSimulator2025
-Server starting on port 3001
-Dashboard: http://localhost:3001
-  from another device: http://192.168.1.42:3001
-  ... keeping its screen on: https://192.168.1.42:3443
-Scan with the tablet's camera to open https://192.168.1.42:3443/
-(a QR code follows here)
-```
+- **This PC** — `http://localhost:3001`
+- **Other devices** — e.g. `http://192.168.1.42:3001`
+- **Other devices, screen kept on** — e.g. `https://192.168.1.42:3443`
+
+**Closing the window does not stop VDTerminal.** The dashboards stay connected, and VDTerminal keeps
+running in the system tray (the icon next to the clock), where you get the window back. To stop it,
+choose **Quit VDTerminal** in the tray icon's menu or at the bottom of the window. The first time you
+close the window it asks which of the two you want. Starting VDTerminal a second time just brings the
+running window back.
+
+On Linux the tray icon needs a desktop that shows one: KDE and most Wayland bars (e.g. Waybar) do;
+stock GNOME needs the *AppIndicator* extension. Without a tray, starting VDTerminal again is the way
+back to a closed window. In the rare case that VDTerminal could not set up that way back either, it
+does not hide the window at all: closing it then asks whether to quit.
 
 ## 3. Open the dashboard
 
 - **On the gaming PC:** <http://localhost:3001>
-- **On a tablet or phone:** scan the QR code the console prints below the addresses with the
-  device's camera, or type the `from another device` address, e.g. `http://192.168.1.42:3001`. The
-  code opens the secure address (see *The secure address* below), so expect the certificate warning
+- **On a tablet or phone:** scan the QR code on the **Connect** page with the device's camera, or
+  type the *Other devices* address, e.g. `http://192.168.1.42:3001`. The code shows the secure
+  address (see *The secure address* below) unless you pick another one with the **QR** button beside
+  it, so expect the certificate warning
   the first time. The device has to be on the same network (same Wi-Fi) as the PC.
 
 On the tablet, use your browser's **Add to Home Screen** to get an icon and a full screen without
@@ -95,8 +101,8 @@ Three things worth knowing:
 - On the gaming PC none of this applies: `localhost` always has the proper wake lock.
 
 **The secure address.** The browser only lets a page keep the screen on properly when it is opened over
-`https://`. VDTerminal offers that too — the `keeping its screen on` line in the console, e.g.
-`https://192.168.1.42:3443`. On a tablet that needs it, the dashboard shows a bar under the header with
+`https://`. VDTerminal offers that too — the *Other devices, screen kept on* address on the
+**Connect** page, e.g. `https://192.168.1.42:3443`. On a tablet that needs it, the dashboard shows a bar under the header with
 a **SECURE ADDRESS** button that takes you there, along with your pages and settings.
 
 On the way the browser shows a full-page warning that the connection is not private. That is expected:
@@ -109,7 +115,7 @@ the connection itself is encrypted.
 If you added the dashboard to the home screen before, add it again from the secure address: the old
 icon still opens the plain one.
 
-The console says how each device keeps its screen on, which is worth pasting into a bug report:
+The **Logs** page says how each device keeps its screen on, which is worth pasting into a bug report:
 `Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* is the
 plain-address route; *screen API* is the proper one.
 
@@ -141,7 +147,8 @@ Work down this list; it's ordered by how often each one is the answer.
 
 **The page says it can't connect, or doesn't load at all**
 
-- VDTerminal isn't running, or its console window was closed. Start it again.
+- VDTerminal isn't running — it was quit, or the PC restarted. Start it again. (Closing its window
+  does not stop it.)
 - On a tablet: wrong address, wrong network, or the firewall prompt was dismissed. On Windows,
   check Windows Defender Firewall → *Allow an app* and make sure `VDTerminal` is ticked for
   **Private** networks.
@@ -155,7 +162,7 @@ Work down this list; it's ordered by how often each one is the answer.
    silently — there is no in-game message yet. Check the game's `log.txt` for:
    `FS25_additionalInputs is required but not present`.
    The log is next to your savegames, in the `FarmingSimulator2025` folder.
-3. **Did VDTerminal find your game folder?** Look at the console for:
+3. **Did VDTerminal find your game folder?** Look at the **Logs** page for:
    ```text
    Game directory not found: C:\Users\you\Documents\My Games\FarmingSimulator2025
    ```
@@ -163,7 +170,9 @@ Work down this list; it's ordered by how often each one is the answer.
 
 **Telling VDTerminal where the game folder is**
 
-The folder you want is the one containing `modSettings`, `mods` and `savegame1`.
+The folder you want is the one containing `modSettings`, `mods` and `savegame1`. Quit VDTerminal
+first (**Quit VDTerminal** in the tray icon's menu or at the bottom of the window): starting it again
+while it runs only brings its window forward, and the new folder would not be used.
 
 - **Windows** — create a text file next to `VDTerminal.exe`, call it `start.bat`, and put in it:
   ```bat
@@ -200,17 +209,22 @@ Everything else is tuned from the terminal itself or from
   any new unsigned executable. That's what the warning means; nothing more.
 - **Don't expose ports 3001 and 3443 to the internet.** The dashboard has no password and is meant
   for your own network only. Do not forward either port on your router.
-- **The dashboard is in English only.** The mod's in-game settings are translated; the terminal's
-  own text isn't yet.
+- **The dashboard and VDTerminal's window are in English and German**, as are the mod's in-game
+  settings.
 - **"MOD OUTDATED" or "TERMINAL OUTDATED"?** The terminal checks that the mod writes the data
   format it expects, and says which of the two to update when they don't match. Mod updates reach
   ModHub a little after the terminal's release, so a new terminal can be ahead of your mod for a
   few days.
 - **"UPDATE AVAILABLE"?** VDTerminal looks at GitHub once at startup and once a day for a newer
-  release, and the console prints the download link when there is one. A beta hears about new betas
+  release, and the **Logs** page shows the download link when there is one. A beta hears about new betas
   too; a full release only about full releases. The look shows GitHub your PC's address; to switch
-  it off, start VDTerminal with `VDT_UPDATE_CHECK=off` (the same way as `VDT_GAME_DIR` above).
+  it off, quit VDTerminal and start it with `VDT_UPDATE_CHECK=off` (the same way as `VDT_GAME_DIR`
+  above).
 - **Multiplayer:** the telemetry is written on your own PC, so each player who wants a dashboard
   runs their own copy. On a dedicated server there is nothing to install.
+- **The log** is also kept in a file, which is the thing to attach to a bug report:
+  `%APPDATA%\VDTerminal\logs\vdterminal.log` on Windows, `~/.config/VDTerminal/logs/vdterminal.log`
+  on Linux. The **Open log folder** button on the Logs page takes you there. It contains your PC's
+  folder paths and network addresses, so look it over before you attach it.
 - Found a bug, or something in this guide that didn't match what you saw? Please open an issue at
   <https://github.com/VertexDezign/VDTelemetry/issues>.

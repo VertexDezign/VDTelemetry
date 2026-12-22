@@ -7,7 +7,10 @@ the web app, and the window hiding to the system tray while the server keeps run
 Visual design: the canvas at <https://claude.ai/artifact/KRyseTUkGAAFDBYTEr2riW> (Connect, Status,
 Logs, Settings, tray and notifications, and Connect in the dark palette).
 
-Status: **phase 1 built** (the server as a start/stop-able `VdtServer`).
+Status: **phases 1 and 2 built** — the server as a start/stop-able `VdtServer`; the `:desktop` module
+with window, tray, single instance, the Connect and Logs pages, `:ui-core`, and the release images
+switched to it. Phase 2 has been seen working on CachyOS / Hyprland; Windows, KDE and GNOME are
+still to check — see "Not yet seen" below.
 
 ## Decided with the user
 
@@ -52,16 +55,53 @@ Status: **phase 1 built** (the server as a start/stop-able `VdtServer`).
    "Save bug report" (a zip of version, OS/JRE, resolved paths and probe results, channel stats,
    sessions and recent log lines).
 5. **Update check moved, docs** — banner and tray notification in the desktop, the web side removed
-   (see above). `docs/setup.en.md` / `setup.de.md` rewritten: every "console window" passage, the
-   `start.bat` + `VDT_GAME_DIR` recipe becomes the folder picker, `VDT_UPDATE_CHECK` a checkbox, and
-   the stale "The dashboard is in English only" goes. New screenshots for the site.
+   (see above). `docs/setup.en.md` / `setup.de.md`: the `start.bat` + `VDT_GAME_DIR` recipe becomes
+   the folder picker, `VDT_UPDATE_CHECK` a checkbox, and the update notice moves from the Logs page to
+   the banner. New screenshots for the site. (The console → window passages, the tray and the log
+   file went in with phase 2, so that main stays releasable.)
+
+## Pull requests
+
+One per phase, stacked: `vdtelemetry-225-server-refactor` (phase 1 plus the server's addresses),
+`vdtelemetry-225-desktop-app` (phase 2, with the setup guides it needs), then one branch each for
+phases 3–5 on top.
 
 ## Open points to settle while building
 
-- **Linux tray.** AWT `SystemTray` is unsupported on stock GNOME without the AppIndicator extension.
-  When `SystemTray.isSupported()` is false, closing minimises instead of hiding and the window says
-  why once; the setup guide mentions it. KDE and Windows work as they are.
+- **The tray is Nucleus (`nucleus.tray`), decided after phase 2's first try on Hyprland.** AWT's tray
+  speaks only XEmbed, which no Wayland compositor's bar offers, so the icon never appeared, and the
+  no-tray fallback (minimise) did nothing on a tiling compositor. Nucleus registers a
+  StatusNotifierItem with a DBusMenu, falls back to XEmbed, and covers macOS for later; it needs
+  libsystemd on Linux and tracks Compose's version. Stellwerk's pure dbus-java StatusNotifierItem was
+  the alternative (proven on Hyprland, but no menu and no macOS). Closing now asks once per run —
+  keep running or quit — and says how to get the window back: from the tray, or, where
+  `Platform.trayAvailable()` finds none (stock GNOME without AppIndicator), by starting VDTerminal
+  again. The setup guide should mention the GNOME case.
 - **A restart forgets the server's own derived state** — the coverage trail and the course progress
   live in the `VdtServer` instance. Acceptable for a settings change; say so on the Apply button if it
   turns out to surprise anyone.
-- **Image size.** skiko adds roughly 30–40 MB to the bundled-JRE downloads.
+- **Image size.** Compose adds about 38 MB to the bundled-JRE downloads (the Linux archive is
+  119 MB), after the build keeps only its own platform's skiko and copies 13 icons instead of
+  shipping Material Icons Extended. Netty's QUIC natives for four platforms (~10 MB) predate this.
+- **The close question is asked once per run**, not once ever: there is nowhere to remember the
+  answer until `settings.yml` (phase 3), which should carry it ("don't ask again").
+- **No tray notifications.** Nucleus' tray has none (AWT's had `displayMessage`); phase 5's "update
+  available" needs Nucleus' notification modules or stays in the window.
+- **The language follows the system** until the Settings page offers the choice (phase 3).
+
+## Not yet seen (phase 2)
+
+**Seen on CachyOS / Hyprland (2026-12-16):** the window, the pages, the Nucleus tray icon and its
+menu, and the close question with Keep running hiding the window — all as intended. (The first try
+with AWT's tray showed no icon there, which led to Nucleus.) Still to check elsewhere — Windows, KDE,
+and GNOME with and without AppIndicator:
+
+- The window: rail, Connect page (addresses, QR code scans on a tablet, Copy says "Copied", Open
+  starts the browser), Logs page (follow, filter, copy, open folder), light and dark palette.
+- The tray: the icon shows, its menu entries work, a click shows the window. The first close asks;
+  "Keep running" hides the window, "Quit" stops. Without a tray the question says so, and starting
+  VDTerminal again brings the window back.
+- A second start brings the running window forward and exits.
+- A taken port: the Connect page shows the failure, and the log says why.
+- The packaged image on Windows (`--icon`, no console window, `.ico` sizes in the title bar, the
+  taskbar and the tray).

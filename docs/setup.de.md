@@ -50,34 +50,40 @@ deinem System verändert.
 
 - **Windows** — starte `VDTerminal\VDTerminal.exe`.
   Windows warnt, dass das Programm nicht signiert ist („Der Computer wurde durch Windows
-  geschützt“). Wähle **Weitere Informationen → Trotzdem ausführen**. Es öffnet sich ein schwarzes
-  Konsolenfenster und bleibt offen: dieses Fenster *ist* das Programm — lass es laufen und schließe
-  es erst, wenn du mit dem Spielen fertig bist.
+  geschützt“). Wähle **Weitere Informationen → Trotzdem ausführen**. Das Fenster von VDTerminal
+  öffnet sich.
   Beim ersten Start fragt die Windows-Firewall nach Netzwerkzugriff. **Erlaube ihn für private
   Netzwerke** — ohne das erreicht das Tablet das Dashboard nicht.
-- **Linux** — entpacke das `.tar.gz` und starte `VDTerminal/bin/VDTerminal` in einem Terminal.
+- **Linux** — entpacke das `.tar.gz` und starte `VDTerminal/bin/VDTerminal`.
 
 Du musst **kein** Java installieren. Das Paket bringt sein eigenes mit.
 
-Die Konsole gibt die Adressen aus, die du im nächsten Schritt brauchst:
+Die Seite **Verbinden** im Fenster zeigt die Adressen, die du im nächsten Schritt brauchst, und einen
+QR-Code für das Tablet:
 
-```text
-Game directory: /home/du/.steam/.../FarmingSimulator2025
-Server starting on port 3001
-Dashboard: http://localhost:3001
-  from another device: http://192.168.1.42:3001
-  ... keeping its screen on: https://192.168.1.42:3443
-Scan with the tablet's camera to open https://192.168.1.42:3443/
-(hier folgt ein QR-Code)
-```
+- **Dieser PC** — `http://localhost:3001`
+- **Andere Geräte** — z. B. `http://192.168.1.42:3001`
+- **Andere Geräte, Bildschirm bleibt an** — z. B. `https://192.168.1.42:3443`
+
+**Das Schließen des Fensters beendet VDTerminal nicht.** Die Dashboards bleiben verbunden, und
+VDTerminal läuft im Infobereich weiter (das Symbol neben der Uhr), wo du das Fenster zurückholst. Zum
+Beenden wählst du **VDTerminal beenden** im Menü des Symbols oder unten im Fenster. Beim ersten
+Schließen fragt das Fenster, was von beidem du willst. Startest du VDTerminal ein zweites Mal, kommt
+einfach das laufende Fenster wieder nach vorne.
+
+Unter Linux braucht das Symbol einen Desktop, der es anzeigt: KDE und die meisten Wayland-Leisten
+(z. B. Waybar) tun das, ein unverändertes GNOME braucht die Erweiterung *AppIndicator*. Ohne
+Infobereich holt ein erneuter Start von VDTerminal das geschlossene Fenster zurück. Konnte VDTerminal
+in seltenen Fällen auch diesen Weg nicht einrichten, versteckt es das Fenster gar nicht: Das Schließen
+fragt dann, ob es beendet werden soll.
 
 ## 3. Das Dashboard öffnen
 
 - **Auf dem Spiele-PC:** <http://localhost:3001>
-- **Auf Tablet oder Handy:** den QR-Code, den die Konsole unter den Adressen ausgibt, mit der Kamera
-  des Geräts scannen, oder die Adresse hinter `from another device` eintippen, also z. B.
-  `http://192.168.1.42:3001`. Der Code öffnet die sichere Adresse (siehe *Die sichere Adresse* unten),
-  beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
+- **Auf Tablet oder Handy:** den QR-Code auf der Seite **Verbinden** mit der Kamera des Geräts
+  scannen, oder die Adresse unter *Andere Geräte* eintippen, also z. B. `http://192.168.1.42:3001`.
+  Der Code zeigt die sichere Adresse (siehe *Die sichere Adresse* unten), außer du wählst mit dem
+  Knopf **QR** daneben eine andere; beim ersten Mal kommt also die Zertifikatswarnung. Das Gerät muss im selben Netzwerk (WLAN) sein wie
   der PC.
 
 Auf dem Tablet lohnt sich **Zum Startbildschirm hinzufügen**: das gibt ein eigenes Symbol und ein
@@ -101,8 +107,8 @@ Drei Dinge, die du wissen solltest:
   wachhalten.
 
 **Die sichere Adresse.** Der Browser lässt eine Seite den Bildschirm nur dann richtig wachhalten, wenn
-sie über `https://` geöffnet wurde. VDTerminal bietet das ebenfalls an — die Zeile `keeping its screen
-on` in der Konsole, z. B. `https://192.168.1.42:3443`. Auf einem Tablet, das sie braucht, zeigt das
+sie über `https://` geöffnet wurde. VDTerminal bietet das ebenfalls an — die Adresse *Andere Geräte,
+Bildschirm bleibt an* auf der Seite **Verbinden**, z. B. `https://192.168.1.42:3443`. Auf einem Tablet, das sie braucht, zeigt das
 Dashboard unter der Kopfzeile einen Balken mit dem Knopf **SICHERE ADRESSE**, der dich mitsamt deinen
 Seiten und Einstellungen dorthin bringt.
 
@@ -116,7 +122,8 @@ weiterhin „Nicht sicher“ — das bezieht sich auf das Zertifikat, die Verbin
 Hast du das Dashboard schon zum Startbildschirm hinzugefügt, füge es von der sicheren Adresse aus neu
 hinzu: Das alte Symbol öffnet weiterhin die normale Adresse.
 
-Die Konsole zeigt, wie jedes Gerät seinen Bildschirm wachhält — das gehört in jede Fehlermeldung:
+Die Seite **Protokoll** zeigt, wie jedes Gerät seinen Bildschirm wachhält — das gehört in jede
+Fehlermeldung:
 `Wake lock on 192.168.1.50 (Chrome 143 on Android): screen API, held`. *Video fallback* ist der Weg
 über die normale Adresse, *screen API* der richtige.
 
@@ -150,7 +157,8 @@ die Ursache ist.
 
 **Die Seite meldet, dass sie nicht verbinden kann, oder lädt gar nicht**
 
-- VDTerminal läuft nicht, oder das Konsolenfenster wurde geschlossen. Starte es erneut.
+- VDTerminal läuft nicht — es wurde beendet, oder der PC wurde neu gestartet. Starte es erneut.
+  (Das Schließen seines Fensters beendet es nicht.)
 - Auf dem Tablet: falsche Adresse, falsches Netzwerk, oder die Firewall-Abfrage wurde weggeklickt.
   Prüfe unter Windows in der Windows Defender Firewall → *App zulassen*, ob `VDTerminal` für
   **private** Netzwerke angehakt ist.
@@ -164,7 +172,7 @@ die Ursache ist.
    stillschweigend ab — eine Meldung im Spiel gibt es dafür noch nicht. Such in der `log.txt` des
    Spiels nach: `FS25_additionalInputs is required but not present`.
    Die Logdatei liegt bei den Spielständen im Ordner `FarmingSimulator2025`.
-3. **Hat VDTerminal deinen Spielordner gefunden?** Schau in der Konsole nach:
+3. **Hat VDTerminal deinen Spielordner gefunden?** Schau auf der Seite **Protokoll** nach:
    ```text
    Game directory not found: C:\Users\du\Documents\My Games\FarmingSimulator2025
    ```
@@ -172,7 +180,9 @@ die Ursache ist.
 
 **VDTerminal den Spielordner mitteilen**
 
-Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen.
+Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen. Beende VDTerminal
+vorher (**VDTerminal beenden** im Menü des Symbols im Infobereich oder unten im Fenster): Ein erneuter
+Start, während es läuft, holt nur sein Fenster nach vorne, und der neue Ordner würde nicht verwendet.
 
 - **Windows** — leg neben `VDTerminal.exe` eine Textdatei namens `start.bat` an, mit diesem Inhalt:
   ```bat
@@ -212,18 +222,22 @@ Alles Weitere stellst du im Terminal selbst ein oder in
 - **Gib die Ports 3001 und 3443 nicht ins Internet frei.** Das Dashboard hat kein Passwort und ist
   nur für dein eigenes Netzwerk gedacht. Richte im Router für keinen der beiden eine
   Portweiterleitung ein.
-- **Das Dashboard gibt es nur auf Englisch.** Die Einstellungen der Mod im Spiel sind übersetzt, die
-  Texte des Terminals bisher nicht.
+- **Das Dashboard und das Fenster von VDTerminal gibt es auf Deutsch und Englisch**, ebenso die
+  Einstellungen der Mod im Spiel.
 - **„MOD OUTDATED" oder „TERMINAL OUTDATED"?** Das Terminal prüft, ob die Mod das Datenformat
   schreibt, das es erwartet, und sagt dir bei einem Unterschied, welches von beiden du aktualisieren
   musst. Updates der Mod erscheinen auf dem ModHub etwas nach dem Terminal, ein neues Terminal kann
   deiner Mod also ein paar Tage voraus sein.
 - **„UPDATE VERFÜGBAR"?** VDTerminal schaut beim Start und danach einmal am Tag auf GitHub nach einer
-  neueren Version und gibt in der Konsole den Download-Link aus, wenn es eine gibt. Eine Beta erfährt
+  neueren Version und zeigt auf der Seite **Protokoll** den Download-Link, wenn es eine gibt. Eine Beta erfährt
   auch von neuen Betas, eine fertige Version nur von fertigen Versionen. Dabei sieht GitHub die
-  Adresse deines PCs; abschalten lässt sich das, indem du VDTerminal mit `VDT_UPDATE_CHECK=off`
-  startest (genauso wie `VDT_GAME_DIR` oben).
+  Adresse deines PCs; abschalten lässt sich das, indem du VDTerminal beendest und mit
+  `VDT_UPDATE_CHECK=off` startest (genauso wie `VDT_GAME_DIR` oben).
 - **Mehrspieler:** Die Telemetrie wird auf deinem eigenen PC geschrieben. Wer ein Dashboard möchte,
   lässt also seine eigene Kopie laufen. Auf einem Dedicated Server ist nichts zu installieren.
+- **Das Protokoll** steht auch in einer Datei, und die gehört an jede Fehlermeldung:
+  `%APPDATA%\VDTerminal\logs\vdterminal.log` unter Windows, `~/.config/VDTerminal/logs/vdterminal.log`
+  unter Linux. Der Knopf **Protokollordner öffnen** auf der Seite Protokoll führt dorthin. Sie enthält
+  Ordnerpfade und Netzwerkadressen deines PCs, schau sie also vor dem Anhängen durch.
 - Einen Fehler gefunden, oder passt etwas in dieser Anleitung nicht zu dem, was du siehst? Dann
   bitte ein Issue aufmachen unter <https://github.com/VertexDezign/VDTelemetry/issues>.
