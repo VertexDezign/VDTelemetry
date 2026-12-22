@@ -62,6 +62,8 @@ them in the next step:
 - **Other devices** — e.g. `http://192.168.1.42:3001`
 - **Other devices, screen kept on** — e.g. `https://192.168.1.42:3443`
 
+![The Connect page of the VDTerminal window](https://raw.githubusercontent.com/VertexDezign/VDTelemetry/main/screenshots/desktop/connect_en.png)
+
 **Closing the window does not stop VDTerminal.** The dashboards stay connected, and VDTerminal keeps
 running in the system tray (the icon next to the clock), where you get the window back. To stop it,
 choose **Quit VDTerminal** in the tray icon's menu or at the bottom of the window. The first time you

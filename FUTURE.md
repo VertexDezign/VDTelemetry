@@ -692,8 +692,6 @@ Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the updat
 (2026-12-16 and 2026-12-22): the Connect, Logs and Settings pages, the tray and the close question, "Start in the tray",
 a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. The rest is unit-tested only.
 
-- **Screenshots of the window** for the project page and the setup guides — the page shows the dashboard only, and the
-  guides describe the window in words.
 - **Not seen anywhere yet:** on the Settings page, Browse through the XDG portal, Apply going Starting → Running with
   dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken `settings.yml`
   set aside; the Status page with a game running (channels going Live/Quiet, a format mismatch) and Save bug report; the

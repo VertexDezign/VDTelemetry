@@ -65,6 +65,8 @@ QR-Code für das Tablet:
 - **Andere Geräte** — z. B. `http://192.168.1.42:3001`
 - **Andere Geräte, Bildschirm bleibt an** — z. B. `https://192.168.1.42:3443`
 
+![Die Seite Verbinden im Fenster von VDTerminal](https://raw.githubusercontent.com/VertexDezign/VDTelemetry/main/screenshots/desktop/connect_de.png)
+
 **Das Schließen des Fensters beendet VDTerminal nicht.** Die Dashboards bleiben verbunden, und
 VDTerminal läuft im Infobereich weiter (das Symbol neben der Uhr), wo du das Fenster zurückholst. Zum
 Beenden wählst du **VDTerminal beenden** im Menü des Symbols oder unten im Fenster. Beim ersten

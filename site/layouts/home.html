@@ -35,9 +35,12 @@
             {{- end }}
         </div>
           {{- else }}
+            {{- /* A screenshot of a window with words in it comes once per language. */}}
+            {{- $image := .image }}
+            {{- if reflect.IsMap $image }}{{ $image = index $image $lang }}{{ end }}
         <div class="feature">
           <div class="text"><h3>{{ index .title $lang }}</h3><p>{{ $.RenderString (index .text $lang) }}</p></div>
-          {{ partial "shot.html" (dict "path" .image "alt" (index .title $lang) "lazy" true) }}
+          {{ partial "shot.html" (dict "path" $image "alt" (index .title $lang) "lazy" true) }}
         </div>
           {{- end }}
         {{- end }}

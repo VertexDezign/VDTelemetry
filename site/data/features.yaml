@@ -1,7 +1,8 @@
 # The feature rows under the hero, text and screenshot alternating sides. `image` is a path under
 # screenshots/; the title doubles as the screenshot's alt text. A feature with `beside` shares its row
 # with that second feature, text over screenshot: the way to place a portrait screenshot, which on a
-# row of its own would leave a hole beside it.
+# row of its own would leave a hole beside it. Where a screenshot shows text in one language, `image` is
+# a map keyed by language like the texts.
 - image: tractor_withTrailers.png
   title:
     en: The machine you drive
@@ -41,3 +42,13 @@
     text:
       en: "Display mode turns a spare phone into a cluster: rpm, speed, cruise, gear and the warning lamps."
       de: "Der Anzeigemodus macht ein übriges Handy zum Kombiinstrument: Drehzahl, Geschwindigkeit, Tempomat, Gang und die Warnleuchten."
+
+- image:
+    en: desktop/connect_en.png
+    de: desktop/connect_de.png
+  title:
+    en: Connected with one scan
+    de: Mit einem Scan verbunden
+  text:
+    en: VDTerminal is a small app on your gaming PC. Scan its QR code with the tablet and the dashboard opens - then close the window, and it keeps running in the system tray.
+    de: VDTerminal ist ein kleines Programm auf deinem Spiele-PC. Scanne seinen QR-Code mit dem Tablet, und das Dashboard öffnet sich - danach schließt du das Fenster, und es läuft im Infobereich weiter.
