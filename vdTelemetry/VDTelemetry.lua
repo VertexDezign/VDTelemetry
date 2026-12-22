@@ -394,7 +394,9 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 --     and the pump's maximum, pressure against the relief pressure --, `ads.fuel` (litres an hour now
 --     and averaged, litres a hectare while working) and `ads.fanReversal`, the reversing-fan lamp.
 --     Additive.
-VDTelemetry.VERSION = 37
+-- 38: `workAreas[].unavailable` -- why an inactive area could not work even with the tool lowered and
+--     switched on: FOLDED, EMPTY or FILL_TYPE (issue #202). Absent otherwise. Additive.
+VDTelemetry.VERSION = 38
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"
 VDTelemetry.SETTINGS_XML_VERSION = 3
 -- Everything lives under modSettings/<modName>/: the settings XML at its root and the telemetry

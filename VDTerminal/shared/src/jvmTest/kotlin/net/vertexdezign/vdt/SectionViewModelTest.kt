@@ -61,7 +61,7 @@ class SectionViewModelTest {
         """
         "workAreas":[{"index":1,"type":"SPRAYER","active":true,"processing":true,"width":24,"unit":"m",
         "shape":[0.49414,0.5,0.50586,0.5,0.49414,0.50049]},
-        {"index":2,"type":"CULTIVATOR","active":false,"processing":false}]
+        {"index":2,"type":"CULTIVATOR","active":false,"processing":false,"unavailable":"FOLDED"}]
         """.trimIndent(),
       ).workAreas
 
@@ -77,6 +77,9 @@ class SectionViewModelTest {
     assertFalse(areas[1].active)
     assertTrue(areas[1].shape.isEmpty())
     assertNull(areas[1].width)
+
+    assertNull(areas[0].unavailable)
+    assertEquals("FOLDED", areas[1].unavailable)
   }
 
   @Test

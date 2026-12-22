@@ -174,6 +174,7 @@
 ---@field type string? SPRAYER | CULTIVATOR | COMBINE | ... (nil when the enum is unreachable)
 ---@field active boolean
 ---@field processing boolean
+---@field unavailable string? FOLDED | EMPTY | FILL_TYPE: lowering the tool would not make it work
 ---@field width number? how far the area reaches across the tool, not the length of any one edge
 ---@field unit string?
 ---@field shape number[]?

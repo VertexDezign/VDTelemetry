@@ -1359,7 +1359,8 @@ private fun splitDriven(p: List<Float>, spans: List<Float>): DrivenSplit {
  * finished patch. Areas that are off — raised, or their section switched off — are still drawn, dashed:
  * lining up for the next pass with every HUD element hidden wants to see where the tool *would* work
  * before it is lowered. The dash is what keeps a resting footprint from reading as coverage; it differs
- * from the working outline in shape, not just in strength.
+ * from the working outline in shape, not just in strength. An area that lowering would not bring to
+ * work — folded away, empty, or for another material — is not drawn at all; see [workFootprints].
  *
  * Not remembered on the vehicle: the whole point is that it moves every tick.
  */
@@ -1399,11 +1400,14 @@ private fun BoxScope.WorkOverlay(vehicle: Vehicle, projection: MapProjection) {
 }
 
 /**
- * Every work area of the rig that knows where it is, working or not, tractor and tools alike — minus the ones that only spread material behind the machine ([coversGround]), which are the
- * combine's straw areas and are not a picture of what it is cutting.
+ * Every work area of the rig that knows where it is, working or not, tractor and tools alike — minus
+ * the ones that only spread material behind the machine ([coversGround]), which are the combine's straw
+ * areas and are not a picture of what it is cutting, and the ones that could not work if the tool came
+ * down now ([WorkArea.unavailable]): a folded tool, an empty spreader, the lime fan of a spreader loaded
+ * with fertilizer.
  */
-private fun workFootprints(vehicle: Vehicle): List<WorkArea> =
-  vehicle.allWorkAreas().filter { it.coversGround && it.shape.size >= 6 }
+internal fun workFootprints(vehicle: Vehicle): List<WorkArea> =
+  vehicle.allWorkAreas().filter { it.coversGround && it.unavailable == null && it.shape.size >= 6 }
 
 /** The work area's parallelogram, from the three corners the engine describes it by. */
 private fun quadPath(shape: List<Float>): Path = Path().apply {
