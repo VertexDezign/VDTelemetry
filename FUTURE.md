@@ -636,8 +636,8 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 
 - **Seen in a game on one machine.** Six host captures are in (a tier 4 T670 mid-pass, with crop loss switched off in
   the mod's settings and on, tuned, clogging, slipping and jammed), and their figures agree with each other; the slip
-  and the jam raised their alerts, and the jam's held while the driver cleared it on foot. Still to see: the load bar
-  against the mod's own HUD, a tier 1 machine showing neither loss nor a clog building up, and the speed limit on a
+  and the jam raised their alerts, and the jam's held while the driver cleared it on foot. The engine load matches the
+  game's displays. Still to see: a tier 1 machine showing neither loss nor a clog building up, and the speed limit on a
   multiplayer client. And with CombineXP alone, that its figures still arrive: whether it is installed is now settled at
   map load instead of read off the machine.
 - **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
