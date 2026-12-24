@@ -96,7 +96,7 @@ object GermanDesktop : DesktopStrings {
   override val keepRunning = "Weiterlaufen"
   override val closeMessageNoWayBack =
     "Dieser Desktop zeigt kein Symbol im Infobereich, und VDTerminal konnte den Weg zurück zu einem " +
-      "geschlossenen Fenster nicht einrichten (das Protokoll sagt, warum). Das Schließen des Fensters " +
+      "geschlossenen Fenster nicht einrichten (das Protokoll sagt, warum). Das Schliessen des Fensters " +
       "beendet VDTerminal deshalb und trennt die Dashboards."
   override val cancel = "Fenster behalten"
   override val rememberChoice = "Auswahl merken (in den Einstellungen änderbar)"
@@ -145,7 +145,7 @@ object GermanDesktop : DesktopStrings {
   override val themeDark = "Dunkel"
   override val startMinimized = "Im Infobereich starten"
   override val startMinimizedHelp = "Der Server läuft; das Fenster bleibt zu, bis du es öffnest."
-  override val whenClosed = "Beim Schließen des Fensters"
+  override val whenClosed = "Beim Schliessen des Fensters"
   override val closeAsk = "Fragen"
   override val closeKeepRunning = "Weiterlaufen"
   override val closeQuit = "Beenden"

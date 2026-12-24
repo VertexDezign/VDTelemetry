@@ -15,7 +15,7 @@ internal object DeMissions : MissionsStrings {
   override val giveUp = "Aufgeben"
   override val accept = "Annehmen"
   override val withEquipment = "Mit Ausrüstung"
-  override val collect = "Abschließen"
+  override val collect = "Abschliessen"
   override val cannotManage = "Du darfst die Aufträge dieses Hofs nicht verwalten"
   override val limitReached = "Dieser Hof hat bereits die maximale Anzahl Aufträge"
 

@@ -632,6 +632,23 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 - **The two rain states are drawn but never seen.** Both captures are dry. The wording ("Rain coming" at the engine's
   early warning, "Rain — stopped" once it bites) is a guess at what reads best in a cab and wants one rainy harvest.
 
+## Realistic Harvesting (#219), what it left
+
+- **Seen in a game on one machine.** Six host captures are in (a tier 4 T670 mid-pass, with crop loss switched off in
+  the mod's settings and on, tuned, clogging, slipping and jammed), and their figures agree with each other; the slip
+  and the jam raised their alerts, and the jam's held while the driver cleared it on foot. The engine load matches the
+  game's displays. Still to see: a tier 1 machine showing neither loss nor a clog building up, and the speed limit on a
+  multiplayer client. And with CombineXP alone, that its figures still arrive: whether it is installed is now settled at
+  map load instead of read off the machine.
+- **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
+  shows moisture on every tier, and so does the export. Worth another look if a later version of the mod gates it.
+- **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
+- **Calibration from the terminal** (export v40, `HarvesterSettings.kt`, `HarvesterControl.lua`) works in a game on a
+  tier 4 combine. Still to see: the same from a multiplayer client, a lower tier, and a machine other than a grain
+  combine. Left out of the window's contents: its efficiency and predicted-loss cards (tier 3), which the mod
+  only works out while its window is open.
+- **The harvest history and the moisture map**, each a channel of its own.
+
 ## Loader tools (#169), what it left
 
 The tool's angle and height, the loader's cylinders, "set level" per tool model, and a loader screen in the ISOBUS
@@ -747,16 +764,19 @@ on a multiplayer client (2026-12-06), where the capture was taken; recaptured on
 The work aspects are still tested synthetically, because none of the committed captures contains a machine that has
 them. (The schema and selection aspects were in this list until #116 and #119 captured them.)
 
-- **A combine mid-pass captured on the HOST**, for the two server-only fields. The client half is committed:
+- **A combine mid-pass captured on the HOST**, for `combineXp.speedLimit`. The client half is committed:
   `examples/json/combine_combineXP.json` (a T670 in soybean) and `forageHarvester_combineXP.json` (a 9900i chopping
   silage maize into chaff, so the fruit type and the fill type differ), both taken on a dedicated server's client with
-  FS25_CombineXP installed — between them they pin `harvest`, `cutter`, `harvest.combineXp` and, by their absence,
-  the `isServer` gate on `cutter.load` and `combineXp.speedLimit`. What no committed file has is those two fields
-  *present*, which needs a singleplayer or host capture — and since #141 that is a visible gap rather than a
-  theoretical one: the combine screen's load bar falls back from the drum to the header where Combine XP is absent, and
-  on a client neither number exists, so the bar is simply not drawn. Mid-pass either way: CombineXP's measurement resets
-  to zero the
-  moment the drum stops being fed, so a headland capture shows nothing.
+  FS25_CombineXP installed — between them they pin `harvest`, `cutter`, `harvest.combineXp` and, by their absence, the
+  `isServer` gate on `cutter.load` and `combineXp.speedLimit`. `cutter.load` is *present* in the Realistic Harvesting
+  captures; `combineXp.speedLimit` is in no committed file, which needs a singleplayer or host capture with Combine XP —
+  and since #141 that is a visible gap rather than a theoretical one: the combine screen's load bar falls back from the
+  drum to the header where Combine XP is absent, and on a client neither number exists, so the bar is simply not drawn.
+  Mid-pass either way: CombineXP's measurement resets to zero the moment the drum stops being fed, so a headland capture
+  shows nothing.
+- **A harvester with FS25_RealisticHarvesting (#219)**: `examples/json/realisticHarvesting/` has a tier 4 combine
+  mid-pass on the host, with crop loss switched off and on, with its settings and profiles (v40), and with the feeder
+  clogging, slipping and jammed. Wanted: one mid-pass on a multiplayer client.
 - **Export v27's cab reads**, all inline JSON in `VdtModelTest.decodesTheV27CabReads` meanwhile: a tractor with a
   lowered three-point implement (for `hitch`, ideally mid-travel) pulling or carrying something strapped (for
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer

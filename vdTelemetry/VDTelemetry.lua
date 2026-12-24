@@ -123,6 +123,7 @@ local sourceFiles = {
   "src/integrations/MoreVehicleControls.lua",
   "src/integrations/AdvancedDamageSystem.lua",
   "src/integrations/CombineXP.lua",
+  "src/integrations/RealisticHarvesting.lua",
   "src/integrations/VehicleSpeedSync.lua",
   -- AutoDrive: the vehicle block (object stage) and the autoDrive.json destinations channel, which
   -- needs MapExporter's world-size helpers at collect time.
@@ -159,6 +160,9 @@ local sourceFiles = {
   -- The combine's straw toggle; asks aspects/Harvest.lua for the engine's own verdict on whether the
   -- toggle is allowed, so it is sourced after the aspects.
   "src/command/CombineControl.lua",
+  -- Realistic Harvesting's settings window: the parts, auto-tune, reset, the crop and the profiles,
+  -- through that mod's own methods; reads the integration sourced above.
+  "src/command/HarvesterControl.lua",
   -- A tool's work mode (a merger's delivery side, a mower's spread/swath); asks aspects/Work.lua for
   -- the engine's own verdict, as CombineControl does.
   "src/command/WorkModeControl.lua",
@@ -396,7 +400,15 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 --     Additive.
 -- 38: `workAreas[].unavailable` -- why an inactive area could not work even with the tool lowered and
 --     switched on: FOLDED, EMPTY or FILL_TYPE (issue #202). Absent otherwise. Additive.
-VDTelemetry.VERSION = 38
+-- 39: `harvest.realisticHarvesting` when FS25_RealisticHarvesting is installed (issue #219): load and
+--     its target, throughput, yield, the recommended speed, grain loss, moisture against its limit,
+--     weeds and how clogged the feeder is -- as far as the machine's electronics package shows them.
+--     `harvest.combineXp` is no longer written from the imitation of it that mod puts on a harvester,
+--     whose load was a hundred times too high. Additive.
+-- 40: `harvest.realisticHarvesting.calibration`, that mod's settings window (issue #219): each part's
+--     setting with its physical range and where the mod would set it, the diagnosis per section, the
+--     crop and the saved profiles. Written to by command/HarvesterControl.lua. Additive.
+VDTelemetry.VERSION = 40
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"
 VDTelemetry.SETTINGS_XML_VERSION = 3
 -- Everything lives under modSettings/<modName>/: the settings XML at its root and the telemetry
@@ -530,6 +542,9 @@ function VDTelemetry:loadMap(filename)
     for _, subDir in ipairs(VDT.ExportChannels.subDirs()) do
       createFolder(self.telemetryDir .. subDir)
     end
+
+    -- Which optional mods are here, settled once for the session (see integrations/registry.lua).
+    self.debugger:debug("Integrations: %s", table.concat(VDT.Integrations.resolve(), ", "))
 
     -- Serializer shared by every channel; reads prettyJson live so the settings toggle applies.
     self.encode = function(model)
