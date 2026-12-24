@@ -9,6 +9,9 @@ import net.vertexdezign.vdt.model.DriveDirection
 import net.vertexdezign.vdt.model.FillDisplayType
 import net.vertexdezign.vdt.model.FoldableState
 import net.vertexdezign.vdt.model.HarvesterClog
+import net.vertexdezign.vdt.model.HarvesterDiagnosis
+import net.vertexdezign.vdt.model.HarvesterProfile
+import net.vertexdezign.vdt.model.HarvesterSection
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.MixState
 import net.vertexdezign.vdt.model.MotorState
@@ -943,6 +946,31 @@ class VdtModelTest {
   }
 
   @Test
+  fun decodesTheHarvesterCalibration() {
+    // Mod version 40. Inline for what the capture (tuned, and with every sensor) does not have: a badly
+    // set section and a part without an ideal range.
+    val text =
+      """{"version":"40","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"calibration":{"crop":"Weizen",""" +
+        """"separation":{"text":"OPTIMAL","severity":0},"cleaning":{"text":"GEBLÄSE ZU HOCH","severity":2},""" +
+        """"parameters":[{"id":"rotor","name":"Rotordrehzahl","section":"SEPARATION","value":60,"min":200,""" +
+        """"max":1100,"step":10,"unit":"RPM","optimal":65,"tolerance":6},{"id":"fan","section":"CLEANING"}],""" +
+        """"profiles":[{"id":"1234_277","name":"Trocken","crop":"Weizen","active":true}]}}}}}"""
+    val data = VdtParser.parseJson(text)
+    assertJsonRoundTrips(data)
+    val calibration = assertNotNull(data.vehicle?.harvest?.realisticHarvesting?.calibration)
+    assertEquals("Weizen", calibration.crop)
+    assertEquals(HarvesterDiagnosis("GEBLÄSE ZU HOCH", 2), calibration.cleaning)
+    val (rotor, fan) = calibration.parameters
+    assertEquals(HarvesterSection.SEPARATION, rotor.section)
+    assertEquals(60.0, rotor.value)
+    assertEquals(1100.0, rotor.max)
+    assertEquals(65.0, rotor.optimal)
+    // A mechanical machine, or one that has not met a crop: no ideal range.
+    assertNull(fan.optimal)
+    assertEquals(listOf(HarvesterProfile("1234_277", "Trocken", "Weizen", active = true)), calibration.profiles)
+  }
+
+  @Test
   fun decodesTheRealisticHarvestingCaptures() {
     // A T670 with the tier 4 package mid-pass in winter wheat, on the host, held at the limiter's speed.
     val data = model("realisticHarvesting/combine_tier4_harvesting.json")
@@ -975,6 +1003,30 @@ class VdtModelTest {
     assertEquals(0.49, losing.loss)
     assertEquals(losing.targetLoad, losing.load)
     assertEquals(7.81, losing.speedLimit)
+
+    // Version 40, with the settings window's contents: the same machine on its ideal settings.
+    val tuned = model("realisticHarvesting/combine_tier4_calibration.json")
+    assertJsonRoundTrips(tuned)
+    val harvesting = assertNotNull(tuned.vehicle?.harvest?.realisticHarvesting)
+    // Measured as nothing, which is not the absence of a measurement.
+    assertEquals(0.0, harvesting.loss)
+    val calibration = assertNotNull(harvesting.calibration)
+    assertEquals("Winterweizen", calibration.crop)
+    assertEquals(HarvesterDiagnosis("OPTIMAL", 0), calibration.separation)
+    assertEquals(HarvesterDiagnosis("OPTIMAL", 0), calibration.cleaning)
+    assertEquals(listOf("fan", "rotor", "upperSieve", "lowerSieve", "feeder"), calibration.parameters.map { it.id })
+    assertEquals(
+      listOf("rotor", "feeder"),
+      calibration.parameters.filter { it.section == HarvesterSection.SEPARATION }.map { it.id },
+    )
+    val fan = calibration.parameters.first()
+    assertEquals("Gebläsedrehzahl", fan.name)
+    assertEquals(72.0, fan.value)
+    assertEquals(71.0, fan.optimal)
+    assertEquals(6.0, fan.tolerance)
+    assertEquals("RPM", fan.unit)
+    assertEquals(listOf(true, false, false), calibration.profiles.map { it.active })
+    assertEquals(HarvesterProfile("1", "BARLEY", "Sommergerste", active = false), calibration.profiles[1])
   }
 
   @Test

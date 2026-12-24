@@ -160,6 +160,9 @@ local sourceFiles = {
   -- The combine's straw toggle; asks aspects/Harvest.lua for the engine's own verdict on whether the
   -- toggle is allowed, so it is sourced after the aspects.
   "src/command/CombineControl.lua",
+  -- Realistic Harvesting's settings window: the parts, auto-tune, reset, the crop and the profiles,
+  -- through that mod's own methods; reads the integration sourced above.
+  "src/command/HarvesterControl.lua",
   -- A tool's work mode (a merger's delivery side, a mower's spread/swath); asks aspects/Work.lua for
   -- the engine's own verdict, as CombineControl does.
   "src/command/WorkModeControl.lua",
@@ -402,7 +405,10 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 --     weeds and how clogged the feeder is -- as far as the machine's electronics package shows them.
 --     `harvest.combineXp` is no longer written from the imitation of it that mod puts on a harvester,
 --     whose load was a hundred times too high. Additive.
-VDTelemetry.VERSION = 39
+-- 40: `harvest.realisticHarvesting.calibration`, that mod's settings window (issue #219): each part's
+--     setting with its physical range and where the mod would set it, the diagnosis per section, the
+--     crop and the saved profiles. Written to by command/HarvesterControl.lua. Additive.
+VDTelemetry.VERSION = 40
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"
 VDTelemetry.SETTINGS_XML_VERSION = 3
 -- Everything lives under modSettings/<modName>/: the settings XML at its root and the telemetry

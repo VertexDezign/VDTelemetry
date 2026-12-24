@@ -16,6 +16,7 @@ import net.vertexdezign.vdt.app.panels.IsoBusPanel
 import net.vertexdezign.vdt.app.panels.combineRigOf
 import net.vertexdezign.vdt.app.panels.rigMachines
 import net.vertexdezign.vdt.app.state.LocalVdtStore
+import net.vertexdezign.vdt.app.widgets.HarvesterSettingsWidget
 import net.vertexdezign.vdt.app.widgets.IsoBusWidget
 import net.vertexdezign.vdt.app.widgets.Widget
 import net.vertexdezign.vdt.model.ClogState
@@ -48,7 +49,7 @@ object IsoBusApp : VdtApp {
   override fun title(strings: Strings) = strings.apps.isobus
   override val icon: ImageVector = Icons.Filled.Memory
 
-  override val widgets: List<Widget> = listOf(IsoBusWidget)
+  override val widgets: List<Widget> = listOf(IsoBusWidget, HarvesterSettingsWidget)
 
   /** Realistic Harvesting's clogged feeder, at the two stages that stop the harvest. */
   override val alerts: List<AlertRule> =

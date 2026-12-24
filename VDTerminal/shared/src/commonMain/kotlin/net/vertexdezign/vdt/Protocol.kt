@@ -428,6 +428,45 @@ sealed interface ClientMessage {
   @SerialName("setSwath")
   data class SetSwath(val target: ControlTarget, val on: Boolean) : ClientMessage
 
+  // ---- Realistic Harvesting's settings window (issue #219). Each reaches the method the window's own
+  // button calls, which owns its multiplayer event; the mod asks the electronics tier again.
+
+  /**
+   * Set one part of the harvester at [target]: [parameter] is a [net.vertexdezign.vdt.model.HarvesterParameter.id],
+   * or [TARGET_ENGINE_LOAD], and [value] is on that model's `0..100` scale.
+   */
+  @Serializable
+  @SerialName("setHarvesterParameter")
+  data class SetHarvesterParameter(val target: ControlTarget, val parameter: String, val value: Int) : ClientMessage {
+    init {
+      require(value in 0..100) { "value must be 0..100, was $value" }
+    }
+
+    companion object {
+      /** The load the speed limiter steers for, in percent; the mod keeps it at 70 or more. */
+      const val TARGET_ENGINE_LOAD = "targetEngineLoad"
+    }
+  }
+
+  /** Auto-tune (tier 4), reset to neutral, or step the crop the harvester at [target] is set for. */
+  @Serializable
+  @SerialName("tuneHarvester")
+  data class TuneHarvester(val target: ControlTarget, val action: HarvesterAction) : ClientMessage
+
+  /** Set the harvester as a saved profile has it, its crop included. From tier 2. */
+  @Serializable
+  @SerialName("loadHarvesterProfile")
+  data class LoadHarvesterProfile(val target: ControlTarget, val profileId: String) : ClientMessage
+
+  /** Save the harvester's settings for its crop, over a profile of the same name and crop. From tier 2. */
+  @Serializable
+  @SerialName("saveHarvesterProfile")
+  data class SaveHarvesterProfile(val target: ControlTarget, val name: String) : ClientMessage
+
+  @Serializable
+  @SerialName("deleteHarvesterProfile")
+  data class DeleteHarvesterProfile(val profileId: String) : ClientMessage
+
   /**
    * Switch the [target] to work mode [mode] — 1-based, as [net.vertexdezign.vdt.model.WorkMode.current].
    *
@@ -1097,6 +1136,15 @@ data class TaskInput(
     require(month in 1..12) { "month must be 1..12, was $month" }
     require(n >= 1) { "n must be >= 1, was $n" }
   }
+}
+
+/** What a [ClientMessage.TuneHarvester] does. [token] is the wire vocabulary (`action=` in `commands.xml`). */
+@Serializable
+enum class HarvesterAction(val token: String) {
+  AUTO("auto"),
+  RESET("reset"),
+  NEXT_CROP("nextCrop"),
+  PREVIOUS_CROP("previousCrop"),
 }
 
 /** AutoDrive's two destination slots. [token] is the wire vocabulary (`slot=` in `commands.xml`). */

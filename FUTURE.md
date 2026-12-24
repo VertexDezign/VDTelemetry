@@ -634,16 +634,19 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 
 ## Realistic Harvesting (#219), what it left
 
-- **Barely seen in a game.** Two host captures are in (a tier 4 T670 mid-pass, with crop loss switched off in the mod's
-  settings and on), and their figures agree with each other. Still to see: the load bar against the mod's own HUD, a
-  tier 1 machine showing neither loss nor a clog building up, a slip and a jam raising their alerts, the jam alert
-  holding while the driver clears it on foot, and the speed limit on a multiplayer client. And with CombineXP alone,
-  that its figures still arrive: whether it is installed is now settled at map load instead of read off the machine.
+- **Barely seen in a game.** Three host captures are in (a tier 4 T670 mid-pass, with crop loss switched off in the mod's
+  settings and on, and tuned), and their figures agree with each other. Still to see: the load bar against the mod's own
+  HUD, a tier 1 machine showing neither loss nor a clog building up, a slip and a jam raising their alerts, the jam
+  alert holding while the driver clears it on foot, and the speed limit on a multiplayer client. And with CombineXP
+  alone, that its figures still arrive: whether it is installed is now settled at map load instead of read off the
+  machine.
 - **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
   shows moisture on every tier, and so does the export. Worth another look if a later version of the mod gates it.
 - **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
-- **Calibration from the terminal**: rotor, concave, fan, sieves and the target load. The mod has an event for it
-  (`RHM_CombineSettingsEvent`); its server-side path has not been read through yet.
+- **Calibration from the terminal** (export v40, `HarvesterSettings.kt`, `HarvesterControl.lua`) works in a game on a
+  tier 4 combine. Still to see: the same from a multiplayer client, a lower tier, and a machine other than a grain
+  combine. Left out of the window's contents: its efficiency and predicted-loss cards (tier 3), which the mod
+  only works out while its window is open.
 - **The harvest history and the moisture map**, each a channel of its own.
 
 ## Loader tools (#169), what it left
@@ -772,7 +775,7 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   Mid-pass either way: CombineXP's measurement resets to zero the moment the drum stops being fed, so a headland capture
   shows nothing.
 - **A harvester with FS25_RealisticHarvesting (#219)**: `examples/json/realisticHarvesting/` has a tier 4 combine
-  mid-pass on the host, with crop loss switched off and on. Wanted: one with the feeder clogged, and one mid-pass on a
+  mid-pass on the host, with crop loss switched off and on, and with its settings and profiles (v40). Wanted: one with the feeder clogged, and one mid-pass on a
   multiplayer client; `VdtModelTest.decodesRealisticHarvesting` has the clog inline meanwhile.
 - **Export v27's cab reads**, all inline JSON in `VdtModelTest.decodesTheV27CabReads` meanwhile: a tractor with a
   lowered three-point implement (for `hitch`, ideally mid-travel) pulling or carrying something strapped (for

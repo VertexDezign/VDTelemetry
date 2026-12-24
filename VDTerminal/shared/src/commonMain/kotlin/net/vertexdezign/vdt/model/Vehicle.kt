@@ -866,6 +866,68 @@ data class RealisticHarvesting(
   val weeds: Double? = null,
   /** Null while there is nothing the driver would see of one. */
   val clog: HarvesterClog? = null,
+  /** The mod's settings window (Shift+K). Mod version 40. */
+  val calibration: HarvesterCalibration? = null,
+)
+
+/**
+ * What the parts of a harvester are set to, and where Realistic Harvesting would set them. Written to by
+ * [net.vertexdezign.vdt.ClientMessage.SetHarvesterParameter] and the harvester commands beside it.
+ */
+@Serializable
+data class HarvesterCalibration(
+  /** The crop the machine is set for, localized. Null until it has met one. */
+  val crop: String? = null,
+  /** The parts this kind of machine has: five on a combine, three on the others. */
+  val parameters: List<HarvesterParameter> = emptyList(),
+  val separation: HarvesterDiagnosis? = null,
+  val cleaning: HarvesterDiagnosis? = null,
+  /** The player's saved profiles, for every crop. */
+  val profiles: List<HarvesterProfile> = emptyList(),
+)
+
+/** One adjustable part. [value], [optimal] and [tolerance] are `0..100`, which [min]..[max] is the physical span of. */
+@Serializable
+data class HarvesterParameter(
+  /** What [net.vertexdezign.vdt.ClientMessage.SetHarvesterParameter] takes. */
+  val id: String = "",
+  /** Localized by the mod. */
+  val name: String = "",
+  val section: HarvesterSection? = null,
+  val value: Double = 0.0,
+  /** The physical setting at 0. Null on a part the mod gives no unit. */
+  val min: Double? = null,
+  /** The physical setting at 100. */
+  val max: Double? = null,
+  /** The physical step of one press in the mod's window. */
+  val step: Double? = null,
+  val unit: String? = null,
+  /** From tier 2, once there is a [HarvesterCalibration.crop]. It moves with the moisture, yield and weeds. */
+  val optimal: Double? = null,
+  /** How far from [optimal] still costs nothing. */
+  val tolerance: Double? = null,
+)
+
+@Serializable
+enum class HarvesterSection { SEPARATION, CLEANING }
+
+/** What the mod makes of a section's settings, in words. Every tier has it. */
+@Serializable
+data class HarvesterDiagnosis(
+  /** Localized by the mod. */
+  val text: String = "",
+  /** 0 fine, 1 slightly off, 2 badly off. */
+  val severity: Int = 0,
+)
+
+@Serializable
+data class HarvesterProfile(
+  val id: String = "",
+  val name: String = "",
+  /** Localized. */
+  val crop: String? = null,
+  /** The machine is set to this profile right now. */
+  val active: Boolean = false,
 )
 
 /** How far the feeder has clogged. A jam has stopped the machine, and it stays stopped until it is cleared. */

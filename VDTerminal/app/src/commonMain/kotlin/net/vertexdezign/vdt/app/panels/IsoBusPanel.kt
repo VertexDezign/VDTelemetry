@@ -78,6 +78,7 @@ import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
 import net.vertexdezign.vdt.app.components.FillUnitsDisplay
 import net.vertexdezign.vdt.app.components.Panel
+import net.vertexdezign.vdt.app.components.ToolButton
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Numbers
 import net.vertexdezign.vdt.app.i18n.Strings
@@ -504,6 +505,11 @@ fun IsoBusPanel(
     else -> null
   }
 
+  // Realistic Harvesting's settings take the readouts' place rather than a dialog over them: the
+  // diagram and the header's controls stay, so the machine can still be raised while it is being set.
+  val calibration = combine?.harvest?.realisticHarvesting?.takeIf { mixer == null && it.calibration != null }
+  var showSettings by remember { mutableStateOf(false) }
+
   BoxWithConstraints(modifier) {
     // Narrow, the machine's name and the mix state cannot both sit in the header without one running
     // over the other. The state is the thing you glance at, so it moves into the body's status strip
@@ -527,6 +533,14 @@ fun IsoBusPanel(
             loader != null -> LoaderStateChip(loader)
             else -> Unit
           }
+        }
+        if (calibration != null) {
+          ToolButton(
+            Icons.Filled.Tune,
+            LocalStrings.current.harvester.title,
+            onClick = { showSettings = !showSettings },
+            active = showSettings,
+          )
         }
       },
     ) {
@@ -593,6 +607,8 @@ fun IsoBusPanel(
 
           if (mixer != null) {
             MixerSection(machine, mixer, showStateInBody = bareHeader, modifier = Modifier.weight(1f).fillMaxWidth())
+          } else if (calibration != null && showSettings) {
+            HarvesterSettings(calibration, combineTarget, onCommand, Modifier.weight(1f).fillMaxWidth())
           } else if (combine != null) {
             CombineSection(
               rig = combine,
