@@ -70,6 +70,7 @@
 ---@field active boolean the machine is set to this profile right now
 
 ---@class HarvesterCalibrationModel
+---@field machine number? network object id (NetworkUtil.getObjectId), so two of the same make stay apart
 ---@field crop string? the crop the machine is set for, localized; absent until it has met one
 ---@field parameters HarvesterParameterModel[]
 ---@field separation HarvesterDiagnosisModel?
@@ -253,6 +254,9 @@ local function collectCalibration(object, spec, memory, tier)
 
   ---@type HarvesterCalibrationModel
   local result = { parameters = {} }
+  -- What the terminal tells two harvesters of the same make apart by; pcall as the fleet channel does.
+  local okId, machine = pcall(NetworkUtil.getObjectId, object)
+  result.machine = okId and machine or nil
   for _, id in ipairs(database:getParamsForMachineType(machineType)) do
     local value = number(memory.currentSettings[id])
     if value ~= nil then
@@ -342,11 +346,9 @@ function VDT.RealisticHarvesting.contributeObject(object, model)
       result.calibration = calibration
     elseif not VDT.RealisticHarvesting.calibrationFailed then
       VDT.RealisticHarvesting.calibrationFailed = true
-      if VDTelemetry ~= nil and VDTelemetry.debugger ~= nil then
-        VDTelemetry.debugger:warn(
-          "RealisticHarvesting: no calibration, the mod may have changed: %s",
-          tostring(calibration)
-        )
+      local debugger = g_vdTelemetry ~= nil and g_vdTelemetry.debugger or nil
+      if debugger ~= nil then
+        debugger:warn("RealisticHarvesting: no calibration, the mod may have changed: %s", tostring(calibration))
       end
     end
   end

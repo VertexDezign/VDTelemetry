@@ -950,7 +950,8 @@ class VdtModelTest {
   fun decodesTheHarvesterCalibration() {
     // Mod version 40. Inline for what the captures (tier 4) do not have: a part without an ideal range.
     val text =
-      """{"version":"40","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"calibration":{"crop":"Weizen",""" +
+      """{"version":"40","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"calibration":{""" +
+        """"machine":4711,"crop":"Weizen",""" +
         """"separation":{"text":"OPTIMAL","severity":0},"cleaning":{"text":"GEBLÄSE ZU HOCH","severity":2},""" +
         """"parameters":[{"id":"rotor","name":"Rotordrehzahl","section":"SEPARATION","value":60,"min":200,""" +
         """"max":1100,"step":10,"unit":"RPM","optimal":65,"tolerance":6},{"id":"fan","section":"CLEANING"}],""" +
@@ -958,6 +959,7 @@ class VdtModelTest {
     val data = VdtParser.parseJson(text)
     assertJsonRoundTrips(data)
     val calibration = assertNotNull(data.vehicle?.harvest?.realisticHarvesting?.calibration)
+    assertEquals(4711, calibration.machine)
     assertEquals("Weizen", calibration.crop)
     assertEquals(HarvesterDiagnosis("GEBLÄSE ZU HOCH", 2), calibration.cleaning)
     val (rotor, fan) = calibration.parameters

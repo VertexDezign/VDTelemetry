@@ -77,6 +77,11 @@ describe("Harvester settings", function()
         return math.floor(v * mult + 0.5) / mult
       end,
     })
+    rawset(_G, "NetworkUtil", {
+      getObjectId = function()
+        return 4711
+      end,
+    })
     rawset(_G, MOD, {
       g_i18n = {
         hasText = function(_, key)
@@ -132,6 +137,8 @@ describe("Harvester settings", function()
 
   after_each(function()
     rawset(_G, MOD, nil)
+    rawset(_G, "NetworkUtil", nil)
+    rawset(_G, "g_vdTelemetry", nil)
     VDT.RealisticHarvesting.modName = nil
   end)
 
@@ -182,12 +189,32 @@ describe("Harvester settings", function()
       assert.is_nil(calibration(harvester(4)).profiles)
     end)
 
-    it("loses the settings and not the readouts when the mod has changed", function()
+    it("names the machine, and does without where the game cannot", function()
+      assert.are.equal(4711, calibration(harvester(4)).machine)
+      rawset(_G, "NetworkUtil", {
+        getObjectId = function()
+          error("not registered")
+        end,
+      })
+      assert.is_nil(calibration(harvester(4)).machine)
+    end)
+
+    it("loses the settings and not the readouts when the mod has changed, and says so once", function()
+      local warnings = 0
+      rawset(_G, "g_vdTelemetry", {
+        debugger = {
+          warn = function()
+            warnings = warnings + 1
+          end,
+        },
+      })
       _G[MOD].RHM_CombineSettingsDatabase.getParamLabel = nil
       local model = { harvest = {} }
       VDT.RealisticHarvesting.contributeObject(harvester(4), model)
       assert.is_nil(model.harvest.realisticHarvesting.calibration)
       assert.are.equal(0.8, model.harvest.realisticHarvesting.load)
+      VDT.RealisticHarvesting.contributeObject(harvester(4), model)
+      assert.are.equal(1, warnings)
     end)
   end)
 

@@ -876,6 +876,8 @@ data class RealisticHarvesting(
  */
 @Serializable
 data class HarvesterCalibration(
+  /** Network object id: tells two harvesters of the same make apart. Stable for a session, not across saves. */
+  val machine: Int? = null,
   /** The crop the machine is set for, localized. Null until it has met one. */
   val crop: String? = null,
   /** The parts this kind of machine has: five on a combine, three on the others. */

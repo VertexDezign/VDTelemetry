@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -253,56 +254,59 @@ internal fun HarvesterSettings(
   val s = LocalStrings.current.harvester
   val tier = harvesting.tier ?: 1
   var profilesOpen by remember { mutableStateOf(false) }
-  var confirmReset by remember { mutableStateOf(false) }
-  var deleting by remember { mutableStateOf<HarvesterProfile?>(null) }
+  // Per machine: an edit in flight or a question left open must not land on the next harvester.
+  key(calibration.machine) {
+    var confirmReset by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<HarvesterProfile?>(null) }
 
-  Box(modifier) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ViewTab(s.settings, active = !profilesOpen, onClick = { profilesOpen = false })
-        ViewTab(s.profiles, active = profilesOpen, onClick = { profilesOpen = true })
-      }
-      if (target == null) Hint(s.selectHarvester)
-      Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        if (profilesOpen) {
-          Profiles(calibration, tier, target, onCommand, onDelete = { deleting = it })
-        } else {
-          CropRow(calibration, tier, target, onCommand, onReset = { confirmReset = true })
-          Parts(s.separation, calibration, HarvesterSection.SEPARATION, calibration.separation, target, onCommand)
-          Parts(s.cleaning, calibration, HarvesterSection.CLEANING, calibration.cleaning, target, onCommand)
-          harvesting.targetLoad?.let { load ->
-            SectionTitle(s.performance, null)
-            TargetLoad((load * 100).roundToInt(), target, onCommand)
+    Box(modifier) {
+      Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          ViewTab(s.settings, active = !profilesOpen, onClick = { profilesOpen = false })
+          ViewTab(s.profiles, active = profilesOpen, onClick = { profilesOpen = true })
+        }
+        if (target == null) Hint(s.selectHarvester)
+        Column(
+          Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          if (profilesOpen) {
+            Profiles(calibration, tier, target, onCommand, onDelete = { deleting = it })
+          } else {
+            CropRow(calibration, tier, target, onCommand, onReset = { confirmReset = true })
+            Parts(s.separation, calibration, HarvesterSection.SEPARATION, calibration.separation, target, onCommand)
+            Parts(s.cleaning, calibration, HarvesterSection.CLEANING, calibration.cleaning, target, onCommand)
+            harvesting.targetLoad?.let { load ->
+              SectionTitle(s.performance, null)
+              TargetLoad((load * 100).roundToInt(), target, onCommand)
+            }
           }
         }
       }
-    }
-    if (confirmReset) {
-      ConfirmDialog(
-        title = s.resetTitle,
-        message = s.resetMessage,
-        confirmLabel = s.reset,
-        onConfirm = {
-          confirmReset = false
-          target?.let { onCommand(ClientMessage.TuneHarvester(it, HarvesterAction.RESET)) }
-        },
-        onDismiss = { confirmReset = false },
-      )
-    }
-    deleting?.let { profile ->
-      ConfirmDialog(
-        title = s.deleteTitle,
-        message = s.deleteMessage(profile.name),
-        confirmLabel = s.deleteConfirm,
-        onConfirm = {
-          deleting = null
-          onCommand(ClientMessage.DeleteHarvesterProfile(profile.id))
-        },
-        onDismiss = { deleting = null },
-      )
+      if (confirmReset) {
+        ConfirmDialog(
+          title = s.resetTitle,
+          message = s.resetMessage,
+          confirmLabel = s.reset,
+          onConfirm = {
+            confirmReset = false
+            target?.let { onCommand(ClientMessage.TuneHarvester(it, HarvesterAction.RESET)) }
+          },
+          onDismiss = { confirmReset = false },
+        )
+      }
+      deleting?.let { profile ->
+        ConfirmDialog(
+          title = s.deleteTitle,
+          message = s.deleteMessage(profile.name),
+          confirmLabel = s.deleteConfirm,
+          onConfirm = {
+            deleting = null
+            onCommand(ClientMessage.DeleteHarvesterProfile(profile.id))
+          },
+          onDismiss = { deleting = null },
+        )
+      }
     }
   }
 }
@@ -477,6 +481,9 @@ private fun SettingRow(
   var sent by remember(key) { mutableStateOf<Int?>(null) }
   LaunchedEffect(sent, value) {
     if (sent == value) sent = null
+  }
+  // Apart from the above, so a value on its way to what was sent does not extend the wait.
+  LaunchedEffect(sent) {
     if (sent != null) {
       delay(ECHO_MS)
       sent = null
