@@ -910,7 +910,7 @@ class VdtModelTest {
 
   @Test
   fun decodesRealisticHarvesting() {
-    // Mod version 39. Inline until a capture with the mod installed exists (see FUTURE.md).
+    // Mod version 39. Inline for what the captures below do not show: a clog, damp grain, a lower tier.
     val text =
       """{"version":"39","vehicle":{"harvest":{"filling":true,"realisticHarvesting":{"tier":2,"load":1.04,""" +
         """"targetLoad":0.9,"throughput":43.8,"yield":8.2,"speedLimit":6.4,"loss":1.26,"moisture":16.2,""" +
@@ -940,6 +940,41 @@ class VdtModelTest {
         """{"vehicle":{"harvest":{"realisticHarvesting":{"clog":{"state":"MELTED","level":5.0,"cause":"GREMLINS"}}}}}""",
       ).vehicle?.harvest?.realisticHarvesting?.clog
     assertEquals(HarvesterClog(level = 5.0), ahead)
+  }
+
+  @Test
+  fun decodesTheRealisticHarvestingCaptures() {
+    // A T670 with the tier 4 package mid-pass in winter wheat, on the host, held at the limiter's speed.
+    val data = model("realisticHarvesting/combine_tier4_harvesting.json")
+    assertJsonRoundTrips(data)
+    val vehicle = assertNotNull(data.vehicle)
+    val harvest = assertNotNull(vehicle.harvest)
+    assertNull(harvest.combineXp)
+    val rh = assertNotNull(harvest.realisticHarvesting)
+    assertEquals(4, rh.tier)
+    assertEquals(0.86, rh.load)
+    assertEquals(0.9, rh.targetLoad)
+    assertEquals(41.03, rh.throughput)
+    assertEquals(6.17, rh.yield)
+    assertEquals(6.99, rh.speedLimit)
+    assertEquals(12.58, rh.moisture)
+    assertEquals(14.5, rh.moistureLimit)
+    assertEquals("GRAIN", rh.moistureMode)
+    assertEquals(false, rh.highMoisture)
+    assertEquals(10.59, rh.weeds)
+    // Crop loss was switched off in the mod's settings: absent even with the sensors for it, not zero.
+    assertNull(rh.loss)
+    assertNull(rh.clog)
+    // Server-only, so only a host capture has it.
+    assertEquals(0.93, vehicle.implement.single().cutter?.load)
+
+    // The same machine a minute later with crop loss switched on, right at its target load.
+    val withLoss = model("realisticHarvesting/combine_tier4_lossEnabled.json")
+    assertJsonRoundTrips(withLoss)
+    val losing = assertNotNull(withLoss.vehicle?.harvest?.realisticHarvesting)
+    assertEquals(0.49, losing.loss)
+    assertEquals(losing.targetLoad, losing.load)
+    assertEquals(7.81, losing.speedLimit)
   }
 
   @Test
