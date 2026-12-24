@@ -22,10 +22,10 @@
 - image: onFoot_page.png
   title:
     en: On foot, too
-    de: Auch zu Fuß
+    de: Auch zu Fuss
   text:
     en: "Out of the vehicle, the farm takes over: tasks, crop rotation and the map at a glance."
-    de: "Außerhalb des Fahrzeugs übernimmt der Hof: Aufgaben, Fruchtfolge und die Karte auf einen Blick."
+    de: "Ausserhalb des Fahrzeugs übernimmt der Hof: Aufgaben, Fruchtfolge und die Karte auf einen Blick."
 
 - image: pageEdit.png
   title:
@@ -51,4 +51,4 @@
     de: Mit einem Scan verbunden
   text:
     en: VDTerminal is a small app on your gaming PC. Scan its QR code with the tablet and the dashboard opens - then close the window, and it keeps running in the system tray.
-    de: VDTerminal ist ein kleines Programm auf deinem Spiele-PC. Scanne seinen QR-Code mit dem Tablet, und das Dashboard öffnet sich - danach schließt du das Fenster, und es läuft im Infobereich weiter.
+    de: VDTerminal ist ein kleines Programm auf deinem Spiele-PC. Scanne seinen QR-Code mit dem Tablet, und das Dashboard öffnet sich - danach schliesst du das Fenster, und es läuft im Infobereich weiter.

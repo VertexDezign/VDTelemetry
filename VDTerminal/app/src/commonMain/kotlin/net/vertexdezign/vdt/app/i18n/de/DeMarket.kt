@@ -18,7 +18,7 @@ internal object DeMarket : MarketStrings {
   override val placeSilo = "Silo"
   override val placeStore = "Objektlager"
   override val placeBunker = "Fahrsilo"
-  override val placeOutside = "Draußen"
+  override val placeOutside = "Draussen"
   override val placeProduction = "Produktion"
   override val placePen = "Stall"
   override val noteStillFilling = "wird befüllt"
@@ -37,7 +37,7 @@ internal object DeMarket : MarketStrings {
   override val categoryCrops = "Feldfrüchte"
   override val categoryProducts = "Produkte"
   override val categoryNoBuyer = "Kein Käufer"
-  override val categoryDemand = "Große Nachfrage"
+  override val categoryDemand = "Grosse Nachfrage"
   override val categoryFermenting = "Gärend"
   override val categorySoldHere = "Hier verkauft"
   override val categoryBoughtHere = "Hier gekauft"
@@ -67,7 +67,7 @@ internal object DeMarket : MarketStrings {
   override fun bestOffer(price: String, station: String, trend: String): String =
     "Bestes Angebot $price pro 1000 l bei $station ($trend)"
   override fun greatDemand(premium: String, hoursLeft: Int?): String =
-    " · große Nachfrage" + (if (premium.isEmpty()) "" else " ×$premium") + (hoursLeft?.let { ", noch $it h" } ?: "")
+    " · grosse Nachfrage" + (if (premium.isEmpty()) "" else " ×$premium") + (hoursLeft?.let { ", noch $it h" } ?: "")
   override fun worth(value: String): String = ", Wert $value"
   override fun projection(month: String, gain: String, station: String, price: String, value: String): String =
     "Bester Monat $month: die Kurve liegt dann $gain% über heute, was bei $station $price pro 1000 l ergibt, Wert $value"

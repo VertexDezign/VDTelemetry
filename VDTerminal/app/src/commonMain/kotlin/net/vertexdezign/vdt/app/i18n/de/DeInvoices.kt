@@ -86,6 +86,6 @@ internal object DeInvoices : InvoicesStrings {
   override val percentOff = "% Rabatt"
   override val noteHint = "Notiz (optional)"
   override val addALine = "Posten hinzufügen"
-  override val close = "Schließen"
+  override val close = "Schliessen"
   override val inGameOnly = "nur im Spiel — überträgt Waren"
 }
