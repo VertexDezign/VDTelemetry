@@ -913,7 +913,8 @@ class VdtModelTest {
 
   @Test
   fun decodesRealisticHarvesting() {
-    // Mod version 39. Inline for what the captures below do not show: a clog, damp grain, a lower tier.
+    // Mod version 39. Inline for what the captures below do not show: damp grain, a lower tier, another
+    // cause of a clog than the settings.
     val text =
       """{"version":"39","vehicle":{"harvest":{"filling":true,"realisticHarvesting":{"tier":2,"load":1.04,""" +
         """"targetLoad":0.9,"throughput":43.8,"yield":8.2,"speedLimit":6.4,"loss":1.26,"moisture":16.2,""" +
@@ -947,8 +948,7 @@ class VdtModelTest {
 
   @Test
   fun decodesTheHarvesterCalibration() {
-    // Mod version 40. Inline for what the capture (tuned, and with every sensor) does not have: a badly
-    // set section and a part without an ideal range.
+    // Mod version 40. Inline for what the captures (tier 4) do not have: a part without an ideal range.
     val text =
       """{"version":"40","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"calibration":{"crop":"Weizen",""" +
         """"separation":{"text":"OPTIMAL","severity":0},"cleaning":{"text":"GEBLÄSE ZU HOCH","severity":2},""" +
@@ -1027,6 +1027,40 @@ class VdtModelTest {
     assertEquals("RPM", fan.unit)
     assertEquals(listOf(true, false, false), calibration.profiles.map { it.active })
     assertEquals(HarvesterProfile("1", "BARLEY", "Sommergerste", active = false), calibration.profiles[1])
+  }
+
+  @Test
+  fun decodesTheRealisticHarvestingClogCaptures() {
+    // The same combine with every part turned down to nothing, which is what clogs it.
+    val building = model("realisticHarvesting/combine_tier4_clogging.json")
+    assertJsonRoundTrips(building)
+    val clogging = assertNotNull(building.vehicle?.harvest?.realisticHarvesting)
+    assertEquals(HarvesterClog(ClogState.BUILDING, 31.82, ClogCause.SETTINGS), clogging.clog)
+    assertEquals(18.44, clogging.loss)
+    val calibration = assertNotNull(clogging.calibration)
+    assertEquals(List(5) { 0.0 }, calibration.parameters.map { it.value })
+    assertEquals(HarvesterDiagnosis("UNTERDRUSCH / VERSTOPFUNG", 2), calibration.separation)
+    assertEquals(HarvesterDiagnosis("GEBLÄSE ZU NIEDRIG / SPREUDECKE", 2), calibration.cleaning)
+    assertTrue(calibration.profiles.none { it.active })
+
+    // Further on the clutch slips, and the machine still drives and threshes.
+    val slipping = model("realisticHarvesting/combine_tier4_slipping.json")
+    assertJsonRoundTrips(slipping)
+    assertEquals(true, slipping.vehicle?.harvest?.filling)
+    assertEquals(
+      HarvesterClog(ClogState.SLIPPING, 77.95, ClogCause.SETTINGS),
+      slipping.vehicle?.harvest?.realisticHarvesting?.clog,
+    )
+
+    // Jammed, the machine switches itself off: the clog stays, and nothing flows.
+    val stopped = model("realisticHarvesting/combine_tier4_jammed.json")
+    assertJsonRoundTrips(stopped)
+    val harvest = assertNotNull(stopped.vehicle?.harvest)
+    assertEquals(false, harvest.filling)
+    val jammed = assertNotNull(harvest.realisticHarvesting)
+    assertEquals(HarvesterClog(ClogState.JAMMED, 100.0, ClogCause.SETTINGS), jammed.clog)
+    assertEquals(0.0, jammed.throughput)
+    assertEquals(0.0, jammed.load)
   }
 
   @Test

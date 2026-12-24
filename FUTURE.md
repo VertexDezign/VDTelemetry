@@ -634,12 +634,12 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 
 ## Realistic Harvesting (#219), what it left
 
-- **Barely seen in a game.** Three host captures are in (a tier 4 T670 mid-pass, with crop loss switched off in the mod's
-  settings and on, and tuned), and their figures agree with each other. Still to see: the load bar against the mod's own
-  HUD, a tier 1 machine showing neither loss nor a clog building up, a slip and a jam raising their alerts, the jam
-  alert holding while the driver clears it on foot, and the speed limit on a multiplayer client. And with CombineXP
-  alone, that its figures still arrive: whether it is installed is now settled at map load instead of read off the
-  machine.
+- **Seen in a game on one machine.** Six host captures are in (a tier 4 T670 mid-pass, with crop loss switched off in
+  the mod's settings and on, tuned, clogging, slipping and jammed), and their figures agree with each other; the slip
+  and the jam raised their alerts, and the jam's held while the driver cleared it on foot. Still to see: the load bar
+  against the mod's own HUD, a tier 1 machine showing neither loss nor a clog building up, and the speed limit on a
+  multiplayer client. And with CombineXP alone, that its figures still arrive: whether it is installed is now settled at
+  map load instead of read off the machine.
 - **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
   shows moisture on every tier, and so does the export. Worth another look if a later version of the mod gates it.
 - **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
@@ -775,8 +775,8 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   Mid-pass either way: CombineXP's measurement resets to zero the moment the drum stops being fed, so a headland capture
   shows nothing.
 - **A harvester with FS25_RealisticHarvesting (#219)**: `examples/json/realisticHarvesting/` has a tier 4 combine
-  mid-pass on the host, with crop loss switched off and on, and with its settings and profiles (v40). Wanted: one with the feeder clogged, and one mid-pass on a
-  multiplayer client; `VdtModelTest.decodesRealisticHarvesting` has the clog inline meanwhile.
+  mid-pass on the host, with crop loss switched off and on, with its settings and profiles (v40), and with the feeder
+  clogging, slipping and jammed. Wanted: one mid-pass on a multiplayer client.
 - **Export v27's cab reads**, all inline JSON in `VdtModelTest.decodesTheV27CabReads` meanwhile: a tractor with a
   lowered three-point implement (for `hitch`, ideally mid-travel) pulling or carrying something strapped (for
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer
