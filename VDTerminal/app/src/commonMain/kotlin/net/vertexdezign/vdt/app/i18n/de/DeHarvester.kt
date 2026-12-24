@@ -4,6 +4,7 @@ import net.vertexdezign.vdt.app.i18n.HarvesterStrings
 
 internal object DeHarvester : HarvesterStrings {
   override val title = "Drescher-Einstellungen"
+  override val close = "Schliessen"
   override val settings = "Einstellungen"
   override val profiles = "Profile"
   override val notInVehicle = "Nicht in einem Fahrzeug"

@@ -505,10 +505,17 @@ fun IsoBusPanel(
     else -> null
   }
 
-  // Realistic Harvesting's settings take the readouts' place rather than a dialog over them: the
-  // diagram and the header's controls stay, so the machine can still be raised while it is being set.
+  // Realistic Harvesting's settings open over the whole screen rather than in this tile, which on a
+  // tablet shared with the map has no room for six sliders.
   val calibration = combine?.harvest?.realisticHarvesting?.takeIf { mixer == null && it.calibration != null }
   var showSettings by remember { mutableStateOf(false) }
+  // Getting out closes them for good: they must not spring open over the map on getting back in.
+  LaunchedEffect(calibration == null) {
+    if (calibration == null) showSettings = false
+  }
+  if (calibration != null && showSettings) {
+    HarvesterSettingsDialog(calibration, combineTarget, onCommand, onDismiss = { showSettings = false })
+  }
 
   BoxWithConstraints(modifier) {
     // Narrow, the machine's name and the mix state cannot both sit in the header without one running
@@ -538,8 +545,7 @@ fun IsoBusPanel(
           ToolButton(
             Icons.Filled.Tune,
             LocalStrings.current.harvester.title,
-            onClick = { showSettings = !showSettings },
-            active = showSettings,
+            onClick = { showSettings = true },
           )
         }
       },
@@ -607,8 +613,6 @@ fun IsoBusPanel(
 
           if (mixer != null) {
             MixerSection(machine, mixer, showStateInBody = bareHeader, modifier = Modifier.weight(1f).fillMaxWidth())
-          } else if (calibration != null && showSettings) {
-            HarvesterSettings(calibration, combineTarget, onCommand, Modifier.weight(1f).fillMaxWidth())
           } else if (combine != null) {
             CombineSection(
               rig = combine,

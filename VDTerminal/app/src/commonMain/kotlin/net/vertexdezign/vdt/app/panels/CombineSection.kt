@@ -529,7 +529,7 @@ private fun WeedsChip(harvest: Harvest?) {
 
 /** The feeder clogging, first in the row because at its end the machine stands still. */
 @Composable
-private fun ClogChip(clog: HarvesterClog?) {
+internal fun ClogChip(clog: HarvesterClog?) {
   val label = clog?.let { clogLabel(LocalStrings.current, it) } ?: return
   val tint = if (clog.state == ClogState.JAMMED && !clog.reversing) VdtColors.Red else VdtColors.Amber
   Chip(Icons.Filled.Warning, label, tint)

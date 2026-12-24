@@ -1,6 +1,7 @@
 package net.vertexdezign.vdt.app.panels
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,6 +24,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
@@ -51,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
@@ -90,6 +97,10 @@ private const val LOAD_STEP = 5
 
 private val TRACK_HEIGHT = 8.dp
 private val SLIDER_HEIGHT = 36.dp
+
+/** The dialog at its largest: every part of a combine without scrolling, and sliders still in one hand's reach. */
+private val DIALOG_WIDTH = 640.dp
+private val DIALOG_HEIGHT = 720.dp
 
 /** Where a part stands against the range the mod would have it in. */
 internal enum class Fit { LOW, IDEAL, HIGH }
@@ -166,6 +177,61 @@ fun HarvesterSettingsPanel(vehicle: Vehicle?, modifier: Modifier = Modifier, onC
     } else {
       HarvesterSettings(found.first, found.second, onCommand, Modifier.fillMaxSize())
     }
+  }
+}
+
+/**
+ * [HarvesterSettings] over the whole screen, whatever share of it the ISOBUS tile has. It stays open while
+ * parts are changed; the cross or a tap beside it closes it.
+ *
+ * It covers the combine screen, so it carries the readouts a change is judged by.
+ */
+@Composable
+internal fun HarvesterSettingsDialog(
+  harvesting: RealisticHarvesting,
+  target: ControlTarget?,
+  onCommand: (ClientMessage) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val s = LocalStrings.current.harvester
+  Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Box(
+      Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss).padding(12.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Panel(
+        title = s.title,
+        icon = Icons.Filled.Tune,
+        // Swallows taps on the card, so they don't fall through to the dismissal behind it.
+        modifier = Modifier
+          .widthIn(max = DIALOG_WIDTH)
+          .heightIn(max = DIALOG_HEIGHT)
+          .clickable(interactionSource = null, indication = null) {},
+        headerActions = { ToolButton(Icons.Filled.Close, s.close, onClick = onDismiss) },
+      ) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Readouts(harvesting)
+          HarvesterSettings(harvesting, target, onCommand, Modifier.weight(1f).fillMaxWidth())
+        }
+      }
+    }
+  }
+}
+
+/** What a change of the settings shows up in. The clog is here because its alert is behind the dialog. */
+@Composable
+private fun Readouts(harvesting: RealisticHarvesting) {
+  val s = LocalStrings.current.combine
+  val numbers = LocalStrings.current.numbers
+  FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(24.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+  ) {
+    harvesting.loss?.let { Figure(s.loss, "${numbers.fixed(it, 1)}%", null) }
+    harvesting.load?.let { Figure(s.engine, "${(it * 100).roundToInt()}%", null) }
+    harvesting.throughput?.let { Figure(s.throughput, "${numbers.fixed(it.toFloat(), 2)} t/h", null) }
+    ClogChip(harvesting.clog)
   }
 }
 

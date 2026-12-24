@@ -4,6 +4,7 @@ import net.vertexdezign.vdt.app.i18n.HarvesterStrings
 
 internal object EnHarvester : HarvesterStrings {
   override val title = "Harvester settings"
+  override val close = "Close"
   override val settings = "Settings"
   override val profiles = "Profiles"
   override val notInVehicle = "Not in a vehicle"

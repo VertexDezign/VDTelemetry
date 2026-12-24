@@ -3,6 +3,7 @@ package net.vertexdezign.vdt.app.i18n
 /** Realistic Harvesting's settings on the combine screen. The parts themselves are named by the mod. */
 interface HarvesterStrings {
   val title: String
+  val close: String
   val settings: String
   val profiles: String
   val notInVehicle: String
