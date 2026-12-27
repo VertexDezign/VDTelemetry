@@ -1620,6 +1620,15 @@ private fun BoxScope.MapDataOverlay(
 
     fun onCanvas(pos: Offset) = projection.isVisible(pos, OVERLAY_CULL_MARGIN)
 
+    // What the panel shows, in this canvas's frame.
+    val panel =
+      Rect(
+        left = -projection.bleed.x,
+        top = -projection.bleed.y,
+        right = size.width + projection.bleed.x,
+        bottom = size.height + projection.bleed.y,
+      )
+
     val labels = ArrayList<MapLabel<TextLayoutResult>>()
 
     // Ask for [text] centred on [center]; whether it is drawn is settled once all of them are known.
@@ -1637,7 +1646,8 @@ private fun BoxScope.MapDataOverlay(
       return MapLabel(layout, rect, priority, weight, under).also { labels += it }
     }
 
-    // The search hit keeps its name whatever it is: the map was just moved there to show it.
+    // The search hit wins the room for its name: the map was just moved there to show it. Only over
+    // other texts, though: one whose layer is filtered out has the ring and no name.
     fun priorityAt(x: Float, z: Float, otherwise: MapLabelPriority) =
       if (highlight == Offset(x, z)) MapLabelPriority.Highlighted else otherwise
 
@@ -1738,12 +1748,7 @@ private fun BoxScope.MapDataOverlay(
       }
 
     // To the panel, not to this canvas: the canvas is the square, and the map goes on beside it.
-    clipRect(
-      left = -projection.bleed.x,
-      top = -projection.bleed.y,
-      right = size.width + projection.bleed.x,
-      bottom = size.height + projection.bleed.y,
-    ) {
+    clipRect(left = panel.left, top = panel.top, right = panel.right, bottom = panel.bottom) {
       for (mission in accepted) {
         val x = mission.posX ?: continue
         val z = mission.posZ ?: continue
@@ -1937,7 +1942,7 @@ private fun BoxScope.MapDataOverlay(
       }
     }
 
-    for (label in placeLabels(labels)) drawText(label.content, topLeft = label.rect.topLeft)
+    for (label in placeLabels(labels, panel)) drawText(label.content, topLeft = label.rect.topLeft)
 
     // Search-hit ring, always on top of the markers it points at.
     highlight?.let {

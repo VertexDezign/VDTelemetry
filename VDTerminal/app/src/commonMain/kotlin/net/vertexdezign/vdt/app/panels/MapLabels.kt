@@ -40,13 +40,20 @@ internal class MapLabel<T>(
  * the order given, each dropped when it would overlap one already placed. Only text is dropped, never
  * the marker it names, and zooming in spreads the markers apart until it fits again.
  *
+ * Only what shows in [panel] competes: a text wholly outside it is clipped away, so it must not cost
+ * one on screen its place. It still counts as placed, since its second line may reach into the panel.
+ *
  * A second line must not come before the line it is [MapLabel.under] in that order.
  */
-internal fun <T> placeLabels(labels: List<MapLabel<T>>): List<MapLabel<T>> {
+internal fun <T> placeLabels(labels: List<MapLabel<T>>, panel: Rect): List<MapLabel<T>> {
   val placed = ArrayList<MapLabel<T>>(labels.size)
+  val onScreen = ArrayList<MapLabel<T>>(labels.size)
   for (label in labels.sortedWith(compareBy<MapLabel<T>> { it.priority }.thenByDescending { it.weight })) {
     if (label.under != null && placed.none { it === label.under }) continue
-    if (placed.any { it !== label.under && it.rect.overlaps(label.rect) }) continue
+    if (label.rect.overlaps(panel)) {
+      if (onScreen.any { it !== label.under && it.rect.overlaps(label.rect) }) continue
+      onScreen += label
+    }
     placed += label
   }
   return placed

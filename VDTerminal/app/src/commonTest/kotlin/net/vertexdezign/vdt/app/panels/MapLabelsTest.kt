@@ -7,6 +7,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MapLabelsTest {
+  private val panel = Rect(0f, -50f, 100f, 50f)
+
   private fun label(
     name: String,
     x: Float,
@@ -16,7 +18,7 @@ class MapLabelsTest {
     under: MapLabel<String>? = null,
   ) = MapLabel(name, Rect(Offset(x, y), Size(20f, 10f)), priority, weight, under)
 
-  private fun placed(vararg labels: MapLabel<String>) = placeLabels(labels.toList()).map { it.content }
+  private fun placed(vararg labels: MapLabel<String>) = placeLabels(labels.toList(), panel).map { it.content }
 
   @Test
   fun theMoreImportantOfTwoOverlappingLabelsStays() {
@@ -56,5 +58,19 @@ class MapLabelsTest {
     // Covers the number and not the area, which goes all the same.
     val target = label("target", 0f, MapLabelPriority.OwnDestination, y = -5f)
     assertEquals(listOf("target"), placed(number, area, target))
+  }
+
+  @Test
+  fun aLabelOutsideThePanelTakesNoRoomInIt() {
+    val outside = label("outside", -20f, MapLabelPriority.FieldNumber)
+    val across = label("across", -10f, MapLabelPriority.Place)
+    assertEquals(listOf("outside", "across"), placed(outside, across))
+  }
+
+  @Test
+  fun aSecondLineInThePanelSurvivesAFirstLineOutsideIt() {
+    val number = label("number", 0f, MapLabelPriority.FieldNumber, y = -60f)
+    val area = label("area", 0f, MapLabelPriority.FieldArea, y = -52f, under = number)
+    assertEquals(listOf("number", "area"), placed(number, area))
   }
 }
