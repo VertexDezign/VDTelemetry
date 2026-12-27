@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -375,10 +376,10 @@ private fun <T> PickList(
   isCurrent: (T) -> Boolean,
   onPick: (T) -> Unit,
 ) {
-  var query by remember { mutableStateOf("") }
-  val shown = groups(query)
+  val search = rememberTextFieldState()
+  val shown = groups(search.text.toString())
   Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    SearchField(query, placeholder, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth())
+    SearchField(search, placeholder, Modifier.fillMaxWidth())
     if (shown.isEmpty()) {
       Empty(LocalStrings.current.common.nothingMatches)
     }

@@ -1,6 +1,6 @@
 package net.vertexdezign.vdt.app.panels
 
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.input.TextFieldState
 import net.vertexdezign.vdt.app.i18n.Numbers
 import net.vertexdezign.vdt.app.i18n.de.German
 import net.vertexdezign.vdt.app.i18n.en.English
@@ -101,26 +101,13 @@ class FinanceFormatTest {
   }
 
   @Test
-  fun amountGroupingKeepsEveryCursorPositionInRange() {
-    // The field renders grouped digits through an offset mapping, and Compose asks it where the
-    // cursor and the selection sit. An index that disagrees with the rendered string throws — so this
-    // walks every position of every group shape rather than trusting the arithmetic. In both
-    // languages: the reverse mapping counts the separators it passes, and German's is a dot.
-    for (numbers in listOf(Numbers.English, Numbers.German)) {
-      for (digits in listOf("", "5", "50", "500", "5000", "50000", "1234567", "999999999999")) {
-        val transformed = ThousandsGrouping(numbers).filter(AnnotatedString(digits))
-        assertEquals(numbers.group(digits), transformed.text.text)
-
-        for (offset in 0..digits.length) {
-          val mapped = transformed.offsetMapping.originalToTransformed(offset)
-          assertTrue(mapped in 0..transformed.text.length, "digit offset $offset of '$digits' mapped to $mapped")
-          // Round-tripping is what keeps typing in the middle of a number from jumping the caret.
-          assertEquals(offset, transformed.offsetMapping.transformedToOriginal(mapped))
-        }
-        for (offset in 0..transformed.text.length) {
-          val back = transformed.offsetMapping.transformedToOriginal(offset)
-          assertTrue(back in 0..digits.length, "display offset $offset of '$digits' mapped to $back")
-        }
+  fun anAmountFieldShowsItsDigitsGrouped() {
+    // The field inserts its own marks, so this holds it to the grouping every other amount is shown in.
+    for (numbers in listOf(Numbers.English, Numbers.German, Numbers.Swiss)) {
+      for (digits in listOf("", "5", "50", "500", "5000", "50000", "500000", "1234567", "999999999999")) {
+        val field = TextFieldState(digits)
+        field.edit { with(ThousandsGrouping(numbers)) { transformOutput() } }
+        assertEquals(numbers.group(digits), field.text.toString())
       }
     }
   }

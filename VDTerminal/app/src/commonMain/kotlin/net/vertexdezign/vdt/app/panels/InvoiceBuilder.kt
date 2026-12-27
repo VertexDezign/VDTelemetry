@@ -18,6 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.byValue
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -55,19 +60,21 @@ import net.vertexdezign.vdt.model.WorkType
  * someone is mid-edit — `"3."` is a legitimate thing to have typed and is not a Double yet.
  */
 private class DraftLine(val workType: WorkType, private val numbers: Numbers) {
-  var quantity by mutableStateOf("1")
+  val quantity = TextFieldState("1")
 
   // Ungrouped, unlike formatQuantity: this is the text the field starts out holding, and a group
   // separator in it would not parse back.
-  var price by mutableStateOf(numbers.trimmed(workType.price, 2))
-  var discount by mutableStateOf("")
-  var note by mutableStateOf("")
+  val price = TextFieldState(numbers.trimmed(workType.price, 2))
+  val discount = TextFieldState()
+  val note = TextFieldState()
 
-  val quantityValue: Double get() = numbers.parse(quantity) ?: 0.0
-  val priceValue: Double get() = numbers.parse(price) ?: 0.0
+  private fun TextFieldState.number(): Double? = numbers.parse(text.toString())
+
+  val quantityValue: Double get() = quantity.number() ?: 0.0
+  val priceValue: Double get() = price.number() ?: 0.0
 
   /** Percent as typed, as the fraction the mod wants. Out-of-range is clamped, as the mod clamps it. */
-  val discountFraction: Double get() = ((numbers.parse(discount) ?: 0.0) / 100).coerceIn(0.0, 1.0)
+  val discountFraction: Double get() = ((discount.number() ?: 0.0) / 100).coerceIn(0.0, 1.0)
 
   /**
    * The line total, computed exactly as the mod computes it: the discount comes off the already
@@ -97,7 +104,7 @@ private class DraftLine(val workType: WorkType, private val numbers: Numbers) {
     // server's difficulty says at the moment the mod builds it rather than what we cached.
     price = priceValue.takeIf { it != workType.price },
     discount = discountFraction.takeIf { it > 0 },
-    note = note.takeIf { it.isNotBlank() },
+    note = note.text.toString().takeIf { it.isNotBlank() },
   )
 }
 
@@ -325,11 +332,11 @@ private fun DraftLineRow(line: DraftLine, onRemove: () -> Unit) {
       )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-      NumberField(line.quantity, { line.quantity = it }, unitLabel(strings, line.workType.unit), width = 84)
-      NumberField(line.price, { line.price = it }, "@ ${priceUnitLabel(strings, line.workType.unit)}", width = 104)
-      NumberField(line.discount, { line.discount = it }, strings.invoices.percentOff, width = 74)
+      NumberField(line.quantity, unitLabel(strings, line.workType.unit), width = 84)
+      NumberField(line.price, "@ ${priceUnitLabel(strings, line.workType.unit)}", width = 104)
+      NumberField(line.discount, strings.invoices.percentOff, width = 74)
     }
-    NoteField(line.note) { line.note = it }
+    NoteField(line.note)
   }
 }
 
@@ -338,13 +345,15 @@ private fun DraftLineRow(line: DraftLine, onRemove: () -> Unit) {
  * engine's XML float reader, so anything it cannot read has to be impossible to type.
  */
 @Composable
-private fun NumberField(value: String, onChange: (String) -> Unit, suffix: String, width: Int) {
+private fun NumberField(state: TextFieldState, suffix: String, width: Int) {
   val numbers = LocalStrings.current.numbers
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
     BasicTextField(
-      value = value,
-      onValueChange = { new -> onChange(numbers.decimalInput(new)) },
-      singleLine = true,
+      state = state,
+      inputTransformation = remember(numbers) {
+        InputTransformation.byValue { _, typed -> numbers.decimalInput(typed.toString()) }
+      },
+      lineLimits = TextFieldLineLimits.SingleLine,
       textStyle = TextStyle(
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -365,16 +374,16 @@ private fun NumberField(value: String, onChange: (String) -> Unit, suffix: Strin
 }
 
 @Composable
-private fun NoteField(value: String, onChange: (String) -> Unit) {
+private fun NoteField(state: TextFieldState) {
   BasicTextField(
-    value = value,
-    onValueChange = { onChange(it.take(120)) },
-    singleLine = true,
+    state = state,
+    inputTransformation = InputTransformation.maxLengthTrim(120),
+    lineLimits = TextFieldLineLimits.SingleLine,
     textStyle = TextStyle(fontSize = 10.sp, color = VdtColors.TextDark),
     cursorBrush = SolidColor(VdtColors.TextDark),
-    decorationBox = { inner ->
+    decorator = { inner ->
       Box {
-        if (value.isEmpty()) {
+        if (state.text.isEmpty()) {
           Text(LocalStrings.current.invoices.noteHint, color = VdtColors.TextDisabled, fontSize = 10.sp)
         }
         inner()

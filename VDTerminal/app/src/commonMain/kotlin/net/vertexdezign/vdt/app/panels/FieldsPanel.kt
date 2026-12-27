@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -177,7 +179,8 @@ private fun FieldsMasterDetail(
   onCreate: (TaskInput) -> Unit,
 ) {
   val strings = LocalStrings.current
-  var query by remember { mutableStateOf("") }
+  val search = rememberTextFieldState()
+  val query = search.text.toString()
   // Opens on your own fields, not on the map's. The list exists to answer "what does my land need",
   // and on a vanilla map ALL is 77 rows of which a handful are yours — the reader would filter every
   // time. Buying land is the deliberate act, so the buy planner is one chip away rather than the
@@ -203,12 +206,11 @@ private fun FieldsMasterDetail(
     FieldsSummaryRow(summary)
     Spacer(Modifier.height(8.dp))
     FieldsControls(
-      query = query,
+      search = search,
       views = views,
       view = activeView,
       sort = sort,
       ascending = ascending,
-      onQuery = { query = it },
       onView = { view = it },
       onSort = { sort = it },
       onDirection = { ascending = !ascending },
@@ -295,12 +297,11 @@ private fun SummaryStat(value: String, label: String) {
 
 @Composable
 private fun FieldsControls(
-  query: String,
+  search: TextFieldState,
   views: List<FieldView>,
   view: FieldView,
   sort: FieldSort,
   ascending: Boolean,
-  onQuery: (String) -> Unit,
   onView: (FieldView) -> Unit,
   onSort: (FieldSort) -> Unit,
   onDirection: () -> Unit,
@@ -314,7 +315,7 @@ private fun FieldsControls(
     verticalArrangement = Arrangement.spacedBy(6.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
   ) {
-    SearchField(query, strings.fields.search, onQuery, Modifier.width(150.dp))
+    SearchField(search, strings.fields.search, Modifier.width(150.dp))
     FlowRow(
       Modifier.weight(1f),
       horizontalArrangement = Arrangement.spacedBy(4.dp),
