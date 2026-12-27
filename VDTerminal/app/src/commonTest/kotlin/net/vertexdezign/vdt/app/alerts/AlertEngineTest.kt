@@ -1,12 +1,18 @@
 package net.vertexdezign.vdt.app.alerts
 
+import net.vertexdezign.vdt.app.apps.IsoBusApp
 import net.vertexdezign.vdt.app.apps.TasksApp
 import net.vertexdezign.vdt.app.apps.VehicleApp
 import net.vertexdezign.vdt.app.i18n.de.German
+import net.vertexdezign.vdt.model.ClogCause
+import net.vertexdezign.vdt.model.ClogState
 import net.vertexdezign.vdt.model.Environment
 import net.vertexdezign.vdt.model.FillUnit
+import net.vertexdezign.vdt.model.Harvest
+import net.vertexdezign.vdt.model.HarvesterClog
 import net.vertexdezign.vdt.model.Motor
 import net.vertexdezign.vdt.model.MotorFillUnits
+import net.vertexdezign.vdt.model.RealisticHarvesting
 import net.vertexdezign.vdt.model.Task
 import net.vertexdezign.vdt.model.TaskGroup
 import net.vertexdezign.vdt.model.TaskListData
@@ -69,6 +75,34 @@ class AlertEngineTest {
     assertEquals(0, engine.history.value.size)
     // The tank is still low; forgetting the log must not un-raise the condition.
     assertEquals(1, engine.active.value.size)
+  }
+
+  @Test
+  fun aJamIsRaisedOverTheSlipAndHeldWhileTheDriverIsOnFoot() {
+    val engine = AlertEngine(IsoBusApp.alerts)
+    fun harvester(clog: HarvesterClog?) = AlertInputs(
+      telemetry = VdtData(
+        vehicle = Vehicle(name = "T670", harvest = Harvest(realisticHarvesting = RealisticHarvesting(clog = clog))),
+      ),
+    )
+    fun active() = engine.active.value.map { it.rule.id }
+
+    engine.process(harvester(HarvesterClog(ClogState.BUILDING, 40.0)))
+    assertEquals(emptyList(), active(), "building up is the panel's business, not an alert's")
+
+    engine.process(harvester(HarvesterClog(ClogState.SLIPPING, 70.0, ClogCause.OVERLOAD)))
+    assertEquals(listOf(IsoBusApp.CLOG_SLIP_ALERT_ID), active())
+    assertEquals("Overload — The slip clutch is slipping", engine.active.value.single().message)
+
+    engine.process(harvester(HarvesterClog(ClogState.JAMMED, 100.0, ClogCause.OVERLOAD)))
+    assertEquals(listOf(IsoBusApp.CLOG_JAM_ALERT_ID), active())
+
+    // Getting out is how a jam is cleared by hand, and on foot there is no vehicle in the export.
+    engine.process(AlertInputs(telemetry = VdtData(vehicle = null)))
+    assertEquals(listOf(IsoBusApp.CLOG_JAM_ALERT_ID), active())
+
+    engine.process(harvester(null))
+    assertEquals(emptyList(), active())
   }
 
   @Test

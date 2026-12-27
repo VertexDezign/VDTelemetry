@@ -45,7 +45,7 @@ internal object DeFields : FieldsStrings {
   override val atCentre = "in der Feldmitte"
   override val samplingGround = "Der Boden wird erfasst — der erste Durchlauf dauert ein paar Sekunden."
   override val fewCellsMixed =
-    "Zu wenige Zellen für eine Aufteilung; das Feld ist gemischt, der Zustand oben ist sein größter Teil."
+    "Zu wenige Zellen für eine Aufteilung; das Feld ist gemischt, der Zustand oben ist sein grösster Teil."
   override val fewCellsWhole = "Zu wenige Zellen für eine Aufteilung; der Zustand oben gilt für das ganze Feld."
   override val tooSmall = "Zu klein für eine Aufteilung; gezeigt wird der Wert in der Feldmitte."
   override val bareMulched = "Nirgends wächst etwas — der Boden ist gemulcht."

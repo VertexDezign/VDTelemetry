@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.TireRepair
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +38,7 @@ import net.vertexdezign.vdt.app.panels.CropRotationPanel
 import net.vertexdezign.vdt.app.panels.EngineTransmission
 import net.vertexdezign.vdt.app.panels.FieldsSummary
 import net.vertexdezign.vdt.app.panels.FinanceSummary
+import net.vertexdezign.vdt.app.panels.HarvesterSettingsPanel
 import net.vertexdezign.vdt.app.panels.InvoicesSummary
 import net.vertexdezign.vdt.app.panels.IsoBusPanel
 import net.vertexdezign.vdt.app.panels.Lighting
@@ -276,6 +278,27 @@ object IsoBusWidget : Widget {
     // stopped offering, which is the fallback the option's docs leave to the widget.
     val slot = RigSlot.entries.firstOrNull { it.name == slotOption().resolve(config) }
     IsoBusPanel(telemetry?.vehicle, slot, modifier, onCommand = store.onCommand)
+  }
+}
+
+/**
+ * Realistic Harvesting's settings window (issue #219), as a tile beside the readouts it changes. The same
+ * screen the ISOBUS panel's settings button opens; it says so where there is no such harvester.
+ */
+object HarvesterSettingsWidget : Widget {
+  override val id = "harvesterSettings"
+  override fun title(strings: Strings) = strings.harvester.title
+  override val icon: ImageVector = Icons.Filled.Tune
+
+  // It scrolls, so the floor is one part's row: its name and value, and a slider worth dragging.
+  override val minWidth = 184.dp
+  override val minHeight = 184.dp
+
+  @Composable
+  override fun Content(modifier: Modifier, config: WidgetConfig) {
+    val store = LocalVdtStore.current
+    val telemetry by store.telemetry.collectAsState()
+    HarvesterSettingsPanel(telemetry?.vehicle, modifier, onCommand = store.onCommand)
   }
 }
 

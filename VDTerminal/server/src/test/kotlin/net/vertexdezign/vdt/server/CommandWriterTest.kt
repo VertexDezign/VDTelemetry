@@ -5,6 +5,7 @@ import net.vertexdezign.vdt.BalePart
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
 import net.vertexdezign.vdt.CruiseAction
+import net.vertexdezign.vdt.HarvesterAction
 import net.vertexdezign.vdt.InvoiceLineInput
 import net.vertexdezign.vdt.OutputMode
 import net.vertexdezign.vdt.TaskInput
@@ -69,6 +70,23 @@ class CommandWriterTest {
     )
     assertTrue(xml.contains("""type="setAutoDriveFillType" fillType="WHEAT""""), xml)
     assertTrue(xml.contains("""type="setAutoDriveLoops" loops="5""""), xml)
+  }
+
+  @Test
+  fun `writes the harvester settings, a profile's name escaped`() {
+    val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
+    val writer = CommandWriter(path)
+    writer.submit(ClientMessage.SetHarvesterParameter(ControlTarget.VEHICLE, "rotor", 65))
+    writer.submit(ClientMessage.TuneHarvester(ControlTarget.VEHICLE, HarvesterAction.PREVIOUS_CROP))
+    writer.submit(ClientMessage.LoadHarvesterProfile(ControlTarget.BACK, "1234_277"))
+    writer.submit(ClientMessage.SaveHarvesterProfile(ControlTarget.VEHICLE, "Wet & \"late\""))
+    writer.submit(ClientMessage.DeleteHarvesterProfile("1234_277"))
+    val xml = path.readText()
+    assertTrue(xml.contains("""type="setHarvesterParameter" target="vehicle" parameter="rotor" value="65""""), xml)
+    assertTrue(xml.contains("""type="tuneHarvester" target="vehicle" action="previousCrop""""), xml)
+    assertTrue(xml.contains("""type="loadHarvesterProfile" target="back" profileId="1234_277""""), xml)
+    assertTrue(xml.contains("""type="saveHarvesterProfile" target="vehicle" name="Wet &amp; &quot;late&quot;""""), xml)
+    assertTrue(xml.contains("""type="deleteHarvesterProfile" profileId="1234_277""""), xml)
   }
 
   @Test

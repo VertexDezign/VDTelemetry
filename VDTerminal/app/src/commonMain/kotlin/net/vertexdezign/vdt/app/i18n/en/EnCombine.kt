@@ -1,6 +1,7 @@
 package net.vertexdezign.vdt.app.i18n.en
 
 import net.vertexdezign.vdt.app.i18n.CombineStrings
+import net.vertexdezign.vdt.model.ClogCause
 
 internal object EnCombine : CombineStrings {
   override val idle = "Idle"
@@ -31,4 +32,28 @@ internal object EnCombine : CombineStrings {
   override val notCutting = "Not cutting"
   override val cutsRaised = "Cuts raised"
   override fun strawShare(percent: Int): String = "Straw $percent%"
+
+  override val engine = "ENGINE"
+  override val loss = "Grain loss"
+  override fun lossOf(percent: String): String = "Loss $percent%"
+  override fun moisture(percent: String): String = "Moisture $percent%"
+  override fun dampAt(percent: String): String = "Too damp $percent%"
+  override fun soilMoisture(percent: String): String = "Soil $percent%"
+  override fun wetSoil(percent: String): String = "Wet soil $percent%"
+  override fun weeds(percent: Int): String = "Weeds $percent%"
+  override fun clogBuilding(percent: Int): String = "Clogging $percent%"
+  override fun clogSlipping(percent: Int): String = "Slipping $percent%"
+  override val clogJammed = "Jammed"
+  override fun clogReversing(percent: Int): String = "Reversing $percent%"
+  override fun clogCause(cause: ClogCause): String = when (cause) {
+    ClogCause.OVERLOAD -> "Overload"
+    ClogCause.MOISTURE -> "Damp crop"
+    ClogCause.WEEDS -> "Weeds"
+    ClogCause.SETTINGS -> "Wrong settings"
+    ClogCause.SURGE -> "Sudden surge of crop"
+  }
+  override val slipAlert = "FEEDER CLOGGED"
+  override val jamAlert = "HARVESTER JAMMED"
+  override val slipMessage = "The slip clutch is slipping"
+  override val jamMessage = "Clear the feeder to go on"
 }

@@ -1,0 +1,406 @@
+{
+  "vehicle": {
+    "brand": {
+      "image": "S:/steamapps/common/Farming Simulator 25/data/store/brands/brand_claas.png",
+      "name": "CLAAS",
+      "title": "CLAAS"
+    },
+    "workAreas": [
+      {
+        "type": "COMBINESWATH",
+        "index": 1,
+        "active": true,
+        "processing": false,
+        "unit": "m",
+        "shape": [
+          0.27354,
+          0.49236,
+          0.27325,
+          0.49275,
+          0.2733,
+          0.49217
+        ],
+        "width": 1
+      },
+      {
+        "type": "COMBINECHOPPER",
+        "index": 2,
+        "active": true,
+        "processing": true,
+        "unit": "m",
+        "shape": [
+          0.27326,
+          0.49245,
+          0.27334,
+          0.49062,
+          0.27152,
+          0.49304
+        ],
+        "width": 6.2
+      }
+    ],
+    "fillUnits": {
+      "fillUnit": [
+        {
+          "type": "WHEAT",
+          "title": "Weizen",
+          "fillLevelPercentage": 4,
+          "value": 303.95,
+          "capacity": 8000,
+          "unit": "l"
+        }
+      ]
+    },
+    "odometer": {
+      "value": 0.2,
+      "unit": "km"
+    },
+    "selection": {
+      "selectable": true,
+      "selected": true
+    },
+    "implement": [
+      {
+        "brand": {
+          "name": "CLAAS",
+          "title": "CLAAS"
+        },
+        "type": "cutter",
+        "workAreas": [
+          {
+            "type": "CUTTER",
+            "index": 1,
+            "active": true,
+            "processing": true,
+            "unit": "m",
+            "shape": [
+              0.2781,
+              0.4942,
+              0.27628,
+              0.49662,
+              0.2779,
+              0.49405
+            ],
+            "width": 6.2
+          }
+        ],
+        "isTurnedOn": true,
+        "lowered": true,
+        "cutter": {
+          "windrow": false,
+          "cutWhileRaised": false,
+          "fillType": "WHEAT",
+          "title": "Weizen",
+          "strawRatio": 1,
+          "load": 1,
+          "working": true
+        },
+        "hitch": {
+          "min": 9,
+          "max": 78,
+          "position": 9
+        },
+        "mass": {
+          "value": 2.224,
+          "empty": 2.224
+        },
+        "name": "CLAAS VARIO 620",
+        "position": "FRONT",
+        "jointDescIndex": 1,
+        "selection": {
+          "selectable": true,
+          "selected": false
+        },
+        "wearable": {
+          "wear": 0,
+          "damage": 0,
+          "dirt": 1,
+          "unit": "%"
+        },
+        "schema": {
+          "name": "COMBINE_HEADER",
+          "borderLeft": 0.05,
+          "offsetY": 0,
+          "borderRight": 0.05,
+          "offsetX": 0
+        }
+      }
+    ],
+    "speed": {
+      "value": 4.55,
+      "direction": "FORWARD",
+      "limit": 4.6,
+      "unit": "km/h"
+    },
+    "discharge": {
+      "fillUnitIndex": 1,
+      "canToggle": true,
+      "hasObject": false,
+      "allowed": true,
+      "state": "OFF",
+      "nodeIndex": 1,
+      "hitTerrain": false
+    },
+    "wearable": {
+      "wear": 3,
+      "damage": 0,
+      "dirt": 1,
+      "unit": "%"
+    },
+    "harvest": {
+      "hectares": 0.02,
+      "canToggleSwath": true,
+      "chopperAvailable": true,
+      "swathActive": false,
+      "fillType": "WHEAT",
+      "swathAvailable": true,
+      "realisticHarvesting": {
+        "targetLoad": 0.9,
+        "moistureLimit": 14.5,
+        "moistureMode": "GRAIN",
+        "calibration": {
+          "crop": "Weizen",
+          "profiles": [
+            {
+              "id": "1798123572_934",
+              "crop": "Winterwheat",
+              "name": "Winterweizen",
+              "active": false
+            },
+            {
+              "id": "1",
+              "crop": "Gerste",
+              "name": "BARLEY",
+              "active": false
+            },
+            {
+              "id": "2",
+              "crop": "Buckwheat",
+              "name": "BUCKWHEAT",
+              "active": false
+            }
+          ],
+          "cleaning": {
+            "severity": 0,
+            "text": "OPTIMAL"
+          },
+          "machine": 258,
+          "separation": {
+            "severity": 0,
+            "text": "OPTIMAL"
+          },
+          "parameters": [
+            {
+              "id": "fan",
+              "step": 10,
+              "unit": "RPM",
+              "min": 300,
+              "name": "Gebläsedrehzahl",
+              "section": "CLEANING",
+              "value": 75,
+              "max": 1200
+            },
+            {
+              "id": "rotor",
+              "step": 10,
+              "unit": "RPM",
+              "min": 200,
+              "name": "Rotordrehzahl",
+              "section": "SEPARATION",
+              "value": 69,
+              "max": 1100
+            },
+            {
+              "id": "upperSieve",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Obersieb",
+              "section": "CLEANING",
+              "value": 54,
+              "max": 30
+            },
+            {
+              "id": "lowerSieve",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Untersieb",
+              "section": "CLEANING",
+              "value": 34,
+              "max": 25
+            },
+            {
+              "id": "feeder",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Dreschkorbabstand",
+              "section": "SEPARATION",
+              "value": 18,
+              "max": 50
+            }
+          ]
+        },
+        "weeds": 0,
+        "highMoisture": true,
+        "yield": 12.62,
+        "speedLimit": 4.57,
+        "moisture": 17.56,
+        "throughput": 20.24,
+        "load": 0.72,
+        "tier": 1
+      },
+      "title": "Weizen",
+      "rainWarning": false,
+      "bufferCombine": false,
+      "hectaresSession": 0.02,
+      "filling": true,
+      "rainBlocked": false
+    },
+    "lights": {
+      "beaconLight": false,
+      "indicator": {
+        "right": false,
+        "left": false,
+        "hazard": false
+      },
+      "workLight": {
+        "front": false,
+        "back": false
+      },
+      "light": {
+        "highBeam": false,
+        "lowBeam": false
+      }
+    },
+    "type": "combineDrivable",
+    "operatingTime": {
+      "value": "0.16",
+      "unit": "h"
+    },
+    "ai": {
+      "active": false
+    },
+    "foldable": "EXTENDED",
+    "motor": {
+      "state": "ON",
+      "direction": "FORWARD",
+      "maxSpeed": {
+        "backward": 15,
+        "forward": 32
+      },
+      "fillUnits": {
+        "def": {
+          "fillLevelPercentage": 100,
+          "title": "Synthetische Harnstofflösung",
+          "value": 80,
+          "capacity": 80,
+          "unit": "l"
+        },
+        "fuel": {
+          "type": "diesel",
+          "title": "Diesel",
+          "fillLevelPercentage": 99,
+          "value": 493,
+          "usage": 79.97,
+          "capacity": 500,
+          "unit": "l"
+        }
+      },
+      "gear": {
+        "value": "D",
+        "isNeutral": false
+      },
+      "rpm": {
+        "value": 1881,
+        "max": 2200,
+        "min": 0
+      },
+      "load": {
+        "value": 53.71,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      },
+      "temperatur": {
+        "value": 93,
+        "min": 20,
+        "max": 120,
+        "unit": "°C"
+      }
+    },
+    "mass": {
+      "value": 13.956,
+      "empty": 9.785
+    },
+    "pipe": {
+      "state": "RETRACTED",
+      "current": 1,
+      "numStates": 2,
+      "target": 1
+    },
+    "name": "CLAAS EVION 450",
+    "cruiseControl": {
+      "active": true,
+      "targetSpeed": 32
+    },
+    "gps": {
+      "enabled": false,
+      "heading": 126,
+      "linesVisible": false,
+      "active": false,
+      "headingUnit": "°"
+    },
+    "schema": {
+      "name": "HARVESTER",
+      "attacherJoint": [
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": true
+        },
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": false
+        }
+      ],
+      "borderLeft": 0.05,
+      "offsetY": 0,
+      "borderRight": 0.05,
+      "offsetX": 0
+    },
+    "isTurnedOn": true
+  },
+  "version": "40",
+  "environment": {
+    "time": "11:45",
+    "pda": {
+      "filename": "S:/steamapps/common/Farming Simulator 25/data/maps/mapAS/textures/ui/overview.png",
+      "player": {
+        "heading": 127,
+        "posX": 0.27522447705269,
+        "farmId": 1,
+        "posZ": 0.4939300972037,
+        "headingUnit": "°"
+      }
+    },
+    "date": "01.10.2024",
+    "weather": {
+      "temperature": {
+        "min": 7,
+        "current": 15,
+        "max": 17,
+        "unit": "°C"
+      }
+    },
+    "language": "de"
+  }
+}

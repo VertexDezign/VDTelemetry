@@ -83,7 +83,7 @@ internal object DeRealisticRotation : RealisticRotationStrings {
     "$crop steht nicht im Plan dieses Felds, der Plan nennt also keinen nächsten Schritt."
   override fun familyTip(family: String) = when (family) {
     "CEREAL" ->
-      "Nach Getreide bringt eine Hülsenfrucht Stickstoff, eine Blattfrucht bremst Fußkrankheiten; zwei Jahre Pause."
+      "Nach Getreide bringt eine Hülsenfrucht Stickstoff, eine Blattfrucht bremst Fusskrankheiten; zwei Jahre Pause."
 
     "LEGUME" ->
       "Nach einer Hülsenfrucht nutzt Getreide den Stickstoff; die nächste Hülsenfrucht sollte drei Jahre warten."

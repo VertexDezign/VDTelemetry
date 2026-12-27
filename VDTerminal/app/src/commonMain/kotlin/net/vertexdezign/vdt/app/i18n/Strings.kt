@@ -49,6 +49,7 @@ interface Strings {
   val isoBus: IsoBusStrings
   val baler: BalerStrings
   val combine: CombineStrings
+  val harvester: HarvesterStrings
   val loader: LoaderStrings
   val section: SectionStrings
   val map: MapStrings

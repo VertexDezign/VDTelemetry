@@ -104,6 +104,29 @@ class CommandWriter(private val path: Path, private val ringSize: Int = 16) {
       """<command id="$id" type="setSwath" target="${message.target.token}" on="${message.on}"/>"""
     }
 
+    // The parameter and profile ids are the mod's own strings, the profile's name the player's.
+    is ClientMessage.SetHarvesterParameter -> {
+      """<command id="$id" type="setHarvesterParameter" target="${message.target.token}" """ +
+        """parameter="${esc(message.parameter)}" value="${message.value}"/>"""
+    }
+
+    is ClientMessage.TuneHarvester -> {
+      """<command id="$id" type="tuneHarvester" target="${message.target.token}" action="${message.action.token}"/>"""
+    }
+
+    is ClientMessage.LoadHarvesterProfile -> {
+      """<command id="$id" type="loadHarvesterProfile" target="${message.target.token}" """ +
+        """profileId="${esc(message.profileId)}"/>"""
+    }
+
+    is ClientMessage.SaveHarvesterProfile -> {
+      """<command id="$id" type="saveHarvesterProfile" target="${message.target.token}" name="${esc(message.name)}"/>"""
+    }
+
+    is ClientMessage.DeleteHarvesterProfile -> {
+      """<command id="$id" type="deleteHarvesterProfile" profileId="${esc(message.profileId)}"/>"""
+    }
+
     is ClientMessage.SetWorkMode -> {
       """<command id="$id" type="setWorkMode" target="${message.target.token}" mode="${message.mode}"/>"""
     }

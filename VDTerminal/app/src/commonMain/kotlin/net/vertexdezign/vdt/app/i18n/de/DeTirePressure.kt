@@ -8,7 +8,7 @@ internal object DeTirePressure : TirePressureStrings {
   override val noSystem = "Keine Reifendruckregelanlage am Gespann"
   override val wholeRig = "GANZES GESPANN"
   override val implements = "GERÄTE"
-  override val road = "Straße"
+  override val road = "Strasse"
   override val field = "Feld"
   override val mixed = "Gemischt"
   override val front = "Vorne"
@@ -16,6 +16,6 @@ internal object DeTirePressure : TirePressureStrings {
   override fun bar(value: String): String = "$value bar"
   override fun inflatingTo(value: String): String = "pumpt auf $value bar"
   override fun deflatingTo(value: String): String = "lässt ab auf $value bar"
-  override val switchRigToRoad = "Gespann auf Straßendruck"
+  override val switchRigToRoad = "Gespann auf Strassendruck"
   override val switchRigToField = "Gespann auf Felddruck"
 }

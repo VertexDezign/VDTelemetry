@@ -14,6 +14,11 @@
 -- ask different things of the same mod -- what the machine you are in is doing right now, versus what
 -- the machine in the shed has had done to it -- and an integration answers whichever it has an answer
 -- for (see AdvancedDamageSystem.lua, which answers both, with different blocks).
+--
+-- Whether a mod is installed cannot change while a map is loaded, so an integration that can tell
+-- says so in `isInstalled()`, which resolve() asks ONCE, at map load. One that answers no is dropped
+-- from the walk for the session, instead of finding that out per machine on every export. One without
+-- the function always runs and no-ops on whatever is missing.
 
 VDT = VDT or {}
 VDT.Integrations = {}
@@ -35,6 +40,9 @@ VDT.Integrations.all = {
   "AdvancedDamageSystem",
   -- Combine XP: the mod's own measurement of what the drum is taking, hung off the harvest aspect.
   "CombineXP",
+  -- Realistic Harvesting: the same for the other mod with a capacity model. A session has one or the
+  -- other, never both (see CombineXP.isInstalled).
+  "RealisticHarvesting",
   -- Vehicle Speed Sync: the lamp it draws beside the speedometer while tied to another machine.
   "VehicleSpeedSync",
   -- AutoDrive: its HUD's state on the machine, and the AI lamp while it drives. After the core AI
@@ -43,6 +51,41 @@ VDT.Integrations.all = {
   -- Variable Tire Pressure: the tyre pressure of the tractor and of every implement that has it.
   "VariableTirePressure",
 }
+
+-- The names resolve() found installed; nil until it has run, and then `all` is walked.
+VDT.Integrations.active = nil
+
+---Settle which integrations take part in this session. Called once, when the map has loaded: by then
+---every mod's specializations are registered.
+---@return string[] the names that stay in the walk
+function VDT.Integrations.resolve()
+  local active = {}
+  for _, name in ipairs(VDT.Integrations.all) do
+    local integration = VDT[name]
+    if integration ~= nil and (integration.isInstalled == nil or integration.isInstalled()) then
+      active[#active + 1] = name
+    end
+  end
+  VDT.Integrations.active = active
+  return active
+end
+
+---The mod that registered a vehicle specialization, or nil when none did. The game files a mod's
+---specialization under "<modName>.<name>", so this finds the mod whatever its zip was renamed to.
+---@param specName string the name without its mod prefix, e.g. "xpCombine"
+---@return string|nil modName
+function VDT.Integrations.findSpecializationOwner(specName)
+  if g_specializationManager == nil or g_specializationManager.getSpecializations == nil then
+    return nil
+  end
+  local suffix = "." .. specName
+  for name in pairs(g_specializationManager:getSpecializations()) do
+    if #name > #suffix and name:sub(-#suffix) == suffix then
+      return name:sub(1, -#suffix - 1)
+    end
+  end
+  return nil
+end
 
 -- "<integration>.<stage>" -> true once its failure has been logged, so a hook that throws on every
 -- tick reports itself once rather than ten times a second.
@@ -76,7 +119,7 @@ end
 ---@param subject table the game object/state for this stage (a vehicle, the environment, ...)
 ---@param model table the core-collected model fragment to decorate
 function VDT.Integrations.run(stage, subject, model)
-  for _, name in ipairs(VDT.Integrations.all) do
+  for _, name in ipairs(VDT.Integrations.active or VDT.Integrations.all) do
     local integration = VDT[name]
     local hook = integration ~= nil and integration[stage] or nil
     if hook ~= nil then

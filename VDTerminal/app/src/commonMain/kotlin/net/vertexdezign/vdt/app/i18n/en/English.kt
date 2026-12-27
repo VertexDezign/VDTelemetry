@@ -14,6 +14,7 @@ import net.vertexdezign.vdt.app.i18n.DisplayStrings
 import net.vertexdezign.vdt.app.i18n.FieldsStrings
 import net.vertexdezign.vdt.app.i18n.FinanceStrings
 import net.vertexdezign.vdt.app.i18n.FleetStrings
+import net.vertexdezign.vdt.app.i18n.HarvesterStrings
 import net.vertexdezign.vdt.app.i18n.InvoicesStrings
 import net.vertexdezign.vdt.app.i18n.IsoBusStrings
 import net.vertexdezign.vdt.app.i18n.Language
@@ -69,6 +70,7 @@ object English : Strings {
   override val isoBus: IsoBusStrings = EnIsoBus
   override val baler: BalerStrings = EnBaler
   override val combine: CombineStrings = EnCombine
+  override val harvester: HarvesterStrings = EnHarvester
   override val loader: LoaderStrings = EnLoader
   override val section: SectionStrings = EnSection
   override val map: MapStrings = EnMap

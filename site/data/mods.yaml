@@ -17,6 +17,11 @@
       what:
         en: the combine's real capacity
         de: die echte Leistung des Dreschers
+    - name: Realistic Harvesting
+      url: https://github.com/exekx/FS25_RealisticHarvesting
+      what:
+        en: engine load, grain loss, moisture and clogging, and its settings and profiles
+        de: Motorlast, Kornverlust, Feuchte und Verstopfung, dazu Einstellungen und Profile
     - name: Enhanced Vehicle
       url: https://github.com/ZhooL/FS25_EnhancedVehicle
       what:
@@ -30,7 +35,7 @@
       url: https://www.farming-simulator.com/mod.php?mod_id=347991&title=fs2025
       what:
         en: tyre pressure, road or field
-        de: Reifendruck, Straße oder Feld
+        de: Reifendruck, Strasse oder Feld
     - name: Vehicle Speed Sync
       url: https://www.farming-simulator.com/mod.php?mod_id=307815&title=fs2025
       what:

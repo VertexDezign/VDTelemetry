@@ -115,4 +115,26 @@ describe("VDT.Integrations.run", function()
     VDT.Integrations.run("contributeObject", {}, {})
     assert.are.equal(2, calls)
   end)
+
+  it("asks once whether a mod is installed, and leaves the missing ones out of the walk", function()
+    local asked = 0
+    VDT.CombineXP.isInstalled = function()
+      asked = asked + 1
+      return false
+    end
+    local ran = {}
+    VDT.CombineXP.contributeObject = function()
+      ran[#ran + 1] = "CombineXP"
+    end
+    -- no isInstalled: it cannot tell, so it stays in
+    VDT.EnhancedVehicle.contributeObject = function()
+      ran[#ran + 1] = "EnhancedVehicle"
+    end
+    VDT.Integrations.resolve()
+    for _ = 1, 3 do
+      VDT.Integrations.run("contributeObject", {}, {})
+    end
+    assert.are.equal(1, asked)
+    assert.are.same({ "EnhancedVehicle", "EnhancedVehicle", "EnhancedVehicle" }, ran)
+  end)
 end)

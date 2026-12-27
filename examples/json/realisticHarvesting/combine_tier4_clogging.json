@@ -1,0 +1,522 @@
+{
+  "vehicle": {
+    "brand": {
+      "image": "S:/steamapps/common/Farming Simulator 25/data/store/brands/brand_johnDeere.png",
+      "name": "JOHNDEERE",
+      "title": "John Deere"
+    },
+    "workAreas": [
+      {
+        "type": "COMBINESWATH",
+        "index": 1,
+        "active": true,
+        "processing": true,
+        "unit": "m",
+        "shape": [
+          0.2118,
+          0.1438,
+          0.21168,
+          0.14402,
+          0.21161,
+          0.1437
+        ],
+        "width": 1
+      },
+      {
+        "type": "COMBINECHOPPER",
+        "index": 2,
+        "active": true,
+        "processing": false,
+        "unit": "m",
+        "shape": [
+          0.21144,
+          0.14375,
+          0.20971,
+          0.14407,
+          0.21075,
+          0.14213
+        ],
+        "width": 9
+      }
+    ],
+    "speedSync": {
+      "available": false,
+      "waiting": false,
+      "active": false
+    },
+    "autoDrive": {
+      "loops": 0,
+      "active": false,
+      "mode": "DRIVE_TO",
+      "loopsDone": 0,
+      "modes": [
+        "DRIVE_TO",
+        "PICKUP_AND_DELIVER",
+        "DELIVER_TO",
+        "LOAD",
+        "UNLOAD"
+      ]
+    },
+    "cruiseControl": {
+      "active": true,
+      "targetSpeed": 42
+    },
+    "fillUnits": {
+      "fillUnit": [
+        {
+          "type": "WINTERWHEAT",
+          "title": "Winterweizen",
+          "fillLevelPercentage": 30,
+          "value": 3297.327,
+          "capacity": 11000,
+          "unit": "l"
+        }
+      ]
+    },
+    "odometer": {
+      "value": 4.6,
+      "unit": "km"
+    },
+    "selection": {
+      "selectable": true,
+      "selected": true
+    },
+    "implement": [
+      {
+        "brand": {
+          "name": "JOHNDEERE",
+          "title": "John Deere"
+        },
+        "type": "cutter",
+        "workAreas": [
+          {
+            "type": "CUTTER",
+            "index": 1,
+            "active": true,
+            "processing": true,
+            "unit": "m",
+            "shape": [
+              0.21407,
+              0.14389,
+              0.21301,
+              0.14586,
+              0.21392,
+              0.14381
+            ],
+            "width": 9.15
+          }
+        ],
+        "isTurnedOn": true,
+        "lowered": true,
+        "cutter": {
+          "windrow": false,
+          "fillType": "WINTERWHEAT",
+          "cutWhileRaised": false,
+          "fruitType": "WINTERWHEAT",
+          "title": "Winterweizen",
+          "strawRatio": 1,
+          "load": 1,
+          "working": true
+        },
+        "hitch": {
+          "min": 30,
+          "max": 100,
+          "position": 30
+        },
+        "mass": {
+          "value": 3.36,
+          "empty": 3.36
+        },
+        "name": "John Deere 630X",
+        "position": "FRONT",
+        "jointDescIndex": 1,
+        "selection": {
+          "selectable": true,
+          "selected": false
+        },
+        "wearable": {
+          "wear": 8,
+          "damage": 1,
+          "dirt": 38,
+          "unit": "%"
+        },
+        "schema": {
+          "name": "COMBINE_HEADER",
+          "borderLeft": 0.05,
+          "offsetY": 0,
+          "borderRight": 0.05,
+          "offsetX": 0
+        }
+      }
+    ],
+    "speed": {
+      "value": 8.55,
+      "direction": "FORWARD",
+      "limit": 8.6,
+      "unit": "km/h"
+    },
+    "discharge": {
+      "fillUnitIndex": 1,
+      "canToggle": true,
+      "hasObject": false,
+      "allowed": true,
+      "state": "OFF",
+      "nodeIndex": 1,
+      "hitTerrain": false
+    },
+    "wearable": {
+      "wear": 8,
+      "damage": 0,
+      "dirt": 38,
+      "unit": "%"
+    },
+    "harvest": {
+      "hectares": 2.77,
+      "canToggleSwath": true,
+      "fruitType": "WINTERWHEAT",
+      "chopperAvailable": true,
+      "swathActive": true,
+      "fillType": "WINTERWHEAT",
+      "swathAvailable": true,
+      "realisticHarvesting": {
+        "targetLoad": 0.9,
+        "clog": {
+          "state": "BUILDING",
+          "level": 31.82,
+          "reversing": false,
+          "cause": "SETTINGS"
+        },
+        "loss": 18.44,
+        "calibration": {
+          "cleaning": {
+            "severity": 2,
+            "text": "GEBLÄSE ZU NIEDRIG / SPREUDECKE"
+          },
+          "profiles": [
+            {
+              "id": "1798123572_934",
+              "crop": "Winterweizen",
+              "name": "Winterweizen",
+              "active": false
+            },
+            {
+              "id": "1",
+              "crop": "Sommergerste",
+              "name": "BARLEY",
+              "active": false
+            },
+            {
+              "id": "2",
+              "crop": "Buckwheat",
+              "name": "BUCKWHEAT",
+              "active": false
+            }
+          ],
+          "crop": "Winterweizen",
+          "separation": {
+            "severity": 2,
+            "text": "UNTERDRUSCH / VERSTOPFUNG"
+          },
+          "parameters": [
+            {
+              "optimal": 72,
+              "id": "fan",
+              "step": 10,
+              "unit": "RPM",
+              "min": 300,
+              "name": "Gebläsedrehzahl",
+              "section": "CLEANING",
+              "value": 0,
+              "tolerance": 6,
+              "max": 1200
+            },
+            {
+              "optimal": 64,
+              "id": "rotor",
+              "step": 10,
+              "unit": "RPM",
+              "min": 200,
+              "name": "Rotordrehzahl",
+              "section": "SEPARATION",
+              "value": 0,
+              "tolerance": 6,
+              "max": 1100
+            },
+            {
+              "optimal": 48,
+              "id": "upperSieve",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Obersieb",
+              "section": "CLEANING",
+              "value": 0,
+              "tolerance": 5,
+              "max": 30
+            },
+            {
+              "optimal": 28,
+              "id": "lowerSieve",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Untersieb",
+              "section": "CLEANING",
+              "value": 0,
+              "tolerance": 5,
+              "max": 25
+            },
+            {
+              "optimal": 14,
+              "id": "feeder",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Dreschkorbabstand",
+              "section": "SEPARATION",
+              "value": 0,
+              "tolerance": 4,
+              "max": 50
+            }
+          ]
+        },
+        "weeds": 6.72,
+        "highMoisture": false,
+        "moistureLimit": 14.5,
+        "moistureMode": "GRAIN",
+        "yield": 4.36,
+        "tier": 4,
+        "moisture": 11.95,
+        "throughput": 28.8,
+        "load": 0.9,
+        "speedLimit": 8.6
+      },
+      "title": "Winterweizen",
+      "rainWarning": false,
+      "bufferCombine": false,
+      "hectaresSession": 1.21,
+      "filling": true,
+      "rainBlocked": false
+    },
+    "lights": {
+      "beaconLight": false,
+      "indicator": {
+        "right": false,
+        "left": false,
+        "hazard": false
+      },
+      "workLight": {
+        "front": false,
+        "back": false
+      },
+      "light": {
+        "highBeam": false,
+        "lowBeam": false
+      }
+    },
+    "type": "combineDrivable",
+    "operatingTime": {
+      "value": "0.74",
+      "unit": "h"
+    },
+    "ai": {
+      "active": false
+    },
+    "foldable": "EXTENDED",
+    "motor": {
+      "rpm": {
+        "value": 2160,
+        "max": 2200,
+        "min": 0
+      },
+      "direction": "FORWARD",
+      "parkingBrake": false,
+      "temperatur": {
+        "value": 93,
+        "min": 20,
+        "max": 120,
+        "unit": "°C"
+      },
+      "state": "ON",
+      "maxSpeed": {
+        "backward": 15,
+        "forward": 42
+      },
+      "awd": false,
+      "gear": {
+        "value": "D",
+        "isNeutral": false
+      },
+      "diffLock": {
+        "front": false,
+        "back": false
+      },
+      "load": {
+        "value": 67.59,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      },
+      "fillUnits": {
+        "def": {
+          "fillLevelPercentage": 94,
+          "title": "Synthetische Harnstofflösung",
+          "value": 30,
+          "capacity": 33,
+          "unit": "l"
+        },
+        "fuel": {
+          "type": "diesel",
+          "title": "Diesel",
+          "fillLevelPercentage": 81,
+          "value": 647,
+          "usage": 234.53,
+          "capacity": 800,
+          "unit": "l"
+        }
+      }
+    },
+    "mass": {
+      "value": 21.69,
+      "empty": 13.945
+    },
+    "pipe": {
+      "state": "RETRACTED",
+      "current": 1,
+      "numStates": 2,
+      "target": 1
+    },
+    "name": "John Deere T670",
+    "ads": {
+      "electrical": {
+        "lowBelow": 24,
+        "unit": "V",
+        "systemVoltage": 28.3
+      },
+      "transmissionTemperatur": {
+        "value": 74,
+        "min": 20,
+        "max": 120,
+        "unit": "°C"
+      },
+      "fuel": {
+        "current": 225.7,
+        "areaUnit": "l/ha",
+        "perHectare": 22.6,
+        "average": 176.8,
+        "unit": "l/h"
+      },
+      "hydraulics": {
+        "flow": {
+          "warning": false,
+          "value": 30.9,
+          "max": 260,
+          "demand": 30.9,
+          "unit": "l/min"
+        },
+        "pressure": {
+          "value": 131,
+          "warning": false,
+          "max": 200,
+          "unit": "bar"
+        },
+        "oil": {
+          "critAt": 100,
+          "warnAt": 80,
+          "temperatur": {
+            "value": 57,
+            "min": 20,
+            "max": 120,
+            "unit": "°C"
+          }
+        }
+      },
+      "lamps": {
+        "coolant": "OFF",
+        "warning": "OFF",
+        "oil": "OFF",
+        "transmission": "OFF",
+        "battery": "OFF",
+        "service": "OFF",
+        "engine": "OFF",
+        "brakes": "OFF"
+      },
+      "load": {
+        "value": 90,
+        "unit": "%",
+        "overloadAt": 85
+      },
+      "service": {
+        "interval": 5,
+        "hours": 0.7
+      }
+    },
+    "gps": {
+      "enabled": true,
+      "heading": 118,
+      "linesVisible": false,
+      "active": true,
+      "course": {
+        "distanceToEndM": 288.02,
+        "isLeft": true,
+        "segmentCount": 16,
+        "worked": "f7ff",
+        "courseId": "2",
+        "segmentIndex": 1,
+        "workedCount": 15,
+        "deviationM": -0.01
+      },
+      "headingUnit": "°"
+    },
+    "schema": {
+      "name": "HARVESTER",
+      "attacherJoint": [
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": true
+        },
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": false
+        }
+      ],
+      "borderLeft": 0.05,
+      "offsetY": 0,
+      "borderRight": 0.05,
+      "offsetX": 0
+    },
+    "isTurnedOn": true
+  },
+  "version": "40",
+  "environment": {
+    "time": "13:27",
+    "pda": {
+      "filename": "C:/users/steamuser/Documents/My Games/FarmingSimulator2025/mods/FS25_Am_MLK/maps/overview.png",
+      "player": {
+        "heading": 118,
+        "posX": 0.21233624219894,
+        "farmId": 1,
+        "posZ": 0.14422911405563,
+        "headingUnit": "°"
+      }
+    },
+    "date": "01.08.2024",
+    "weather": {
+      "temperature": {
+        "min": 24,
+        "current": 33,
+        "max": 34,
+        "unit": "°C"
+      }
+    },
+    "language": "de"
+  }
+}

@@ -5,7 +5,7 @@ import net.vertexdezign.vdt.app.i18n.BalerStrings
 internal object DeBaler : BalerStrings {
   override val bale = "Ballen"
   override fun ofCapacity(value: String, capacity: String, unit: String): String = "$value von $capacity $unit".trim()
-  override val size = "Größe"
+  override val size = "Grösse"
   override fun afterThisBale(size: String): String = "$size nach diesem Ballen"
   override val diameter = "Durchmesser"
   override fun squareShape(width: String, height: String): String = "lang, $width x $height cm"
@@ -27,10 +27,10 @@ internal object DeBaler : BalerStrings {
   override val cannotWrap = "Ballen kann nicht gewickelt werden"
   override val dropBale = "Ballen ablegen"
   override val dropUnfinished = "Unfertigen Ballen ablegen"
-  override val closeTailgate = "Heckklappe schließen"
+  override val closeTailgate = "Heckklappe schliessen"
   override val tipPlatform = "Plattform kippen"
   override val tailgateOpen = "Heckklappe offen"
-  override val tailgateClosing = "Heckklappe schließt"
+  override val tailgateClosing = "Heckklappe schliesst"
   override val baleReady = "Ballen fertig"
   override val baling = "Presst"
   override val idle = "Steht"

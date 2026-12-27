@@ -30,10 +30,10 @@ Lade beide Zip-Dateien herunter:
 
 Kopiere **beide Zip-Dateien, ungeöffnet**, in deinen FS25-`mods`-Ordner:
 
-- **Windows:** `Documents\My Games\FarmingSimulator2025\mods` — der Ordner heißt auf der Platte
+- **Windows:** `Documents\My Games\FarmingSimulator2025\mods` — der Ordner heisst auf der Platte
   `Documents`, auch wenn der Explorer ihn als **Dokumente** anzeigt.
   Wenn dein Dokumente-Ordner mit OneDrive synchronisiert wird, liegt er stattdessen in deinem
-  OneDrive-Ordner, und dort heißt er auch auf der Platte `Dokumente` (`OneDrive\Dokumente\...`).
+  OneDrive-Ordner, und dort heisst er auch auf der Platte `Dokumente` (`OneDrive\Dokumente\...`).
   Das ist normal: VDTerminal fragt Windows, wo dein Dokumente-Ordner liegt.
 - **Linux (Steam/Proton):** tief im Proton-Prefix. So findest du ihn:
   ```bash
@@ -67,18 +67,18 @@ QR-Code für das Tablet:
 
 ![Die Seite Verbinden im Fenster von VDTerminal](https://raw.githubusercontent.com/VertexDezign/VDTelemetry/main/screenshots/desktop/connect_de.png)
 
-**Das Schließen des Fensters beendet VDTerminal nicht.** Die Dashboards bleiben verbunden, und
+**Das Schliessen des Fensters beendet VDTerminal nicht.** Die Dashboards bleiben verbunden, und
 VDTerminal läuft im Infobereich weiter (das Symbol neben der Uhr), wo du das Fenster zurückholst. Zum
 Beenden wählst du **VDTerminal beenden** im Menü des Symbols oder unten im Fenster. Beim ersten
-Schließen fragt das Fenster, was von beidem du willst. Antwortest du **Beenden** und setzt den Haken
-bei *Auswahl merken*, beendet das Schließen VDTerminal von da an; *Beim Schließen des Fensters* in den
+Schliessen fragt das Fenster, was von beidem du willst. Antwortest du **Beenden** und setzt den Haken
+bei *Auswahl merken*, beendet das Schliessen VDTerminal von da an; *Beim Schliessen des Fensters* in den
 **Einstellungen** stellt das zurück. Startest du VDTerminal ein zweites Mal, kommt einfach das laufende
 Fenster wieder nach vorne.
 
 Unter Linux braucht das Symbol einen Desktop, der es anzeigt: KDE und die meisten Wayland-Leisten
 (z. B. Waybar) tun das, ein unverändertes GNOME braucht die Erweiterung *AppIndicator*. Ohne
 Infobereich holt ein erneuter Start von VDTerminal das geschlossene Fenster zurück. Konnte VDTerminal
-in seltenen Fällen auch diesen Weg nicht einrichten, versteckt es das Fenster gar nicht: Das Schließen
+in seltenen Fällen auch diesen Weg nicht einrichten, versteckt es das Fenster gar nicht: Das Schliessen
 fragt dann, ob es beendet werden soll.
 
 ## 3. Das Dashboard öffnen
@@ -86,7 +86,7 @@ fragt dann, ob es beendet werden soll.
 - **Auf dem Spiele-PC:** <http://localhost:3001>
 - **Auf Tablet oder Handy:** den QR-Code auf der Seite **Verbinden** mit der Kamera des Geräts
   scannen, oder die Adresse unter *Andere Geräte* eintippen, also z. B. `http://192.168.1.42:3001`.
-  Der Code zeigt die sichere Adresse (siehe *Die sichere Adresse* unten), außer du wählst mit dem
+  Der Code zeigt die sichere Adresse (siehe *Die sichere Adresse* unten), ausser du wählst mit dem
   Knopf **QR** daneben eine andere; beim ersten Mal kommt also die Zertifikatswarnung. Ist die sichere
   Adresse in den Einstellungen abgeschaltet, zeigt er die einfache. Das Gerät muss im selben Netzwerk
   (WLAN) sein wie der PC.
@@ -145,7 +145,7 @@ Im Spiel: *Einstellungen → Allgemeine Einstellungen*, nach unten zu **VDTeleme
 **Export aktiviert** einschalten. Das wirkt sofort — es muss nichts neu gestartet werden.
 
 Die Einstellung gehört zu deiner Spielinstallation und nicht zu einem Spielstand, du machst das also
-einmal pro PC. Im Mehrspieler heißt das: nur wer ein Dashboard will, schaltet ein; für alle anderen
+einmal pro PC. Im Mehrspieler heisst das: nur wer ein Dashboard will, schaltet ein; für alle anderen
 entstehen keine Kosten, denn jeder Client schreibt seine eigenen Dateien auf seinem eigenen Rechner.
 
 ## 5. Prüfen, ob Daten ankommen
@@ -164,7 +164,7 @@ die Ursache ist.
 **Die Seite meldet, dass sie nicht verbinden kann, oder lädt gar nicht**
 
 - VDTerminal läuft nicht — es wurde beendet, oder der PC wurde neu gestartet. Starte es erneut.
-  (Das Schließen seines Fensters beendet es nicht, außer du hast es so eingestellt.)
+  (Das Schliessen seines Fensters beendet es nicht, ausser du hast es so eingestellt.)
 - Auf dem Tablet: falsche Adresse, falsches Netzwerk, oder die Firewall-Abfrage wurde weggeklickt.
   Prüfe unter Windows in der Windows Defender Firewall → *App zulassen*, ob `VDTerminal` für
   **private** Netzwerke angehakt ist.
@@ -190,7 +190,7 @@ die Ursache ist.
 Gesucht ist der Ordner, in dem `modSettings`, `mods` und `savegame1` liegen. Öffne im Fenster von
 VDTerminal die **Einstellungen**, wähle unter *Spiel* den Ordner mit **Durchsuchen…** und drücke
 **Übernehmen und Server neu starten**. Die Zeile unter dem Feld sagt, ob der Ordner stimmt: *Die Mod
-hat hier … geschrieben* heißt ja. Dass der Export noch an ist, heißt es nicht — die Datei bleibt
+hat hier … geschrieben* heisst ja. Dass der Export noch an ist, heisst es nicht — die Datei bleibt
 liegen, wenn er abgeschaltet wird; eine alte Zeit dort führt also zurück zu Punkt 1 oben. *Wo
 VDTerminal sucht* zeigt die Orte, die es von sich aus prüft.
 

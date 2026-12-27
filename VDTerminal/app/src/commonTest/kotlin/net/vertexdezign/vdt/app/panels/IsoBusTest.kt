@@ -2,22 +2,27 @@ package net.vertexdezign.vdt.app.panels
 
 import net.vertexdezign.vdt.app.i18n.Numbers
 import net.vertexdezign.vdt.app.i18n.en.English
+import net.vertexdezign.vdt.model.ClogState
+import net.vertexdezign.vdt.model.CombineXp
 import net.vertexdezign.vdt.model.ControlGroup
 import net.vertexdezign.vdt.model.Cutter
 import net.vertexdezign.vdt.model.DischargeReason
 import net.vertexdezign.vdt.model.FillUnit
 import net.vertexdezign.vdt.model.FillUnits
 import net.vertexdezign.vdt.model.Harvest
+import net.vertexdezign.vdt.model.HarvesterClog
 import net.vertexdezign.vdt.model.Hitch
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.Mixer
 import net.vertexdezign.vdt.model.MixerIngredient
+import net.vertexdezign.vdt.model.RealisticHarvesting
 import net.vertexdezign.vdt.model.TensionBelts
 import net.vertexdezign.vdt.model.Vehicle
 import net.vertexdezign.vdt.model.WorkArea
 import net.vertexdezign.vdt.model.WorkMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -331,6 +336,37 @@ class IsoBusTest {
         implement = listOf(header),
       )
     assertEquals(7.2f, combineRigOf(rigMachines(rig))?.cutWidth)
+  }
+
+  // -------------------------------------------------------------------------
+  // The capacity mods
+  // -------------------------------------------------------------------------
+
+  @Test
+  fun theFiguresComeFromWhicheverCapacityModIsInstalled() {
+    assertNull(Harvest().figures)
+
+    val xp = assertNotNull(Harvest(combineXp = CombineXp(throughput = 43.8, load = 0.55)).figures)
+    assertEquals(43.8, xp.throughput)
+    assertFalse(xp.engineLoad)
+
+    val rh =
+      assertNotNull(Harvest(realisticHarvesting = RealisticHarvesting(load = 0.85, speedLimit = 6.4)).figures)
+    assertEquals(0.85, rh.load)
+    assertEquals(6.4, rh.speedLimit)
+    // The bar has to say which of the two it is drawing.
+    assertTrue(rh.engineLoad)
+  }
+
+  @Test
+  fun everyStageOfAClogReadsDifferentlyWithoutItsColour() {
+    assertEquals("Clogging 40%", clogLabel(English, HarvesterClog(ClogState.BUILDING, 40.0)))
+    assertEquals("Slipping 70%", clogLabel(English, HarvesterClog(ClogState.SLIPPING, 70.0)))
+    assertEquals("Jammed", clogLabel(English, HarvesterClog(ClogState.JAMMED, 100.0)))
+    // Clearing a jam is watched by its percentage, so reversing says that instead of the stage.
+    assertEquals("Reversing 80%", clogLabel(English, HarvesterClog(ClogState.JAMMED, 80.0, reversing = true)))
+    // A stage from a newer mod is not guessed at.
+    assertNull(clogLabel(English, HarvesterClog(state = null, level = 50.0)))
   }
 
   // -------------------------------------------------------------------------

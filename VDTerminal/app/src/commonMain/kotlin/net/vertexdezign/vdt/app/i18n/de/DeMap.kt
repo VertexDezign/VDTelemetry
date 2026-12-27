@@ -10,7 +10,7 @@ internal object DeMap : MapStrings {
   override val filtersAndSearch = "Filter & Suche"
   override val courseUp = "Fahrtrichtung oben"
   override val followMachine = "Maschine folgen"
-  override val zoomIn = "vergrößern"
+  override val zoomIn = "vergrössern"
   override val zoomOut = "verkleinern"
 
   override val search = "Feld / Ort suchen…"
@@ -45,7 +45,7 @@ internal object DeMap : MapStrings {
   override val layerGrowth = "Wachstum"
   override val layerSoil = "Boden"
 
-  override val close = "schließen"
+  override val close = "schliessen"
   override val farmland = "Grundstück"
   override val owner = "Besitzer"
   override val area = "Fläche"

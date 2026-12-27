@@ -3,7 +3,7 @@ package net.vertexdezign.vdt.app.i18n.de
 import net.vertexdezign.vdt.app.i18n.AutoDriveStrings
 
 internal object DeAutoDrive : AutoDriveStrings {
-  override val closeList = "Liste schließen"
+  override val closeList = "Liste schliessen"
   override val notInstalled = "AutoDrive ist nicht installiert"
   override val notInVehicle = "Nicht in einem Fahrzeug"
   override val notDriven = "AutoDrive fährt dieses Fahrzeug nicht"

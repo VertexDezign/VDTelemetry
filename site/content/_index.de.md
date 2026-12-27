@@ -26,7 +26,7 @@ features:
 apps:
   nav: Apps
   heading: Apps
-  intro: Alles, womit der Hof läuft, nur einen Tipp entfernt. Tippe auf einen Screenshot für die volle Größe.
+  intro: Alles, womit der Hof läuft, nur einen Tipp entfernt. Tippe auf einen Screenshot für die volle Grösse.
 
 setup:
   nav: Einrichtung
