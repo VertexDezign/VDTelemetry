@@ -913,8 +913,8 @@ class VdtModelTest {
 
   @Test
   fun decodesRealisticHarvesting() {
-    // Mod version 39. Inline for what the captures below do not show: damp grain, a lower tier, another
-    // cause of a clog than the settings.
+    // Mod version 39. Inline for what the captures below do not show: a clog from another cause
+    // than the settings, and tokens this build does not know.
     val text =
       """{"version":"39","vehicle":{"harvest":{"filling":true,"realisticHarvesting":{"tier":2,"load":1.04,""" +
         """"targetLoad":0.9,"throughput":43.8,"yield":8.2,"speedLimit":6.4,"loss":1.26,"moisture":16.2,""" +
@@ -948,7 +948,8 @@ class VdtModelTest {
 
   @Test
   fun decodesTheHarvesterCalibration() {
-    // Mod version 40. Inline for what the captures (tier 4) do not have: a part without an ideal range.
+    // Mod version 40. Inline for what the captures do not have: a part the mod gives no unit, and one
+    // section badly set beside a good one.
     val text =
       """{"version":"40","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"calibration":{""" +
         """"machine":4711,"crop":"Weizen",""" +
@@ -1029,6 +1030,27 @@ class VdtModelTest {
     assertEquals("RPM", fan.unit)
     assertEquals(listOf(true, false, false), calibration.profiles.map { it.active })
     assertEquals(HarvesterProfile("1", "BARLEY", "Sommergerste", active = false), calibration.profiles[1])
+  }
+
+  @Test
+  fun decodesTheRealisticHarvestingTierCaptures() {
+    // Three combines on one farm, one per electronics package below the top, in damp wheat.
+    val machines = (1..3).map { tier ->
+      val data = model("realisticHarvesting/combine_tier$tier.json")
+      assertJsonRoundTrips(data)
+      val harvesting = assertNotNull(data.vehicle?.harvest?.realisticHarvesting)
+      assertEquals(tier, harvesting.tier)
+      assertEquals(true, harvesting.highMoisture)
+      harvesting
+    }
+    // The mechanical machine has no loss sensor and is not told where its parts belong — but still how it does.
+    assertEquals(listOf(null, 0.19, 0.58), machines.map { it.loss })
+    val (mechanical, sensors, terminal) = machines.map { assertNotNull(it.calibration) }
+    assertTrue(mechanical.parameters.all { it.optimal == null && it.tolerance == null })
+    assertEquals(HarvesterDiagnosis("OPTIMAL", 0), mechanical.separation)
+    assertTrue((sensors.parameters + terminal.parameters).all { it.optimal != null && it.tolerance != null })
+    // What the settings screen tells them apart by.
+    assertEquals(listOf(258, 351, 355), listOf(mechanical, sensors, terminal).map { it.machine })
   }
 
   @Test
