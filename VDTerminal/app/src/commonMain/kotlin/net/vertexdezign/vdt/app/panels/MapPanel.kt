@@ -603,6 +603,8 @@ fun MapPanel(
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
       val density = LocalDensity.current
       val side = with(density) { minOf(maxWidth, maxHeight).toPx() }
+      // What the panel has beside (or above and below) the square: map is drawn there as well.
+      val bleed = with(density) { Offset((maxWidth.toPx() - side) / 2f, (maxHeight.toPx() - side) / 2f) }
       LaunchedEffect(side) { sidePx = side }
 
       // Smoothly interpolate the player's normalized position over one telemetry sample
@@ -622,7 +624,7 @@ fun MapPanel(
           dragOffset
         }
       // The one transform every overlay projects through (see MapProjection).
-      val projection = MapProjection(side, scale, applied, rotationFor(), anchor)
+      val projection = MapProjection(side, scale, applied, rotationFor(), anchor, bleed)
       // Let the long-lived gestures read the current transform without restarting the pointer input.
       val currentProjection by rememberUpdatedState(projection)
 
@@ -631,12 +633,12 @@ fun MapPanel(
       // and pans about the box corner. Nested, they compose into exactly MapProjection.toScreen —
       // scale, translate, then rotate — so the raster and the vectors cannot drift apart.
       //
-      // The gestures live on the outer box, OUTSIDE its own rotation layer, so they keep receiving
-      // plain box coordinates and the unrotating above stays the only place rotation is undone.
+      // The gestures live on a box of their own under both, so no layer turns their coordinates and
+      // unrotating stays the only place rotation is undone. It fills the panel rather than the square,
+      // because the map does too; `bleed` takes a pointer position into the square's frame.
       androidx.compose.foundation.layout.Box(
         Modifier
-          .size(with(density) { side.toDp() })
-          .align(Alignment.Center)
+          .fillMaxSize()
           .pointerInput(Unit) {
             detectTransformGestures { centroid, pan, zoom, _ ->
               // Continue from the current on-screen offset; a pan ends centering.
@@ -649,7 +651,8 @@ fun MapPanel(
               // turned, so both are taken back through the rotation first — otherwise a drag on a
               // course-up map slides the world off at an angle to the finger.
               dragOffset =
-                zoomedOffset(base, current.unrotate(centroid), scale, newScale) + current.unrotateVector(pan)
+                zoomedOffset(base, current.unrotate(centroid - current.bleed), scale, newScale) +
+                current.unrotateVector(pan)
               scale = newScale
             }
           }.pointerInput(Unit) {
@@ -666,7 +669,8 @@ fun MapPanel(
                   // per event so a notch is a single increment (trackpads still get
                   // proportional sub-steps from their smaller fractional deltas).
                   val step = dy.coerceIn(-1f, 1f)
-                  zoomAround(1.15f.pow(-step), change.position.x, change.position.y)
+                  val focal = change.position - currentProjection.bleed
+                  zoomAround(1.15f.pow(-step), focal.x, focal.y)
                   change.consume()
                 }
               }
@@ -674,11 +678,11 @@ fun MapPanel(
           }.pointerInput(mapData, side) {
             // Tap a field label to open its info popup; a tap that hits none closes an open one.
             // detectTapGestures coexists with the transform/scroll handlers above: it cancels itself
-            // when a drag starts, so panning is unaffected. Positions arrive in the *screen* space of
-            // this side×side box — the same frame the transform gesture's centroid and `applied`
-            // live in — so a label is projected through the same MapProjection the overlay draws
-            // with, and matched within a constant on-screen radius.
-            detectTapGestures { tap ->
+            // when a drag starts, so panning is unaffected. Less the bleed, a position is in the
+            // *screen* space of the side×side box — the same frame the transform gesture's centroid
+            // and `applied` live in — so a label is projected through the same MapProjection the
+            // overlay draws with, and matched within a constant on-screen radius.
+            detectTapGestures { position ->
               // Only fields that are actually drawn are tappable — with the overlay hidden there are
               // no labels on screen, so a tap must not open a popup for an invisible field.
               val fields = mapData?.fields
@@ -687,6 +691,7 @@ fun MapPanel(
                 return@detectTapGestures
               }
               val hitProjection = currentProjection
+              val tap = position - hitProjection.bleed
               val radius = FIELD_TAP_RADIUS_DP.toPx()
               var bestId: Int? = null
               var bestDist = radius
@@ -700,7 +705,13 @@ fun MapPanel(
               }
               selectedFieldId = bestId
             }
-          }.graphicsLayer {
+          },
+      )
+      androidx.compose.foundation.layout.Box(
+        Modifier
+          .size(with(density) { side.toDp() })
+          .align(Alignment.Center)
+          .graphicsLayer {
             // Outer: course-up's rotation, about the vehicle anchor.
             rotationZ = projection.rotationDeg
             transformOrigin = TransformOrigin(projection.pivot.x / side, projection.pivot.y / side)
@@ -1684,7 +1695,13 @@ private fun BoxScope.MapDataOverlay(
         7.dp.toPx()
       }
 
-    clipRect {
+    // To the panel, not to this canvas: the canvas is the square, and the map goes on beside it.
+    clipRect(
+      left = -projection.bleed.x,
+      top = -projection.bleed.y,
+      right = size.width + projection.bleed.x,
+      bottom = size.height + projection.bleed.y,
+    ) {
       for (mission in accepted) {
         val x = mission.posX ?: continue
         val z = mission.posZ ?: continue
