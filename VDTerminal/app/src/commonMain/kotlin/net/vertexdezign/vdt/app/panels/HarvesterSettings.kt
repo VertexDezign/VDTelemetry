@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -479,11 +480,13 @@ private fun SettingRow(
   val s = LocalStrings.current.harvester
   var dragging by remember(key) { mutableStateOf<Int?>(null) }
   var sent by remember(key) { mutableStateOf<Int?>(null) }
+  // Counts the sends, so sending the same value again waits its full time too.
+  var sends by remember(key) { mutableIntStateOf(0) }
   LaunchedEffect(sent, value) {
     if (sent == value) sent = null
   }
   // Apart from the above, so a value on its way to what was sent does not extend the wait.
-  LaunchedEffect(sent) {
+  LaunchedEffect(sends) {
     if (sent != null) {
       delay(ECHO_MS)
       sent = null
@@ -493,6 +496,7 @@ private fun SettingRow(
   val set = { next: Int ->
     if (next != shown || dragging != null) {
       sent = next
+      sends++
       onSet(next)
     }
   }
