@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -80,7 +81,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -92,7 +92,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -102,6 +102,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -1477,7 +1478,8 @@ private val DrivableVehicleTypes =
  * space, re-projected each draw through the image's exact transform ([projection]) with a
  * zoom-compensated stroke — so they hug the map at any zoom but keep a constant on-screen line
  * width. Labels, POI dots and vehicle arrows are constant-size like the player marker; secondary
- * text (field area, POI/vehicle names) only appears above [DETAIL_ZOOM].
+ * text (field area, POI/vehicle names) only appears above [DETAIL_ZOOM]. All text is collected while
+ * the markers are drawn and goes on top of them at the end, less what [placeLabels] finds no room for.
  */
 @Composable
 private fun BoxScope.MapDataOverlay(
@@ -1618,6 +1620,27 @@ private fun BoxScope.MapDataOverlay(
 
     fun onCanvas(pos: Offset) = projection.isVisible(pos, OVERLAY_CULL_MARGIN)
 
+    val labels = ArrayList<MapLabel<TextLayoutResult>>()
+
+    // Ask for [text] centred on [center]; whether it is drawn is settled once all of them are known.
+    fun label(
+      text: String,
+      center: Offset,
+      style: TextStyle,
+      priority: MapLabelPriority,
+      weight: Float = 0f,
+      under: MapLabel<TextLayoutResult>? = null,
+    ): MapLabel<TextLayoutResult> {
+      val layout = textMeasurer.measure(AnnotatedString(text), style)
+      val size = layout.size.toSize()
+      val rect = Rect(center - Offset(size.width / 2f, size.height / 2f), size)
+      return MapLabel(layout, rect, priority, weight, under).also { labels += it }
+    }
+
+    // The search hit keeps its name whatever it is: the map was just moved there to show it.
+    fun priorityAt(x: Float, z: Float, otherwise: MapLabelPriority) =
+      if (highlight == Offset(x, z)) MapLabelPriority.Highlighted else otherwise
+
     // Course-up and text: the labels below need NO counter-rotation, and adding one is a bug — it
     // shipped as one. This canvas is never rotated; only the *positions* pass through the rotation,
     // inside toScreen, so a label drawn at a projected point is upright to begin with. Turning it
@@ -1648,9 +1671,23 @@ private fun BoxScope.MapDataOverlay(
       for (field in mapData.fields) {
         val pos = toScreen(field.labelX, field.labelZ)
         if (!onCanvas(pos)) continue
-        drawCenteredText(textMeasurer, field.name.ifBlank { field.id.toString() }, pos, labelStyle)
+        // The larger field first, so a zoomed-out map keeps the numbers of the land that shows.
+        val number =
+          label(
+            field.name.ifBlank { field.id.toString() },
+            pos,
+            labelStyle,
+            priorityAt(field.labelX, field.labelZ, MapLabelPriority.FieldNumber),
+            weight = field.areaHa,
+          )
         if (scale >= DETAIL_ZOOM && field.areaHa > 0f) {
-          drawCenteredText(textMeasurer, numbers.formatHa(field.areaHa), pos + Offset(0f, 12.dp.toPx()), detailStyle)
+          label(
+            numbers.formatHa(field.areaHa),
+            pos + Offset(0f, 12.dp.toPx()),
+            detailStyle,
+            MapLabelPriority.FieldArea,
+            under = number,
+          )
         }
       }
     }
@@ -1664,7 +1701,12 @@ private fun BoxScope.MapDataOverlay(
         drawCircle(VdtColors.White, radius = 4.dp.toPx(), center = pos)
         drawCircle(poiCategoryColor(category), radius = 3.dp.toPx(), center = pos)
         if (scale >= DETAIL_ZOOM && poi.name.isNotBlank()) {
-          drawCenteredText(textMeasurer, poi.name, pos + Offset(0f, 12.dp.toPx()), detailStyle)
+          label(
+            poi.name,
+            pos + Offset(0f, 12.dp.toPx()),
+            detailStyle,
+            priorityAt(poi.posX, poi.posZ, MapLabelPriority.Place),
+          )
         }
       }
     }
@@ -1754,7 +1796,12 @@ private fun BoxScope.MapDataOverlay(
         // its circle is down to the minimum.
         drawCircle(tint, radius = 2.5.dp.toPx(), center = pos)
         if (scale >= DETAIL_ZOOM && mission.title.isNotBlank() && onCanvas(pos)) {
-          drawCenteredText(textMeasurer, mission.title, pos + Offset(0f, worldRadiusPx + 8.dp.toPx()), detailStyle)
+          label(
+            mission.title,
+            pos + Offset(0f, worldRadiusPx + 8.dp.toPx()),
+            detailStyle,
+            MapLabelPriority.Contract,
+          )
         }
       }
     }
@@ -1795,13 +1842,31 @@ private fun BoxScope.MapDataOverlay(
         if (v.isAI) {
           drawCircle(VdtColors.White, radius = 1.5.dp.toPx(), center = pos)
         }
-        if (scale >= DETAIL_ZOOM && v.name.isNotBlank()) {
-          drawCenteredText(textMeasurer, v.name, pos + Offset(0f, 14.dp.toPx()), detailStyle)
-        }
+        // A machine that drives before the tool on it, which is standing in the same place.
+        val weight = if (v.type in DrivableVehicleTypes) 1f else 0f
+        val name =
+          if (scale >= DETAIL_ZOOM && v.name.isNotBlank()) {
+            label(
+              v.name,
+              pos + Offset(0f, 14.dp.toPx()),
+              detailStyle,
+              priorityAt(v.posX, v.posZ, MapLabelPriority.Vehicle),
+              weight,
+            )
+          } else {
+            null
+          }
         // Who is driving or riding in it, a line under the machine's name.
         val names = if (showPlayers) occupants[v.id] else null
         if (scale >= DETAIL_ZOOM && names != null) {
-          drawCenteredText(textMeasurer, names.joinToString(", "), pos + Offset(0f, 25.dp.toPx()), detailStyle)
+          label(
+            names.joinToString(", "),
+            pos + Offset(0f, 25.dp.toPx()),
+            detailStyle,
+            MapLabelPriority.Vehicle,
+            weight,
+            under = name,
+          )
         }
       }
     }
@@ -1824,7 +1889,7 @@ private fun BoxScope.MapDataOverlay(
         drawCircle(tint, radius = 4.5.dp.toPx(), center = pos)
         drawCircle(VdtColors.White, radius = 4.5.dp.toPx(), center = pos, style = Stroke(width = 1.dp.toPx()))
         if (scale >= DETAIL_ZOOM && p.name.isNotBlank()) {
-          drawCenteredText(textMeasurer, p.name, pos + Offset(0f, 14.dp.toPx()), detailStyle)
+          label(p.name, pos + Offset(0f, 14.dp.toPx()), detailStyle, MapLabelPriority.Vehicle)
         }
       }
     }
@@ -1858,15 +1923,21 @@ private fun BoxScope.MapDataOverlay(
           drawPath(diamond, VdtColors.White, style = Stroke(width = 1.dp.toPx()))
         }
         if ((own || scale >= DETAIL_ZOOM) && destination.name.isNotBlank()) {
-          drawCenteredText(
-            textMeasurer,
+          label(
             destination.name,
             pos + Offset(0f, half + 7.dp.toPx()),
             if (own) labelStyle else detailStyle,
+            priorityAt(
+              destination.posX,
+              destination.posZ,
+              if (own) MapLabelPriority.OwnDestination else MapLabelPriority.Place,
+            ),
           )
         }
       }
     }
+
+    for (label in placeLabels(labels)) drawText(label.content, topLeft = label.rect.topLeft)
 
     // Search-hit ring, always on top of the markers it points at.
     highlight?.let {
@@ -1964,11 +2035,6 @@ private fun farmTint(farmId: Int?, playerFarmId: Int?, farmColors: Map<Int, Colo
   val owner = farmId ?: return palette.textSecondary
   farmColors[owner]?.let { return it }
   return if (playerFarmId == null || owner == playerFarmId) palette.green else palette.red
-}
-
-private fun DrawScope.drawCenteredText(measurer: TextMeasurer, text: String, center: Offset, style: TextStyle) {
-  val layout = measurer.measure(AnnotatedString(text), style)
-  drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f))
 }
 
 /**
