@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -226,7 +228,8 @@ private fun compareOptional(a: Float?, b: Float?, ascending: Boolean): Int = whe
 @Composable
 private fun FleetMasterDetail(data: FleetData, onShowOnMap: (FleetVehicle) -> Unit) {
   val strings = LocalStrings.current
-  var query by remember { mutableStateOf("") }
+  val search = rememberTextFieldState()
+  val query = search.text.toString()
   var view by remember { mutableStateOf(FleetView.ALL) }
   var sort by remember { mutableStateOf(FleetSort.NAME) }
   var ascending by remember { mutableStateOf(true) }
@@ -249,12 +252,11 @@ private fun FleetMasterDetail(data: FleetData, onShowOnMap: (FleetVehicle) -> Un
 
   Column(Modifier.fillMaxSize()) {
     FleetControls(
-      query = query,
+      search = search,
       views = views,
       view = activeView,
       sort = sort,
       ascending = ascending,
-      onQuery = { query = it },
       onView = { view = it },
       onSort = { sort = it },
       onDirection = { ascending = !ascending },
@@ -305,12 +307,11 @@ private fun FleetMasterDetail(data: FleetData, onShowOnMap: (FleetVehicle) -> Un
 
 @Composable
 private fun FleetControls(
-  query: String,
+  search: TextFieldState,
   views: List<FleetView>,
   view: FleetView,
   sort: FleetSort,
   ascending: Boolean,
-  onQuery: (String) -> Unit,
   onView: (FleetView) -> Unit,
   onSort: (FleetSort) -> Unit,
   onDirection: () -> Unit,
@@ -324,7 +325,7 @@ private fun FleetControls(
     verticalArrangement = Arrangement.spacedBy(6.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
   ) {
-    SearchField(query, strings.fleet.search, onQuery, Modifier.width(170.dp))
+    SearchField(search, strings.fleet.search, Modifier.width(170.dp))
     FlowRow(
       Modifier.weight(1f),
       horizontalArrangement = Arrangement.spacedBy(4.dp),

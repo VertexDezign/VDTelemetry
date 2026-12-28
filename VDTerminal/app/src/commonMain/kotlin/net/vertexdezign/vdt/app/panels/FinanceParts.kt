@@ -14,25 +14,30 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.byValue
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -281,31 +286,36 @@ private const val MAX_AMOUNT_DIGITS = 12
  * field is what makes six figures reachable — the game's own loan dialogs take a typed number, and
  * stepping to one 5,000 at a time is not a substitute.
  *
- * The **caller owns the raw digits**: what they mean is `text.toLongOrNull() ?: 0`, and the buttons
- * beside the field write digits back through [onTextChange], so there is one source of truth and no
- * state to re-sync. Entry above [ceiling] is clamped as it is typed rather than on commit — the field
+ * The **caller owns the raw digits** in [state]: what they mean is `toLongOrNull() ?: 0`, and the
+ * buttons beside the field write digits into it, so there is one source of truth and nothing to
+ * re-sync. Entry above [ceiling] is clamped as it is typed rather than on commit — the field
  * must never show a number the button under it would not send.
  */
 @Composable
 internal fun AmountField(
-  text: String,
+  state: TextFieldState,
   ceiling: Long,
-  onTextChange: (String) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
 ) {
   val numbers = LocalStrings.current.numbers
-  BasicTextField(
-    value = text,
-    onValueChange = { new ->
+  // Read through a state rather than captured: the ceiling drifts several times a second with the
+  // farm's balance, and the field should not be handed a new transformation each time.
+  val currentCeiling by rememberUpdatedState(ceiling)
+  val input = remember {
+    InputTransformation.byValue { _, typed ->
       // Digits only, capped in width before parsing: a paste of 30 digits overflows Long, and
       // toLongOrNull() would then read as "empty" rather than as "far too much".
-      val digits = new.filter { it.isDigit() }.take(MAX_AMOUNT_DIGITS).trimStart('0')
+      val digits = typed.filter { it.isDigit() }.take(MAX_AMOUNT_DIGITS).trimStart('0').toString()
       val value = digits.toLongOrNull()
-      onTextChange(if (value != null && value > ceiling) ceiling.toString() else digits)
-    },
+      if (value != null && value > currentCeiling) currentCeiling.toString() else digits
+    }
+  }
+  BasicTextField(
+    state = state,
+    inputTransformation = input,
     enabled = enabled,
-    singleLine = true,
+    lineLimits = TextFieldLineLimits.SingleLine,
     textStyle = TextStyle(
       fontSize = 12.sp,
       fontWeight = FontWeight.Bold,
@@ -313,7 +323,7 @@ internal fun AmountField(
       textAlign = TextAlign.End,
     ),
     cursorBrush = SolidColor(VdtColors.TextDark),
-    visualTransformation = remember(numbers) { ThousandsGrouping(numbers) },
+    outputTransformation = remember(numbers) { ThousandsGrouping(numbers) },
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
     modifier = modifier
       .width(110.dp)
@@ -325,30 +335,13 @@ internal fun AmountField(
 }
 
 /**
- * Groups the digits of an amount field for display only — `250000` reads as `250,000` (or `250.000`) while what the
- * field stores stays parseable. The offset mapping is the part that matters: Compose places the cursor
- * and the selection through it, and an index that disagrees with the rendered string by even one
- * throws rather than merely looking wrong.
+ * Groups the digits of an amount field for display only — `250000` reads as `250,000` (or `250.000`)
+ * while what the field stores stays parseable. Inserting the marks, rather than replacing the text, is
+ * what lets Compose keep the cursor and the selection on the digits they belong to.
  */
-internal class ThousandsGrouping(private val numbers: Numbers) : VisualTransformation {
-  override fun filter(text: AnnotatedString): TransformedText {
-    val digits = text.text
-    val grouped = numbers.group(digits)
-    val mapping = object : OffsetMapping {
-      /** Commas sit *between* groups, so the count before a digit is the total minus those after it. */
-      override fun originalToTransformed(offset: Int): Int {
-        val n = digits.length
-        val at = offset.coerceIn(0, n)
-        val commasBefore = (n - 1) / 3 - (n - at - 1).coerceAtLeast(0) / 3
-        return at + commasBefore
-      }
-
-      /** Counting the commas passed is exact by construction, which a second formula would not be. */
-      override fun transformedToOriginal(offset: Int): Int {
-        val at = offset.coerceIn(0, grouped.length)
-        return at - grouped.take(at).count { it == numbers.groupMark }
-      }
-    }
-    return TransformedText(AnnotatedString(grouped), mapping)
+internal class ThousandsGrouping(private val numbers: Numbers) : OutputTransformation {
+  override fun TextFieldBuffer.transformOutput() {
+    // From the right, so a mark never moves the positions still to come.
+    for (at in length - 3 downTo 1 step 3) insert(at, numbers.groupMark.toString())
   }
 }

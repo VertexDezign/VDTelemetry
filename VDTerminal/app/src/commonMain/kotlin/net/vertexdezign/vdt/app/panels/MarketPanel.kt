@@ -2,10 +2,10 @@ package net.vertexdezign.vdt.app.panels
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingFlat
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -138,9 +138,9 @@ internal fun Numbers.formatCurrency(value: Float): String = formatMoney(value.ro
 @Composable
 internal fun TrendMark(trend: String, modifier: Modifier = Modifier) {
   val (icon, tint) = when (trend) {
-    "climbing" -> Icons.Filled.TrendingUp to VdtColors.AccentText
-    "falling" -> Icons.Filled.TrendingDown to VdtColors.Red
-    else -> Icons.Filled.TrendingFlat to VdtColors.DarkGray
+    "climbing" -> Icons.AutoMirrored.Filled.TrendingUp to VdtColors.AccentText
+    "falling" -> Icons.AutoMirrored.Filled.TrendingDown to VdtColors.Red
+    else -> Icons.AutoMirrored.Filled.TrendingFlat to VdtColors.DarkGray
   }
   Icon(icon, contentDescription = trendLabel(LocalStrings.current, trend), tint = tint, modifier = modifier.size(14.dp))
 }

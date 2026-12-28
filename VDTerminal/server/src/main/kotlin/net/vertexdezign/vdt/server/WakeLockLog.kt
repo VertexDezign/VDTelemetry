@@ -7,7 +7,7 @@ import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.WakeLockReport
@@ -44,7 +44,7 @@ fun Route.wakeLockLogRoute(
   post("/api/wake-lock") {
     // Read no further than a report can be long: the dashboard has no password, so anything on the
     // LAN can post here, and an unbounded body would be read into memory whole.
-    val body = call.receiveChannel().readRemaining(MAX_REPORT_BYTES + 1).readByteArray()
+    val body = call.receiveChannel().readBuffer(MAX_REPORT_BYTES + 1).readByteArray()
     if (body.size > MAX_REPORT_BYTES) {
       call.respond(HttpStatusCode.PayloadTooLarge)
       return@post

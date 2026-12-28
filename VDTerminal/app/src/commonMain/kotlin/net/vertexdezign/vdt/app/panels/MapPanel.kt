@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -64,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -113,6 +116,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.app.components.Panel
@@ -344,9 +348,14 @@ fun MapPanel(
   // The field whose info popup is open (its id / farmland number), or null when none. Set by tapping
   // a field label, cleared by tapping empty map or the popup's close button.
   var selectedFieldId by remember { mutableStateOf<Int?>(null) }
-  var searchQuery by remember { mutableStateOf("") }
+  val search = rememberTextFieldState()
   // Normalized position of the last search hit; drawn as a ring until the query is cleared.
   var highlight by remember { mutableStateOf<Offset?>(null) }
+  // Dropping the first value: the box starts out empty, and the ring may be one another app asked for.
+  // On the text rather than on its blankness, which a space typed and deleted again never changes.
+  LaunchedEffect(search) {
+    snapshotFlow { search.text.toString() }.drop(1).collect { if (it.isBlank()) highlight = null }
+  }
   var dragOffset by remember { mutableStateOf(Offset.Zero) }
   var sidePx by remember { mutableFloatStateOf(0f) }
   // How much room the section strip is taking along the bottom edge, so the two things anchored to
@@ -960,11 +969,7 @@ fun MapPanel(
           autoDrive = autoDrive,
           showAutoDrive = showAutoDrive,
           onShowAutoDrive = { showAutoDrive = it },
-          query = searchQuery,
-          onQuery = {
-            searchQuery = it
-            if (it.isBlank()) highlight = null
-          },
+          search = search,
           onFocus = ::focusOn,
           // The mask being cleared is the server's, so the POST is the whole operation and its status
           // is the only thing that knows whether it happened — a discarded failure would leave the row
@@ -2218,8 +2223,7 @@ private fun BoxScope.MapFilterPanel(
   autoDrive: AutoDriveData?,
   showAutoDrive: Boolean,
   onShowAutoDrive: (Boolean) -> Unit,
-  query: String,
-  onQuery: (String) -> Unit,
+  search: TextFieldState,
   onFocus: (Offset) -> Unit,
   onReset: suspend () -> Boolean,
 ) {
@@ -2241,12 +2245,12 @@ private fun BoxScope.MapFilterPanel(
     val strings = LocalStrings.current
     val s = strings.map
     SearchField(
-      value = query,
+      state = search,
       placeholder = s.search,
-      onValueChange = onQuery,
       modifier = Modifier.fillMaxWidth(),
     )
 
+    val query = search.text.toString()
     if (query.isNotBlank()) {
       val hits =
         remember(query, mapData, autoDrive, strings) {
