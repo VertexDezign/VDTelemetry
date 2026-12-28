@@ -150,4 +150,14 @@ class MapProjectionTest {
     assertFalse(projection.isVisible(Offset(-81f, 150f), margin = 80f))
     assertFalse(projection.isVisible(Offset(150f, 381f), margin = 80f))
   }
+
+  /** Issue #214: a wide panel shows map beside the square, and the markers there were culled. */
+  @Test
+  fun visibilityReachesAcrossAPanelThatIsNotSquare() {
+    val wide = MapProjection(300f, 1f, Offset.Zero, bleed = Offset(200f, 0f))
+    assertTrue(wide.isVisible(Offset(490f, 150f), margin = 0f))
+    assertTrue(wide.isVisible(Offset(-190f, 150f), margin = 0f))
+    assertFalse(wide.isVisible(Offset(510f, 150f), margin = 0f))
+    assertFalse(wide.isVisible(Offset(150f, 310f), margin = 0f), "the bleed is per axis")
+  }
 }
