@@ -352,8 +352,9 @@ fun MapPanel(
   // Normalized position of the last search hit; drawn as a ring until the query is cleared.
   var highlight by remember { mutableStateOf<Offset?>(null) }
   // Dropping the first value: the box starts out empty, and the ring may be one another app asked for.
+  // On the text rather than on its blankness, which a space typed and deleted again never changes.
   LaunchedEffect(search) {
-    snapshotFlow { search.text.isBlank() }.drop(1).collect { blank -> if (blank) highlight = null }
+    snapshotFlow { search.text.toString() }.drop(1).collect { if (it.isBlank()) highlight = null }
   }
   var dragOffset by remember { mutableStateOf(Offset.Zero) }
   var sidePx by remember { mutableFloatStateOf(0f) }
