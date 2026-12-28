@@ -34,6 +34,12 @@ data class MapProjection(
   val rotationDeg: Float = 0f,
   /** The screen point [rotationDeg] turns about — where the vehicle sits in course-up. */
   val pivot: Offset = Offset.Zero,
+  /**
+   * How far the panel reaches past the square on each side, in px: left and right in `x`, top and
+   * bottom in `y`. The square is only what the map is *fitted* to; a panel that is not square shows
+   * map beside it too, so what is on screen is the square plus this.
+   */
+  val bleed: Offset = Offset.Zero,
 ) {
   /** Pixels per unit of normalized space — one normalized unit spans the whole map at zoom 1. */
   val factor: Float get() = side * scale
@@ -79,11 +85,12 @@ data class MapProjection(
   }
 
   /**
-   * Whether a projected point is worth drawing: inside the box, plus [margin] px of slack so a
-   * marker whose anchor sits just off-screen still draws its part that reaches back in.
+   * Whether a projected point is worth drawing: inside the panel (the square plus its
+   * [bleed]), plus [margin] px of slack so a marker whose anchor sits just off-screen still draws its
+   * part that reaches back in.
    */
   fun isVisible(pos: Offset, margin: Float): Boolean =
-    pos.x in -margin..side + margin && pos.y in -margin..side + margin
+    pos.x in -bleed.x - margin..side + bleed.x + margin && pos.y in -bleed.y - margin..side + bleed.y + margin
 
   companion object {
     /** The offset that puts [norm] at the centre of a [side]-px box at [scale]. */

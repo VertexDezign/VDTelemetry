@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.byValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Agriculture
@@ -290,22 +293,24 @@ private fun CruiseInput(
 ) {
   val numbers = LocalStrings.current.numbers
   // Prefill without a trailing ".0" so a whole speed reads as "15", not "15.0".
-  var text by remember { mutableStateOf(numbers.trimmed(initial, 1)) }
+  val text = remember { TextFieldState(numbers.trimmed(initial, 1)) }
   var hadFocus by remember { mutableStateOf(false) }
   val focusRequester = remember { FocusRequester() }
 
   // A long digit string parses to Infinity rather than null, so screen for finiteness before
   // committing — an out-of-range entry cancels the edit instead of building an invalid command.
-  fun commit() = numbers.parse(text)?.toFloat()?.takeIf { it.isFinite() }?.let(onCommit) ?: onCancel()
+  fun commit() = numbers.parse(text.text.toString())?.toFloat()?.takeIf { it.isFinite() }?.let(onCommit) ?: onCancel()
 
   BasicTextField(
-    value = text,
-    onValueChange = { new -> text = numbers.decimalInput(new).take(5) },
-    singleLine = true,
+    state = text,
+    inputTransformation = remember(numbers) {
+      InputTransformation.byValue { _, typed -> numbers.decimalInput(typed.toString()).take(5) }
+    },
+    lineLimits = TextFieldLineLimits.SingleLine,
     textStyle =
     TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color, textAlign = TextAlign.Center),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-    keyboardActions = KeyboardActions(onDone = { commit() }),
+    onKeyboardAction = { commit() },
     modifier =
     Modifier
       .width(44.dp)

@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -64,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,6 +75,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -80,7 +84,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -92,7 +95,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -102,6 +105,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -112,6 +116,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.app.components.Panel
@@ -343,9 +348,14 @@ fun MapPanel(
   // The field whose info popup is open (its id / farmland number), or null when none. Set by tapping
   // a field label, cleared by tapping empty map or the popup's close button.
   var selectedFieldId by remember { mutableStateOf<Int?>(null) }
-  var searchQuery by remember { mutableStateOf("") }
+  val search = rememberTextFieldState()
   // Normalized position of the last search hit; drawn as a ring until the query is cleared.
   var highlight by remember { mutableStateOf<Offset?>(null) }
+  // Dropping the first value: the box starts out empty, and the ring may be one another app asked for.
+  // On the text rather than on its blankness, which a space typed and deleted again never changes.
+  LaunchedEffect(search) {
+    snapshotFlow { search.text.toString() }.drop(1).collect { if (it.isBlank()) highlight = null }
+  }
   var dragOffset by remember { mutableStateOf(Offset.Zero) }
   var sidePx by remember { mutableFloatStateOf(0f) }
   // How much room the section strip is taking along the bottom edge, so the two things anchored to
@@ -603,6 +613,8 @@ fun MapPanel(
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
       val density = LocalDensity.current
       val side = with(density) { minOf(maxWidth, maxHeight).toPx() }
+      // What the panel has beside (or above and below) the square: map is drawn there as well.
+      val bleed = with(density) { Offset((maxWidth.toPx() - side) / 2f, (maxHeight.toPx() - side) / 2f) }
       LaunchedEffect(side) { sidePx = side }
 
       // Smoothly interpolate the player's normalized position over one telemetry sample
@@ -622,7 +634,7 @@ fun MapPanel(
           dragOffset
         }
       // The one transform every overlay projects through (see MapProjection).
-      val projection = MapProjection(side, scale, applied, rotationFor(), anchor)
+      val projection = MapProjection(side, scale, applied, rotationFor(), anchor, bleed)
       // Let the long-lived gestures read the current transform without restarting the pointer input.
       val currentProjection by rememberUpdatedState(projection)
 
@@ -631,12 +643,12 @@ fun MapPanel(
       // and pans about the box corner. Nested, they compose into exactly MapProjection.toScreen —
       // scale, translate, then rotate — so the raster and the vectors cannot drift apart.
       //
-      // The gestures live on the outer box, OUTSIDE its own rotation layer, so they keep receiving
-      // plain box coordinates and the unrotating above stays the only place rotation is undone.
+      // The gestures live on a box of their own under both, so no layer turns their coordinates and
+      // unrotating stays the only place rotation is undone. It fills the panel rather than the square,
+      // because the map does too; `bleed` takes a pointer position into the square's frame.
       androidx.compose.foundation.layout.Box(
         Modifier
-          .size(with(density) { side.toDp() })
-          .align(Alignment.Center)
+          .fillMaxSize()
           .pointerInput(Unit) {
             detectTransformGestures { centroid, pan, zoom, _ ->
               // Continue from the current on-screen offset; a pan ends centering.
@@ -649,7 +661,8 @@ fun MapPanel(
               // turned, so both are taken back through the rotation first — otherwise a drag on a
               // course-up map slides the world off at an angle to the finger.
               dragOffset =
-                zoomedOffset(base, current.unrotate(centroid), scale, newScale) + current.unrotateVector(pan)
+                zoomedOffset(base, current.unrotate(centroid - current.bleed), scale, newScale) +
+                current.unrotateVector(pan)
               scale = newScale
             }
           }.pointerInput(Unit) {
@@ -666,7 +679,8 @@ fun MapPanel(
                   // per event so a notch is a single increment (trackpads still get
                   // proportional sub-steps from their smaller fractional deltas).
                   val step = dy.coerceIn(-1f, 1f)
-                  zoomAround(1.15f.pow(-step), change.position.x, change.position.y)
+                  val focal = change.position - currentProjection.bleed
+                  zoomAround(1.15f.pow(-step), focal.x, focal.y)
                   change.consume()
                 }
               }
@@ -674,11 +688,11 @@ fun MapPanel(
           }.pointerInput(mapData, side) {
             // Tap a field label to open its info popup; a tap that hits none closes an open one.
             // detectTapGestures coexists with the transform/scroll handlers above: it cancels itself
-            // when a drag starts, so panning is unaffected. Positions arrive in the *screen* space of
-            // this side×side box — the same frame the transform gesture's centroid and `applied`
-            // live in — so a label is projected through the same MapProjection the overlay draws
-            // with, and matched within a constant on-screen radius.
-            detectTapGestures { tap ->
+            // when a drag starts, so panning is unaffected. Less the bleed, a position is in the
+            // *screen* space of the side×side box — the same frame the transform gesture's centroid
+            // and `applied` live in — so a label is projected through the same MapProjection the
+            // overlay draws with, and matched within a constant on-screen radius.
+            detectTapGestures { position ->
               // Only fields that are actually drawn are tappable — with the overlay hidden there are
               // no labels on screen, so a tap must not open a popup for an invisible field.
               val fields = mapData?.fields
@@ -687,6 +701,7 @@ fun MapPanel(
                 return@detectTapGestures
               }
               val hitProjection = currentProjection
+              val tap = position - hitProjection.bleed
               val radius = FIELD_TAP_RADIUS_DP.toPx()
               var bestId: Int? = null
               var bestDist = radius
@@ -700,7 +715,13 @@ fun MapPanel(
               }
               selectedFieldId = bestId
             }
-          }.graphicsLayer {
+          },
+      )
+      androidx.compose.foundation.layout.Box(
+        Modifier
+          .size(with(density) { side.toDp() })
+          .align(Alignment.Center)
+          .graphicsLayer {
             // Outer: course-up's rotation, about the vehicle anchor.
             rotationZ = projection.rotationDeg
             transformOrigin = TransformOrigin(projection.pivot.x / side, projection.pivot.y / side)
@@ -948,11 +969,7 @@ fun MapPanel(
           autoDrive = autoDrive,
           showAutoDrive = showAutoDrive,
           onShowAutoDrive = { showAutoDrive = it },
-          query = searchQuery,
-          onQuery = {
-            searchQuery = it
-            if (it.isBlank()) highlight = null
-          },
+          search = search,
           onFocus = ::focusOn,
           // The mask being cleared is the server's, so the POST is the whole operation and its status
           // is the only thing that knows whether it happened — a discarded failure would leave the row
@@ -1466,7 +1483,8 @@ private val DrivableVehicleTypes =
  * space, re-projected each draw through the image's exact transform ([projection]) with a
  * zoom-compensated stroke — so they hug the map at any zoom but keep a constant on-screen line
  * width. Labels, POI dots and vehicle arrows are constant-size like the player marker; secondary
- * text (field area, POI/vehicle names) only appears above [DETAIL_ZOOM].
+ * text (field area, POI/vehicle names) only appears above [DETAIL_ZOOM]. All text is collected while
+ * the markers are drawn and goes on top of them at the end, less what [placeLabels] finds no room for.
  */
 @Composable
 private fun BoxScope.MapDataOverlay(
@@ -1607,6 +1625,37 @@ private fun BoxScope.MapDataOverlay(
 
     fun onCanvas(pos: Offset) = projection.isVisible(pos, OVERLAY_CULL_MARGIN)
 
+    // What the panel shows, in this canvas's frame.
+    val panel =
+      Rect(
+        left = -projection.bleed.x,
+        top = -projection.bleed.y,
+        right = size.width + projection.bleed.x,
+        bottom = size.height + projection.bleed.y,
+      )
+
+    val labels = ArrayList<MapLabel<TextLayoutResult>>()
+
+    // Ask for [text] centred on [center]; whether it is drawn is settled once all of them are known.
+    fun label(
+      text: String,
+      center: Offset,
+      style: TextStyle,
+      priority: MapLabelPriority,
+      weight: Float = 0f,
+      under: MapLabel<TextLayoutResult>? = null,
+    ): MapLabel<TextLayoutResult> {
+      val layout = textMeasurer.measure(AnnotatedString(text), style)
+      val size = layout.size.toSize()
+      val rect = Rect(center - Offset(size.width / 2f, size.height / 2f), size)
+      return MapLabel(layout, rect, priority, weight, under).also { labels += it }
+    }
+
+    // The search hit wins the room for its name: the map was just moved there to show it. Only over
+    // other texts, though: one whose layer is filtered out has the ring and no name.
+    fun priorityAt(x: Float, z: Float, otherwise: MapLabelPriority) =
+      if (highlight == Offset(x, z)) MapLabelPriority.Highlighted else otherwise
+
     // Course-up and text: the labels below need NO counter-rotation, and adding one is a bug — it
     // shipped as one. This canvas is never rotated; only the *positions* pass through the rotation,
     // inside toScreen, so a label drawn at a projected point is upright to begin with. Turning it
@@ -1637,9 +1686,23 @@ private fun BoxScope.MapDataOverlay(
       for (field in mapData.fields) {
         val pos = toScreen(field.labelX, field.labelZ)
         if (!onCanvas(pos)) continue
-        drawCenteredText(textMeasurer, field.name.ifBlank { field.id.toString() }, pos, labelStyle)
+        // The larger field first, so a zoomed-out map keeps the numbers of the land that shows.
+        val number =
+          label(
+            field.name.ifBlank { field.id.toString() },
+            pos,
+            labelStyle,
+            priorityAt(field.labelX, field.labelZ, MapLabelPriority.FieldNumber),
+            weight = field.areaHa,
+          )
         if (scale >= DETAIL_ZOOM && field.areaHa > 0f) {
-          drawCenteredText(textMeasurer, numbers.formatHa(field.areaHa), pos + Offset(0f, 12.dp.toPx()), detailStyle)
+          label(
+            numbers.formatHa(field.areaHa),
+            pos + Offset(0f, 12.dp.toPx()),
+            detailStyle,
+            MapLabelPriority.FieldArea,
+            under = number,
+          )
         }
       }
     }
@@ -1653,7 +1716,12 @@ private fun BoxScope.MapDataOverlay(
         drawCircle(VdtColors.White, radius = 4.dp.toPx(), center = pos)
         drawCircle(poiCategoryColor(category), radius = 3.dp.toPx(), center = pos)
         if (scale >= DETAIL_ZOOM && poi.name.isNotBlank()) {
-          drawCenteredText(textMeasurer, poi.name, pos + Offset(0f, 12.dp.toPx()), detailStyle)
+          label(
+            poi.name,
+            pos + Offset(0f, 12.dp.toPx()),
+            detailStyle,
+            priorityAt(poi.posX, poi.posZ, MapLabelPriority.Place),
+          )
         }
       }
     }
@@ -1684,7 +1752,8 @@ private fun BoxScope.MapDataOverlay(
         7.dp.toPx()
       }
 
-    clipRect {
+    // To the panel, not to this canvas: the canvas is the square, and the map goes on beside it.
+    clipRect(left = panel.left, top = panel.top, right = panel.right, bottom = panel.bottom) {
       for (mission in accepted) {
         val x = mission.posX ?: continue
         val z = mission.posZ ?: continue
@@ -1737,7 +1806,12 @@ private fun BoxScope.MapDataOverlay(
         // its circle is down to the minimum.
         drawCircle(tint, radius = 2.5.dp.toPx(), center = pos)
         if (scale >= DETAIL_ZOOM && mission.title.isNotBlank() && onCanvas(pos)) {
-          drawCenteredText(textMeasurer, mission.title, pos + Offset(0f, worldRadiusPx + 8.dp.toPx()), detailStyle)
+          label(
+            mission.title,
+            pos + Offset(0f, worldRadiusPx + 8.dp.toPx()),
+            detailStyle,
+            MapLabelPriority.Contract,
+          )
         }
       }
     }
@@ -1778,13 +1852,31 @@ private fun BoxScope.MapDataOverlay(
         if (v.isAI) {
           drawCircle(VdtColors.White, radius = 1.5.dp.toPx(), center = pos)
         }
-        if (scale >= DETAIL_ZOOM && v.name.isNotBlank()) {
-          drawCenteredText(textMeasurer, v.name, pos + Offset(0f, 14.dp.toPx()), detailStyle)
-        }
+        // A machine that drives before the tool on it, which is standing in the same place.
+        val weight = if (v.type in DrivableVehicleTypes) 1f else 0f
+        val name =
+          if (scale >= DETAIL_ZOOM && v.name.isNotBlank()) {
+            label(
+              v.name,
+              pos + Offset(0f, 14.dp.toPx()),
+              detailStyle,
+              priorityAt(v.posX, v.posZ, MapLabelPriority.Vehicle),
+              weight,
+            )
+          } else {
+            null
+          }
         // Who is driving or riding in it, a line under the machine's name.
         val names = if (showPlayers) occupants[v.id] else null
         if (scale >= DETAIL_ZOOM && names != null) {
-          drawCenteredText(textMeasurer, names.joinToString(", "), pos + Offset(0f, 25.dp.toPx()), detailStyle)
+          label(
+            names.joinToString(", "),
+            pos + Offset(0f, 25.dp.toPx()),
+            detailStyle,
+            MapLabelPriority.Vehicle,
+            weight,
+            under = name,
+          )
         }
       }
     }
@@ -1807,7 +1899,7 @@ private fun BoxScope.MapDataOverlay(
         drawCircle(tint, radius = 4.5.dp.toPx(), center = pos)
         drawCircle(VdtColors.White, radius = 4.5.dp.toPx(), center = pos, style = Stroke(width = 1.dp.toPx()))
         if (scale >= DETAIL_ZOOM && p.name.isNotBlank()) {
-          drawCenteredText(textMeasurer, p.name, pos + Offset(0f, 14.dp.toPx()), detailStyle)
+          label(p.name, pos + Offset(0f, 14.dp.toPx()), detailStyle, MapLabelPriority.Vehicle)
         }
       }
     }
@@ -1841,15 +1933,21 @@ private fun BoxScope.MapDataOverlay(
           drawPath(diamond, VdtColors.White, style = Stroke(width = 1.dp.toPx()))
         }
         if ((own || scale >= DETAIL_ZOOM) && destination.name.isNotBlank()) {
-          drawCenteredText(
-            textMeasurer,
+          label(
             destination.name,
             pos + Offset(0f, half + 7.dp.toPx()),
             if (own) labelStyle else detailStyle,
+            priorityAt(
+              destination.posX,
+              destination.posZ,
+              if (own) MapLabelPriority.OwnDestination else MapLabelPriority.Place,
+            ),
           )
         }
       }
     }
+
+    for (label in placeLabels(labels, panel)) drawText(label.content, topLeft = label.rect.topLeft)
 
     // Search-hit ring, always on top of the markers it points at.
     highlight?.let {
@@ -1947,11 +2045,6 @@ private fun farmTint(farmId: Int?, playerFarmId: Int?, farmColors: Map<Int, Colo
   val owner = farmId ?: return palette.textSecondary
   farmColors[owner]?.let { return it }
   return if (playerFarmId == null || owner == playerFarmId) palette.green else palette.red
-}
-
-private fun DrawScope.drawCenteredText(measurer: TextMeasurer, text: String, center: Offset, style: TextStyle) {
-  val layout = measurer.measure(AnnotatedString(text), style)
-  drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f))
 }
 
 /**
@@ -2130,8 +2223,7 @@ private fun BoxScope.MapFilterPanel(
   autoDrive: AutoDriveData?,
   showAutoDrive: Boolean,
   onShowAutoDrive: (Boolean) -> Unit,
-  query: String,
-  onQuery: (String) -> Unit,
+  search: TextFieldState,
   onFocus: (Offset) -> Unit,
   onReset: suspend () -> Boolean,
 ) {
@@ -2153,12 +2245,12 @@ private fun BoxScope.MapFilterPanel(
     val strings = LocalStrings.current
     val s = strings.map
     SearchField(
-      value = query,
+      state = search,
       placeholder = s.search,
-      onValueChange = onQuery,
       modifier = Modifier.fillMaxWidth(),
     )
 
+    val query = search.text.toString()
     if (query.isNotBlank()) {
       val hits =
         remember(query, mapData, autoDrive, strings) {

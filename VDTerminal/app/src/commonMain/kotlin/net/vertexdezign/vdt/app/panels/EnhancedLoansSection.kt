@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -210,12 +212,12 @@ private fun RepayControls(loan: EnhancedLoan, els: EnhancedLoans, balance: Long,
   // Deliberately **not** keyed on the ceiling: it moves with the farm's balance, which moves every
   // time a drop of fuel is burnt, and re-keying would blank a half-typed amount several times a
   // second. A ceiling that drops below what is in the field trims it instead.
-  var amountText by remember(loan.id) { mutableStateOf(min(AMOUNT_STEP, ceiling).toString()) }
-  LaunchedEffect(ceiling) {
-    val typed = amountText.toLongOrNull()
-    if (typed != null && typed > ceiling) amountText = ceiling.toString()
+  val amountText = remember(loan.id) { TextFieldState(min(AMOUNT_STEP, ceiling).toString()) }
+  LaunchedEffect(amountText, ceiling) {
+    val typed = amountText.text.toString().toLongOrNull()
+    if (typed != null && typed > ceiling) amountText.setTextAndPlaceCursorAtEnd(ceiling.toString())
   }
-  val amount = amountText.toLongOrNull()?.coerceIn(0L, ceiling) ?: 0L
+  val amount = amountText.text.toString().toLongOrNull()?.coerceIn(0L, ceiling) ?: 0L
 
   Column(Modifier.fillMaxWidth().padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when {
@@ -240,25 +242,28 @@ private fun RepayControls(loan: EnhancedLoan, els: EnhancedLoans, balance: Long,
           FinanceButton(
             label = "-",
             color = VdtColors.ProgressBlue,
-            onClick = { amountText = (amount - AMOUNT_STEP).coerceIn(0L, ceiling).toString() },
+            onClick = {
+              amountText.setTextAndPlaceCursorAtEnd((amount - AMOUNT_STEP).coerceIn(0L, ceiling).toString())
+            },
             enabled = els.canManage && amount > 0,
           )
           AmountField(
-            text = amountText,
+            state = amountText,
             ceiling = ceiling,
-            onTextChange = { amountText = it },
             enabled = els.canManage,
           )
           FinanceButton(
             label = "+",
             color = VdtColors.ProgressBlue,
-            onClick = { amountText = (amount + AMOUNT_STEP).coerceIn(0L, ceiling).toString() },
+            onClick = {
+              amountText.setTextAndPlaceCursorAtEnd((amount + AMOUNT_STEP).coerceIn(0L, ceiling).toString())
+            },
             enabled = els.canManage && amount < ceiling,
           )
           FinanceButton(
             label = s.max,
             color = VdtColors.ProgressBlue,
-            onClick = { amountText = ceiling.toString() },
+            onClick = { amountText.setTextAndPlaceCursorAtEnd(ceiling.toString()) },
             enabled = els.canManage && amount < ceiling,
           )
           FinanceButton(
@@ -290,13 +295,13 @@ private fun TakeLoanControls(els: EnhancedLoans, onDismiss: () -> Unit, onComman
 
   // Typed digits, as in RepayControls — including why the ceiling does not key them: the bank's offer
   // is derived from the farm's cash, so it drifts under the cursor while an amount is being typed.
-  var amountText by remember { mutableStateOf(min(50_000L, ceiling).toString()) }
+  val amountText = remember { TextFieldState(min(50_000L, ceiling).toString()) }
   var years by remember(maxYears) { mutableStateOf(min(10, maxYears)) }
-  LaunchedEffect(ceiling) {
-    val typed = amountText.toLongOrNull()
-    if (typed != null && typed > ceiling) amountText = ceiling.toString()
+  LaunchedEffect(amountText, ceiling) {
+    val typed = amountText.text.toString().toLongOrNull()
+    if (typed != null && typed > ceiling) amountText.setTextAndPlaceCursorAtEnd(ceiling.toString())
   }
-  val amount = amountText.toLongOrNull()?.coerceIn(0L, ceiling) ?: 0L
+  val amount = amountText.text.toString().toLongOrNull()?.coerceIn(0L, ceiling) ?: 0L
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     FlowRow(
@@ -308,20 +313,24 @@ private fun TakeLoanControls(els: EnhancedLoans, onDismiss: () -> Unit, onComman
       FinanceButton(
         label = "-",
         color = VdtColors.ProgressBlue,
-        onClick = { amountText = (amount - AMOUNT_STEP * 2).coerceIn(0L, ceiling).toString() },
+        onClick = {
+          amountText.setTextAndPlaceCursorAtEnd((amount - AMOUNT_STEP * 2).coerceIn(0L, ceiling).toString())
+        },
         enabled = amount > 0,
       )
-      AmountField(text = amountText, ceiling = ceiling, onTextChange = { amountText = it })
+      AmountField(state = amountText, ceiling = ceiling)
       FinanceButton(
         label = "+",
         color = VdtColors.ProgressBlue,
-        onClick = { amountText = (amount + AMOUNT_STEP * 2).coerceIn(0L, ceiling).toString() },
+        onClick = {
+          amountText.setTextAndPlaceCursorAtEnd((amount + AMOUNT_STEP * 2).coerceIn(0L, ceiling).toString())
+        },
         enabled = amount < ceiling,
       )
       FinanceButton(
         label = s.max,
         color = VdtColors.ProgressBlue,
-        onClick = { amountText = ceiling.toString() },
+        onClick = { amountText.setTextAndPlaceCursorAtEnd(ceiling.toString()) },
         enabled = amount < ceiling,
       )
     }

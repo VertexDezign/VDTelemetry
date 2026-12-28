@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -332,7 +333,7 @@ private fun CropRow(
       ToolButton(
         Icons.AutoMirrored.Filled.KeyboardArrowLeft,
         s.previousCrop,
-        onClick = { tune(HarvesterAction.PREVIOUS_CROP) },
+        onClick = { val _ = tune(HarvesterAction.PREVIOUS_CROP) },
         enabled = target != null,
       )
       Text(
@@ -346,7 +347,7 @@ private fun CropRow(
       ToolButton(
         Icons.AutoMirrored.Filled.KeyboardArrowRight,
         s.nextCrop,
-        onClick = { tune(HarvesterAction.NEXT_CROP) },
+        onClick = { val _ = tune(HarvesterAction.NEXT_CROP) },
         enabled = target != null,
       )
     }
@@ -354,7 +355,7 @@ private fun CropRow(
     val ready = target != null && calibration.crop != null
     Row {
       if (tier >= TIER_AUTO) {
-        Action(Icons.Filled.AutoFixHigh, s.auto, ready, onClick = { tune(HarvesterAction.AUTO) })
+        Action(Icons.Filled.AutoFixHigh, s.auto, ready, onClick = { val _ = tune(HarvesterAction.AUTO) })
       }
       Action(Icons.Filled.RestartAlt, s.reset, ready, onClick = onReset)
     }
@@ -539,6 +540,7 @@ private fun SettingRow(
           Canvas(Modifier.fillMaxWidth().height(TRACK_HEIGHT * 2)) {
             fun x(at: Double) =
               ((at - range.first) / (range.last - range.first)).coerceIn(0.0, 1.0).toFloat() * size.width
+
             val bar = TRACK_HEIGHT.toPx()
             val top = (size.height - bar) / 2
             val corner = CornerRadius(bar / 2)
@@ -601,14 +603,14 @@ private fun Profiles(
     if (!allowed) Hint(s.needsSensors)
 
     if (allowed && calibration.crop != null) {
-      var name by remember(calibration.crop) { mutableStateOf(calibration.crop.orEmpty()) }
-      val trimmed = name.trim()
+      val name = remember(calibration.crop) { TextFieldState(calibration.crop.orEmpty()) }
+      val trimmed = name.text.trim().toString()
       // As the mod matches them: the name in any case, for the same crop.
       val exists = calibration.profiles.any {
         it.crop == calibration.crop && it.name.equals(trimmed, ignoreCase = true)
       }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SearchField(name, s.profileName, onValueChange = { name = it }, modifier = Modifier.weight(1f))
+        SearchField(name, s.profileName, Modifier.weight(1f))
         Action(null, if (exists) s.overwrite else s.save, target != null && trimmed.isNotEmpty(), onClick = {
           target?.let { onCommand(ClientMessage.SaveHarvesterProfile(it, trimmed)) }
         })

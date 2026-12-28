@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -98,7 +99,8 @@ private fun CropCalendarSection(data: CropCalendarData?, modifier: Modifier = Mo
     return
   }
 
-  var query by remember { mutableStateOf("") }
+  val search = rememberTextFieldState()
+  val query = search.text.toString()
   var sowNow by remember { mutableStateOf(false) }
   var harvestNow by remember { mutableStateOf(false) }
   // Held by crop id, not by row index: the list is re-filtered and re-sorted under it, and an index
@@ -119,9 +121,8 @@ private fun CropCalendarSection(data: CropCalendarData?, modifier: Modifier = Mo
       itemVerticalAlignment = Alignment.CenterVertically,
     ) {
       SearchField(
-        value = query,
+        state = search,
         placeholder = s.search,
-        onValueChange = { query = it },
         modifier = Modifier.width(180.dp),
       )
       // The counts sit in the labels so the answer is there without clicking: the whole reason to

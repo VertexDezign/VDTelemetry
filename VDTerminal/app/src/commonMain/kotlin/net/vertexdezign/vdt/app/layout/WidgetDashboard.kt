@@ -15,16 +15,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.drop
 import net.vertexdezign.vdt.app.components.ConfirmDialog
 import net.vertexdezign.vdt.app.components.ToolButton
 import net.vertexdezign.vdt.app.i18n.LocalStrings
@@ -214,6 +220,14 @@ fun ColumnScope.WidgetDashboard(
  */
 @Composable
 private fun PageEditToolbar(page: Page, store: PageStore, onDeleteRequest: () -> Unit) {
+  // The field holds the name while it is edited and the page follows it, never the other way round.
+  val strings = LocalStrings.current
+  val title = remember(page.id) { TextFieldState(page.displayTitle(strings)) }
+  val currentPage by rememberUpdatedState(page)
+  LaunchedEffect(title) {
+    // Dropping the first value: opening the editor is not a rename.
+    snapshotFlow { title.text.toString() }.drop(1).collect { store.update(currentPage.copy(title = it)) }
+  }
   Row(
     Modifier
       .fillMaxWidth()
@@ -223,9 +237,8 @@ private fun PageEditToolbar(page: Page, store: PageStore, onDeleteRequest: () ->
     horizontalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     BasicTextField(
-      value = page.displayTitle(LocalStrings.current),
-      onValueChange = { store.update(page.copy(title = it)) },
-      singleLine = true,
+      state = title,
+      lineLimits = TextFieldLineLimits.SingleLine,
       textStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VdtColors.TextDark),
       modifier =
       Modifier

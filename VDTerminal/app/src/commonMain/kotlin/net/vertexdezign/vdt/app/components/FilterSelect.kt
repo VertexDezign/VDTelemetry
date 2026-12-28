@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
@@ -22,11 +25,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.flow.drop
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.theme.VdtColors
 
@@ -97,15 +103,22 @@ fun FilterSelect(
   placeholder: String = LocalStrings.current.common.filter,
 ) {
   val common = LocalStrings.current.common
-  var query by remember { mutableStateOf("") }
+  val input = rememberTextFieldState()
+  val query = input.text.toString()
   // Whether the list is showing, tracked apart from the focus rather than derived from it: Escape has
   // to be able to shut it whatever the focus does next, and on this target a blur is not something to
   // hang the only close path on.
   var open by remember { mutableStateOf(false) }
   var focused by remember { mutableStateOf(false) }
-  var highlight by remember { mutableIntStateOf(0) }
+  // Back at the top of the list with every letter: it is a different list then.
+  var highlight by remember(query) { mutableIntStateOf(0) }
   val focusRequester = remember { FocusRequester() }
   val focusManager = LocalFocusManager.current
+
+  // Typing opens the list. Not the emptying of the box, which is also how Escape leaves it.
+  LaunchedEffect(input) {
+    snapshotFlow { input.text.toString() }.drop(1).collect { if (it.isNotEmpty()) open = true }
+  }
 
   val matches = remember(options, selected, query) {
     val needle = query.trim()
@@ -118,7 +131,7 @@ fun FilterSelect(
 
   fun add(option: FilterOption) {
     onSelectedChange(selected + option)
-    query = ""
+    input.clearText()
     highlight = 0
   }
 
@@ -141,13 +154,8 @@ fun FilterSelect(
         Token(token) { onSelectedChange(selected - token) }
       }
       BasicTextField(
-        value = query,
-        onValueChange = {
-          query = it
-          highlight = 0
-          open = true
-        },
-        singleLine = true,
+        state = input,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = TextStyle(fontSize = 12.sp, color = VdtColors.TextDark),
         modifier = Modifier
           .widthIn(min = 90.dp)
@@ -163,7 +171,7 @@ fun FilterSelect(
               when (event.key) {
                 Key.Enter, Key.NumPadEnter -> {
                   val pick = visible.getOrNull(safeHighlight)
-                  val typed = query.trim()
+                  val typed = input.text.trim().toString()
                   when {
                     pick != null -> add(pick)
 
@@ -186,7 +194,7 @@ fun FilterSelect(
                 }
 
                 // Backspace on an empty box takes the last token back, the way every token field does.
-                Key.Backspace -> if (query.isEmpty() && selected.isNotEmpty()) {
+                Key.Backspace -> if (input.text.isEmpty() && selected.isNotEmpty()) {
                   onSelectedChange(selected.dropLast(1))
                   true
                 } else {
@@ -196,7 +204,7 @@ fun FilterSelect(
                 // The way out. It drops what was half-typed, shuts the list and gives the focus
                 // back, so the box can be left without there having to be somewhere else to go.
                 Key.Escape -> {
-                  query = ""
+                  input.clearText()
                   open = false
                   focusManager.clearFocus()
                   true
@@ -206,9 +214,9 @@ fun FilterSelect(
               }
             }
           },
-        decorationBox = { inner ->
+        decorator = { inner ->
           Box(Modifier.padding(vertical = 3.dp)) {
-            if (query.isEmpty() && selected.isEmpty()) {
+            if (input.text.isEmpty() && selected.isEmpty()) {
               Text(placeholder, fontSize = 12.sp, color = VdtColors.DarkGray)
             }
             inner()
