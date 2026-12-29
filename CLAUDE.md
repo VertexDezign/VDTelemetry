@@ -23,6 +23,14 @@ Feature plans live at the repo root as `<topic>-plan.md` while their feature is 
 **deleted once the feature is built** — the reasoning moves into the code, which is where it gets
 read, and whatever the plan left undone moves to `FUTURE.md`. `isobus-plan.md` (issue #58) is live.
 
+## Changelog
+
+A change a player can notice adds a line under `[Unreleased]` in **`CHANGELOG.md`**, in the same branch: plain
+English, what it means for the player, one unwrapped line. Refactors, tests, CI and docs don't. The release workflow
+publishes the tag's section as the GitHub release text and fails without one; see `README.md` → "Changelog".
+
+Nothing is committed to `main` directly, release preparation included: work on a branch and merge a pull request.
+
 ## Commit messages
 
 Follow the commit-subject convention documented in `README.md` ("Commit messages"): `<issue> <modifier> <[area]> <subject>`, where the modifier is a gitmoji (a `commit-msg` hook rewrites the one-letter shorthands like `+`, `!`, `r`, `c` to their emoji).
