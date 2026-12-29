@@ -707,7 +707,9 @@ Validated in single player; `examples/json/production/pnhControl/` holds those c
 Built: the server as a start/stop-able `VdtServer`, the `:desktop` window (Connect, Status, Logs, Settings) with its
 Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the update notice. Seen on CachyOS / Hyprland
 (2026-12-16 and 2026-12-22): the Connect, Logs and Settings pages, the tray and the close question, "Start in the tray",
-a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. The rest is unit-tested only.
+a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. Seen on Windows, from the packaged
+download (2026-12-29): the window, the tray icon and its menu, closing the window, a second start, and the order of the
+addresses behind the QR code. The rest is unit-tested only.
 
 - **Not seen anywhere yet:** on the Settings page, Browse through the XDG portal, Apply going Starting → Running with
   dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken `settings.yml`
@@ -715,10 +717,9 @@ a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` val
   Connect page's dashboard table with a tablet on the secure and on the plain address, and with a refused wake lock, and
   its "Try again" after a taken port; a second start while the first copy is still quitting; the update banner, the
   rail's link and the tray entry against a real newer release.
-- **Not seen on Windows, KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question
-  without a tray, a second start bringing the window forward, and the packaged Windows image (`--icon`, no console
-  window, the `.ico` sizes). On Windows also the order of the addresses: virtual adapters are told by the names in
-  `LanAddresses.kt`, which come from no real machine.
+- **Not seen on KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question without a
+  tray, and a second start bringing the window forward.
+- **The `.ico` sizes on Windows**, in the taskbar, the tray and Explorer, have not been looked at one by one.
 - **An OS notification for a new release.** Nucleus' tray has none, so the update shows in the window and the tray menu
   only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
   left open.
