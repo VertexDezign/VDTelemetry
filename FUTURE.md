@@ -62,14 +62,13 @@ What those two left is under their own headings below. What is still untouched f
   it: every baler capture's net, twine and film are `STEP`. The baler screen counts rolls the game's way
   (`rollsLabel`), so what is left is the generic bar on the vehicle page.
 
-- **Export v27's five cab reads have never been seen drawn against a game.** The limit is a ring on the
-  cluster's speed line and a tick on the engine panel's speedometer, the odometer sits beside the hour meter,
-  the hitch is a chip on the ISOBUS strip and on a rig slot, the straps and a drowned machine are chips
-  there too, and the fleet list flags a drowned machine. All of it is tested off inline JSON only. Two calls
-  left open on purpose: **no alert for open straps** — the game cannot see an unstrapped load (see
-  `TensionBelts`), so every empty flatbed would raise it. And **the straps chip is read-only**: the game's
-  own key fastens every strap from the cab (`TOGGLE_TENSION_BELTS`, which steps through them one per frame in
-  `TensionBelts:onUpdate`), so a strap command is a fair control to add — it just needs the mod side first.
+- **A drowned machine has not been seen drawn against a game**: a chip on the ISOBUS strip and on a rig slot, and a
+  flag in the fleet list. The other four of export v27's cab reads are seen (2026-12-29): the speed limit, the
+  odometer, the hitch and the straps. Two calls left open on purpose: **no alert for open straps** — the
+  game cannot see an unstrapped load (see `TensionBelts`), so every empty flatbed would raise it. And **the straps chip
+  is read-only**: the game's own key fastens every strap from the cab (`TOGGLE_TENSION_BELTS`, which steps through them
+  one per frame in `TensionBelts:onUpdate`), so a strap command is a fair control to add — it just needs the mod side
+  first.
 
 ### Two open calls on the mod side
 
@@ -616,10 +615,8 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 
 ## The combine screen (#141), what it left
 
-- **Nothing of it has been seen in a game.** The layout was reviewed with ImageMagick mockups off the two committed
-  captures, which is the only way to see a Compose layout from inside the sandbox, and the mod half — `canToggleSwath`
-  and the `setSwath` command — has never round-tripped through a real machine. Both want one pass in the field: a wheat
-  combine (the toggle works), a maize one (the toggle is refused and the panel says why), and a forage harvester.
+- **Seen working in a game** (2026-12-29). Not confirmed one by one: the straw toggle refused on a maize header, with
+  the panel saying why, and a forage harvester.
 - **`canToggleSwath` has no capture.** Both committed harvester fixtures are export v21 and predate it, so every test
   of it is a stub of the engine's two lookups. The field is what the straw control gates on, so a capture with it
   present — ideally one of each verdict — is what would turn that from argued to shown.
@@ -707,7 +704,9 @@ Validated in single player; `examples/json/production/pnhControl/` holds those c
 Built: the server as a start/stop-able `VdtServer`, the `:desktop` window (Connect, Status, Logs, Settings) with its
 Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the update notice. Seen on CachyOS / Hyprland
 (2026-12-16 and 2026-12-22): the Connect, Logs and Settings pages, the tray and the close question, "Start in the tray",
-a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. The rest is unit-tested only.
+a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. Seen on Windows, from the packaged
+download (2026-12-29): the window, its icon in the taskbar, the tray icon and its menu, closing the window, a second
+start, and the order of the addresses behind the QR code. The rest is unit-tested only.
 
 - **Not seen anywhere yet:** on the Settings page, Browse through the XDG portal, Apply going Starting → Running with
   dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken `settings.yml`
@@ -715,10 +714,9 @@ a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` val
   Connect page's dashboard table with a tablet on the secure and on the plain address, and with a refused wake lock, and
   its "Try again" after a taken port; a second start while the first copy is still quitting; the update banner, the
   rail's link and the tray entry against a real newer release.
-- **Not seen on Windows, KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question
-  without a tray, a second start bringing the window forward, and the packaged Windows image (`--icon`, no console
-  window, the `.ico` sizes). On Windows also the order of the addresses: virtual adapters are told by the names in
-  `LanAddresses.kt`, which come from no real machine.
+- **Not seen on KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question without a
+  tray, and a second start bringing the window forward.
+- **The `.ico` in Windows Explorer**, at its larger sizes, has not been looked at.
 - **An OS notification for a new release.** Nucleus' tray has none, so the update shows in the window and the tray menu
   only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
   left open.
@@ -726,11 +724,9 @@ a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` val
 
 ## Languages (#132), what it left
 
-- **Nobody has seen it in game.** The language export (telemetry v35), the "follow the game" default
-  and the German wording all want a session — a German game, then an English device against it.
-- **German wording wants a native read**, above all where space is short: the header controls
-  (ÄNDERN/FERTIG, WACH/SCHLAF), the cluster captions (U/MIN, GANG, ADBLUE, TEMPOMAT), the field
-  badges and the ISOBUS chips. Nothing has been checked for clipping at the smaller UI sizes.
+- **Clipping at the smaller UI sizes** has not been looked at on purpose, above all where space is short: the header
+  controls (ÄNDERN/FERTIG, WACH/SCHLAF), the cluster captions (U/MIN, GANG, ADBLUE, TEMPOMAT), the field badges and the
+  ISOBUS chips. The language export and the German wording are in daily use in a German game.
 - **The pseudo-locale pass was skipped**: German itself is the long-text test now that it exists. A
   padded third catalogue is still worth having if a third language is on the way.
 - **The web manifest's description** is English; it is only read when the app is installed.
