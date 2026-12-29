@@ -65,6 +65,23 @@ proposing something that looks new; it may already be there, with the reason it 
 that is accepted rather than open is a decision, not future work, and lives with the feature it belongs
 to.)
 
+## Changelog
+
+**[`CHANGELOG.md`](CHANGELOG.md)** says what changed for players, in English, one section per release.
+A pull request that changes something a player can notice adds a line under `[Unreleased]`; refactors,
+tests, CI and dependency bumps don't. Keep an entry on one line, since GitHub shows every line break
+inside a release's text.
+
+To release:
+
+1. On a branch, rename `[Unreleased]` to `[<version>] - <date>` and add a fresh, empty `[Unreleased]`
+   above it.
+2. Merge that through a pull request; nothing is committed to `main` directly.
+3. Tag the merge commit on `main` as `v<version>` and push the tag.
+
+The release workflow puts that section at the top of the GitHub release, and stops before building
+anything if it is missing or empty. `tools/release-notes.sh <version>` prints it locally.
+
 ## Commit messages
 
 Commit subjects follow:

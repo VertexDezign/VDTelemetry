@@ -112,6 +112,15 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "terminal $version, mod $mod_version, publish=$publish"
 
+      # Here rather than in `publish`, so a forgotten changelog entry fails in seconds and not after
+      # every build has run. Nothing is published yet, so the fix is to merge the entry
+      # through a pull request and move the tag.
+      - name: Check the changelog has this release
+        if: steps.v.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: bash tools/release-notes.sh "$VERSION"
+
   # Needs `version` only for its gate: an unlabelled PR must not run a second copy of CI.
   verify:
     name: Verify
@@ -483,7 +492,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Only so `gh` can read the repo off the remote; it authenticates with GH_TOKEN below.
+      # For CHANGELOG.md, and so `gh` can read the repo off the remote; it authenticates with
+      # GH_TOKEN below.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -505,9 +515,21 @@ jobs:
       - name: List assets
         run: ls -lh dist/
 
+      # What changed, from CHANGELOG.md, then the part that is the same for every release.
       - name: Write release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          cat > notes.md <<'EOF'
+          set -euo pipefail
+          {
+            echo "## What's changed"
+            echo
+            bash tools/release-notes.sh "$VERSION"
+            echo
+            echo "---"
+            echo
+          } > notes.md
+          cat >> notes.md <<'EOF'
           **This is a beta.** It is usable, it is not finished, and it is unsigned — Windows
           SmartScreen and some antivirus tools will say so.
 
