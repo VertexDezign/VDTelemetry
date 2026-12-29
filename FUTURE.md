@@ -616,10 +616,8 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 
 ## The combine screen (#141), what it left
 
-- **Nothing of it has been seen in a game.** The layout was reviewed with ImageMagick mockups off the two committed
-  captures, which is the only way to see a Compose layout from inside the sandbox, and the mod half — `canToggleSwath`
-  and the `setSwath` command — has never round-tripped through a real machine. Both want one pass in the field: a wheat
-  combine (the toggle works), a maize one (the toggle is refused and the panel says why), and a forage harvester.
+- **Seen working in a game** (2026-12-29). Not confirmed one by one: the straw toggle refused on a maize header, with
+  the panel saying why, and a forage harvester.
 - **`canToggleSwath` has no capture.** Both committed harvester fixtures are export v21 and predate it, so every test
   of it is a stub of the engine's two lookups. The field is what the straw control gates on, so a capture with it
   present — ideally one of each verdict — is what would turn that from argued to shown.
@@ -727,11 +725,9 @@ start, and the order of the addresses behind the QR code. The rest is unit-teste
 
 ## Languages (#132), what it left
 
-- **Nobody has seen it in game.** The language export (telemetry v35), the "follow the game" default
-  and the German wording all want a session — a German game, then an English device against it.
-- **German wording wants a native read**, above all where space is short: the header controls
-  (ÄNDERN/FERTIG, WACH/SCHLAF), the cluster captions (U/MIN, GANG, ADBLUE, TEMPOMAT), the field
-  badges and the ISOBUS chips. Nothing has been checked for clipping at the smaller UI sizes.
+- **Clipping at the smaller UI sizes** has not been looked at on purpose, above all where space is short: the header
+  controls (ÄNDERN/FERTIG, WACH/SCHLAF), the cluster captions (U/MIN, GANG, ADBLUE, TEMPOMAT), the field badges and the
+  ISOBUS chips. The language export and the German wording are in daily use in a German game.
 - **The pseudo-locale pass was skipped**: German itself is the long-text test now that it exists. A
   padded third catalogue is still worth having if a third language is on the way.
 - **The web manifest's description** is English; it is only read when the app is installed.
