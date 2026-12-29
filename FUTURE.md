@@ -62,14 +62,13 @@ What those two left is under their own headings below. What is still untouched f
   it: every baler capture's net, twine and film are `STEP`. The baler screen counts rolls the game's way
   (`rollsLabel`), so what is left is the generic bar on the vehicle page.
 
-- **Export v27's five cab reads have never been seen drawn against a game.** The limit is a ring on the
-  cluster's speed line and a tick on the engine panel's speedometer, the odometer sits beside the hour meter,
-  the hitch is a chip on the ISOBUS strip and on a rig slot, the straps and a drowned machine are chips
-  there too, and the fleet list flags a drowned machine. All of it is tested off inline JSON only. Two calls
-  left open on purpose: **no alert for open straps** — the game cannot see an unstrapped load (see
-  `TensionBelts`), so every empty flatbed would raise it. And **the straps chip is read-only**: the game's
-  own key fastens every strap from the cab (`TOGGLE_TENSION_BELTS`, which steps through them one per frame in
-  `TensionBelts:onUpdate`), so a strap command is a fair control to add — it just needs the mod side first.
+- **A drowned machine has not been seen drawn against a game**: a chip on the ISOBUS strip and on a rig slot, and a
+  flag in the fleet list. The other four of export v27's cab reads are seen (2026-12-29): the speed limit, the
+  odometer, the hitch and the straps. Two calls left open on purpose: **no alert for open straps** — the
+  game cannot see an unstrapped load (see `TensionBelts`), so every empty flatbed would raise it. And **the straps chip
+  is read-only**: the game's own key fastens every strap from the cab (`TOGGLE_TENSION_BELTS`, which steps through them
+  one per frame in `TensionBelts:onUpdate`), so a strap command is a fair control to add — it just needs the mod side
+  first.
 
 ### Two open calls on the mod side
 
