@@ -708,8 +708,8 @@ Built: the server as a start/stop-able `VdtServer`, the `:desktop` window (Conne
 Nucleus tray icon, `settings.yml`, the diagnostics and bug report, and the update notice. Seen on CachyOS / Hyprland
 (2026-12-16 and 2026-12-22): the Connect, Logs and Settings pages, the tray and the close question, "Start in the tray",
 a field locked by `VDT_PORT`, and the window that refuses an unusable `VDT_` value. Seen on Windows, from the packaged
-download (2026-12-29): the window, the tray icon and its menu, closing the window, a second start, and the order of the
-addresses behind the QR code. The rest is unit-tested only.
+download (2026-12-29): the window, its icon in the taskbar, the tray icon and its menu, closing the window, a second
+start, and the order of the addresses behind the QR code. The rest is unit-tested only.
 
 - **Not seen anywhere yet:** on the Settings page, Browse through the XDG portal, Apply going Starting → Running with
   dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken `settings.yml`
@@ -719,7 +719,7 @@ addresses behind the QR code. The rest is unit-tested only.
   rail's link and the tray entry against a real newer release.
 - **Not seen on KDE or GNOME** (with and without AppIndicator): the tray icon and its menu, the close question without a
   tray, and a second start bringing the window forward.
-- **The `.ico` sizes on Windows**, in the taskbar, the tray and Explorer, have not been looked at one by one.
+- **The `.ico` in Windows Explorer**, at its larger sizes, has not been looked at.
 - **An OS notification for a new release.** Nucleus' tray has none, so the update shows in the window and the tray menu
   only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
   left open.
