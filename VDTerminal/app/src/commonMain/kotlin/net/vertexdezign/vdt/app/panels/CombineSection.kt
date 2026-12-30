@@ -248,6 +248,9 @@ private val LOSS_FIGURE_FROM = 220.dp
 /** Percent of weeds worth a chip — where Realistic Harvesting's own HUD stops calling them fine. */
 private const val WEEDS_SHOWN_ABOVE = 5.0
 
+/** The quality class worth a chip: the first that costs money when the crop is sold. */
+private const val GRADE_SHOWN_FROM = 3
+
 /**
  * Between the readouts in a flank.
  *
@@ -448,6 +451,7 @@ private fun CropColumn(rig: CombineRig, compact: Boolean, modifier: Modifier = M
       RainChip(rig.harvest)
       MoistureChip(rig.harvest)
       WeedsChip(rig.harvest)
+      QualityChip(rig.harvest)
     }
     // Whatever else the machine is carrying — the additive tank, most often — since the panel's own
     // fill-unit block stands down wherever a section is drawn. See [CombineRig.otherUnits].
@@ -524,6 +528,15 @@ private fun WeedsChip(harvest: Harvest?) {
   val weeds = harvest?.realisticHarvesting?.weeds ?: return
   if (weeds > WEEDS_SHOWN_ABOVE) {
     Chip(Icons.Filled.Grass, LocalStrings.current.combine.weeds(weeds.roundToInt()), VdtColors.Amber)
+  }
+}
+
+/** A crop graded low enough to sell for less. */
+@Composable
+private fun QualityChip(harvest: Harvest?) {
+  val grade = harvest?.realisticHarvesting?.calibration?.quality?.grade ?: return
+  if (grade >= GRADE_SHOWN_FROM) {
+    Chip(Icons.Filled.Grain, LocalStrings.current.combine.poorQuality(grade), VdtColors.Amber)
   }
 }
 

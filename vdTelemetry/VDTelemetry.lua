@@ -408,7 +408,12 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 -- 40: `harvest.realisticHarvesting.calibration`, that mod's settings window (issue #219): each part's
 --     setting with its physical range and where the mod would set it, the diagnosis per section, the
 --     crop and the saved profiles. Written to by command/HarvesterControl.lua. Additive.
-VDTelemetry.VERSION = 40
+-- 41: `harvest.realisticHarvesting` follows version 1.6.6.0 of that mod, which it now needs. In
+--     `calibration` the ideal range (`optimal`, `tolerance`) and the diagnosis per section are gone with
+--     the mod's own; instead each part has `base` and `advice`, and beside them are `advice`, `losses`,
+--     `quality`, `strategy`, `autoTrim`, `trimming`, `antiSlug`, `canSave` and the factory's profiles.
+--     `moistureMin` is new. Moisture, weeds, yield and throughput are absent below tier 3.
+VDTelemetry.VERSION = 41
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"
 VDTelemetry.SETTINGS_XML_VERSION = 3
 -- Everything lives under modSettings/<modName>/: the settings XML at its root and the telemetry

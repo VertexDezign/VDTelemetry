@@ -6,12 +6,14 @@ import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
 import net.vertexdezign.vdt.CruiseAction
 import net.vertexdezign.vdt.HarvesterAction
+import net.vertexdezign.vdt.HarvesterAssist
 import net.vertexdezign.vdt.InvoiceLineInput
 import net.vertexdezign.vdt.OutputMode
 import net.vertexdezign.vdt.TaskInput
 import net.vertexdezign.vdt.TirePressureScope
 import net.vertexdezign.vdt.model.AutoDriveMode
 import net.vertexdezign.vdt.model.BaleUnloadAction
+import net.vertexdezign.vdt.model.HarvesterStrategy
 import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.Test
@@ -78,12 +80,16 @@ class CommandWriterTest {
     val writer = CommandWriter(path)
     writer.submit(ClientMessage.SetHarvesterParameter(ControlTarget.VEHICLE, "rotor", 65))
     writer.submit(ClientMessage.TuneHarvester(ControlTarget.VEHICLE, HarvesterAction.PREVIOUS_CROP))
+    writer.submit(ClientMessage.SetHarvesterStrategy(ControlTarget.VEHICLE, HarvesterStrategy.THROUGHPUT))
+    writer.submit(ClientMessage.SetHarvesterAssist(ControlTarget.VEHICLE, HarvesterAssist.ANTI_SLUG, on = true))
     writer.submit(ClientMessage.LoadHarvesterProfile(ControlTarget.BACK, "1234_277"))
     writer.submit(ClientMessage.SaveHarvesterProfile(ControlTarget.VEHICLE, "Wet & \"late\""))
     writer.submit(ClientMessage.DeleteHarvesterProfile("1234_277"))
     val xml = path.readText()
     assertTrue(xml.contains("""type="setHarvesterParameter" target="vehicle" parameter="rotor" value="65""""), xml)
     assertTrue(xml.contains("""type="tuneHarvester" target="vehicle" action="previousCrop""""), xml)
+    assertTrue(xml.contains("""type="setHarvesterStrategy" target="vehicle" strategy="throughput""""), xml)
+    assertTrue(xml.contains("""type="setHarvesterAssist" target="vehicle" assist="antiSlug" on="true""""), xml)
     assertTrue(xml.contains("""type="loadHarvesterProfile" target="back" profileId="1234_277""""), xml)
     assertTrue(xml.contains("""type="saveHarvesterProfile" target="vehicle" name="Wet &amp; &quot;late&quot;""""), xml)
     assertTrue(xml.contains("""type="deleteHarvesterProfile" profileId="1234_277""""), xml)

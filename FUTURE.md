@@ -638,18 +638,11 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   clutch slips, and the speed limit on a multiplayer client. And with CombineXP alone, that its figures still arrive:
   whether it is installed is now settled at map load instead of read off the machine.
 - **Version 1.6.6.0 of the mod is seen in a game as the host**: readouts and settings on a tier 4 combine, the tier 3
-  readouts withheld below it and back with the server's "Free Telemetry". The captures are still of 1.6.5.5; a tier 4
-  combine mid-pass on the new version is wanted.
-- **The ideal range is not in the mod's window any more** (1.6.6.0): it draws the factory setting as a "Base" tick, and
-  from tier 3 an advisor that says per part which way to go (`RH_CombineMemory:computeAdvisorHints`). The terminal still
-  draws the ideal band from tier 2, which says more than the driver is shown and can differ from what auto-tune sets.
-  Following it changes the export and `HarvesterSettings.kt`.
-- **"Free Telemetry" and the profiles**: the mod side allows them on every package then, but the terminal goes by the
-  tier alone and keeps them locked on tier 1. It needs the setting in the export. 1.6.6.0 also loads (not saves)
-  profiles on tier 1 regardless, which neither side follows.
-- **New in 1.6.6.0**: the crop quality class with impurity and cracked grain, the tier 4 strategy, auto-trim and
-  anti-slug (`requestSetHarvestStrategy`, `requestSetPlayerAutoTrim`, `requestSetAntiSlug`), the separation, cleaning
-  and tailings figures, and the read-only factory profiles.
+  readouts withheld below it and back with the server's "Free Telemetry", and what export v41 added on top (the factory
+  tick and the advice, losses and quality, strategy, Auto-Trim and Anti-Slug, the factory profiles). A tier 4 capture is
+  in; the lower tiers and the clogs are still of 1.6.5.5.
+- **The rest of the mod's "Systems" tab**: power balance, drying forecast, slope and wear. Only the best moisture range
+  is taken from it.
 - **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
 - **Calibration from the terminal** (export v40, `HarvesterSettings.kt`, `HarvesterControl.lua`) works in a game, and
   follows a switch to another combine. Still to see: the same from a multiplayer client, and a machine other than a
@@ -783,7 +776,8 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   shows nothing.
 - **A harvester with FS25_RealisticHarvesting (#219)**: `examples/json/realisticHarvesting/` has a tier 4 combine
   mid-pass on the host, with crop loss switched off and on, with its settings and profiles (v40), and with the feeder
-  clogging, slipping and jammed; and a combine of each lower tier. Wanted: one mid-pass on a multiplayer client.
+  clogging, slipping and jammed; and a combine of each lower tier, all with version 1.6.5.5 of the mod, and
+  a tier 4 combine with 1.6.6.0 (v41). Wanted: one with the advisor asking for a change, and one on a multiplayer client.
 - **Export v27's cab reads**, all inline JSON in `VdtModelTest.decodesTheV27CabReads` meanwhile: a tractor with a
   lowered three-point implement (for `hitch`, ideally mid-travel) pulling or carrying something strapped (for
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer

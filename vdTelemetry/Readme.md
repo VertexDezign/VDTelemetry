@@ -410,7 +410,7 @@ version renames costs you that panel, never a Lua error.
     * The speed the limiter is currently allowing, **in singleplayer and on the host only** — the mod computes it
       server-side and never streams it, so a multiplayer client gets no `speedLimit` rather than the default it would
       otherwise read
-* [FS25_RealisticHarvesting](https://github.com/exekx/FS25_RealisticHarvesting) `1.6.6.0` (and `1.6.5.5`) — the
+* [FS25_RealisticHarvesting](https://github.com/exekx/FS25_RealisticHarvesting) `1.6.6.0` or newer — the
   other combine capacity model, used **instead of** CombineXP: which of the two is installed is settled once, when the map loads
   (`src/integrations/registry.lua`), and Realistic Harvesting wins should both be there. Lands on
   `vehicle.harvest.realisticHarvesting` (`src/integrations/RealisticHarvesting.lua`).
@@ -419,14 +419,16 @@ version renames costs you that panel, never a Lua error.
     * Grain loss, the crop's moisture against its limit (the soil's on root crops) and the weeds in it, in percent
     * A clogged feeder: building up, slipping or jammed, how far, why, and whether it is being reversed
     * **Only what the machine's electronics package shows** (`tier`, 1 to 4), gated as the mod's own HUD gates it: grain
-      loss and a clog building up need tier 2; moisture, weeds, yield and throughput tier 3 (since `1.6.6.0`); a
+      loss and a clog building up need tier 2; moisture, weeds, yield and throughput tier 3; a
       slipping clutch and a jam are shown on every tier. The server's "Free Telemetry" lifts these. What the server
       switched off (crop loss, moisture, weeds) is absent as well
-    * Its settings window (Shift+K) as `calibration`: each part's setting and physical range, the ideal range (tier 2),
-      the diagnosis per section (tier 3 since `1.6.6.0`), the crop and the saved profiles
+    * Its settings window (Shift+K) as `calibration`: each part's setting, physical range and factory setting, the crop,
+      and the player's own and the factory profiles; from tier 2 the losses by section and the crop's quality class; from
+      tier 3 the advisor's word per part; on tier 4 the strategy, Auto-Trim and Anti-Slug
     * Commands (`src/command/HarvesterControl.lua`), each through the method the window's own button calls:
-      `setHarvesterParameter`, `tuneHarvester` (auto-tune at tier 4, reset, crop step), and `loadHarvesterProfile`,
-      `saveHarvesterProfile` (both tier 2) and `deleteHarvesterProfile`
+      `setHarvesterParameter`, `tuneHarvester` (auto-tune at tier 4, reset, crop step), `setHarvesterStrategy` and
+      `setHarvesterAssist` (both tier 4), `loadHarvesterProfile` (any tier, factory profiles too), `saveHarvesterProfile`
+      (tier 2) and `deleteHarvesterProfile`
 * [FS25_VehicleSpeedSync](https://www.farming-simulator.com/mod.php?mod_id=307815&title=fs2025) `1.0.1.0` — ties
   the driver's speed to the nearest moving machine within 25 m. Its HUD lamp lands on `vehicle.speedSync`
   (`src/integrations/VehicleSpeedSync.lua`): whether the machine is synced, and whether it is still waiting for the

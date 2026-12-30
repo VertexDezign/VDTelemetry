@@ -36,13 +36,19 @@ local function harvester(tier, over)
     "requestResetSettings",
     "applySettingsProfile",
     "saveCurrentProfileNamed",
+    "requestSetHarvestStrategy",
+    "requestSetPlayerAutoTrim",
+    "requestSetAntiSlug",
   }) do
     memory[name] = function(_, ...)
       calls[#calls + 1] = { name, ... }
     end
   end
-  function memory:getSubsystemDiagnostics()
-    return { sepStatus = "OPTIMAL", sepSeverity = 0, clnStatus = "LOW AIRFLOW", clnSeverity = 2 }
+  function memory:computeAdvisorHints()
+    return { dirs = { fan = 1 }, msgKey = "rh_adv_fan_up", msgFallback = "Chaff high: raise fan", topCount = 1 }
+  end
+  function memory:isAutoTrimAdjusting()
+    return true
   end
   for k, v in pairs(over or {}) do
     memory[k] = v
@@ -53,7 +59,15 @@ local function harvester(tier, over)
       packageLevel = tier,
       machineType = "grain",
       combineMemory = memory,
-      data = { load = 80 },
+      data = {
+        load = 80,
+        moistureLimit = 14.5,
+        tailingsRatio = 15,
+        hasQualitySupport = true,
+        grainGrade = 2,
+        impurityPct = 1.3,
+        crackedPct = 0.8,
+      },
     },
   }
 end
@@ -97,6 +111,17 @@ describe("Harvester settings", function()
           getNamedProfiles = function()
             return profiles
           end,
+          getFactoryProfiles = function()
+            return {
+              {
+                id = "FACTORY_WHEAT",
+                name = "Weizen",
+                cropName = "WHEAT",
+                isFactory = true,
+                settings = { rotor = 56, fan = 66 },
+              },
+            }
+          end,
           deleteNamedProfile = function(_, id)
             calls[#calls + 1] = { "deleteNamedProfile", id }
           end,
@@ -112,8 +137,36 @@ describe("Harvester settings", function()
         getCropDisplayName = function()
           return "Weizen"
         end,
-        getSettingsForCrop = function()
-          return { rotor = { optimal = 58, tolerance = 5 }, fan = { optimal = 70, tolerance = 6 } }
+        getFactoryPresetForCrop = function()
+          return { rotor = 56, fan = 66 }
+        end,
+      },
+      RH_CombineTerminalView = {
+        computeLossSummary = function(window, _, memory)
+          assert(window.activeVehicle ~= nil)
+          memory.sepLossPct, memory.clnLossPct = 0.2, 0.1
+          memory.instantImpurityPct, memory.instantCrackedPct, memory.instantGrainGrade = 5, 1, 3
+          return false, 100, 0, 1, 0, 2, "C", {}, 1, 1
+        end,
+      },
+      RH_Combine = {
+        hasBunkerCrop = function()
+          return true
+        end,
+      },
+      RH_CombineMemory = {
+        computeCropQualityGrade = function(impurity)
+          return impurity > 3.8 and 3 or 1
+        end,
+      },
+      RH_MoistureAdapter = {
+        hasExternalPricingProvider = function()
+          return false
+        end,
+      },
+      RH_GrainQualityManager = {
+        getQualityLabels = function()
+          return "Trash", "Cracked"
         end,
       },
       RH_UnitConverter = {
@@ -156,39 +209,83 @@ describe("Harvester settings", function()
           max = 1100,
           step = 10,
           unit = "RPM",
-          optimal = 58,
-          tolerance = 5,
+          base = 56,
         },
-        { id = "fan", name = "fan", section = "CLEANING", value = 40, optimal = 70, tolerance = 6 },
+        { id = "fan", name = "fan", section = "CLEANING", value = 40, base = 66, advice = "RAISE" },
       }, result.parameters)
-      assert.are.same({ text = "LOW AIRFLOW", severity = 2 }, result.cleaning)
     end)
 
-    it("keeps the ideal range from a mechanical machine, and the diagnosis below tier 3", function()
+    it("advises from tier 3, and names the factory setting on every tier", function()
+      local result = calibration(harvester(2))
+      assert.are.equal(56, result.parameters[1].base)
+      assert.is_nil(result.parameters[2].advice)
+      assert.is_nil(result.advice)
+      result = calibration(harvester(3))
+      assert.is_nil(result.parameters[1].advice)
+      assert.are.equal("RAISE", result.parameters[2].advice)
+      assert.are.equal("Chaff high: raise fan", result.advice)
+    end)
+
+    it("splits the losses as the window does, from tier 2", function()
+      assert.is_nil(calibration(harvester(1)).losses)
+      -- 0.2 and 0.1 by the settings, with 1 % from overload and 1 % from slope spread over the two.
+      assert.are.same({ separation = 1.15, cleaning = 1.15, tailings = 15 }, calibration(harvester(2)).losses)
+      _G[MOD].RH_CombineTerminalView.computeLossSummary = function()
+        return true
+      end
+      assert.is_nil(calibration(harvester(2)).losses)
+    end)
+
+    it("grades what is in the tank, and what is threshed while that is empty", function()
+      assert.is_nil(calibration(harvester(1)).quality)
+      local object = harvester(2)
+      assert.are.same({
+        grade = 2,
+        impurity = 1.3,
+        impurityName = "Trash",
+        damage = 0.8,
+        damageName = "Cracked",
+        damp = true,
+        priceChange = 0,
+      }, calibration(object).quality)
+      _G[MOD].RH_Combine.hasBunkerCrop = function()
+        return false
+      end
+      assert.are.equal(3, calibration(object).quality.grade)
+      assert.are.equal(-8, calibration(object).quality.priceChange)
+    end)
+
+    it("leaves the quality out where the server does not track it, and its price where it does not pay", function()
+      local settings = _G[MOD].g_realisticHarvestManager.settings
+      settings.grainQualityMode = 2
+      assert.is_nil(calibration(harvester(2)).quality.priceChange)
+      settings.grainQualityMode = 1
+      assert.is_nil(calibration(harvester(2)).quality)
+    end)
+
+    it("has the assists on the top package alone, whatever the server shows", function()
+      _G[MOD].g_realisticHarvestManager.settings.tierProgressionMode = 2
+      local result = calibration(harvester(3, { playerAutoTrim = true }))
+      assert.is_nil(result.strategy)
+      assert.is_nil(result.autoTrim)
+      result = calibration(harvester(4, { playerAutoTrim = true, harvestStrategy = 2 }))
+      assert.are.equal("QUALITY", result.strategy)
+      assert.is_true(result.autoTrim)
+      assert.is_true(result.trimming)
+      assert.is_false(result.antiSlug)
+      _G[MOD].g_realisticHarvestManager.settings.cloggingMode = 1
+      assert.is_nil(calibration(harvester(4)).antiSlug)
+    end)
+
+    it("lists the factory's profiles after the player's", function()
       local result = calibration(harvester(1))
-      assert.is_nil(result.parameters[1].optimal)
-      assert.is_nil(result.parameters[1].tolerance)
-      assert.is_nil(result.separation)
-      result = calibration(harvester(2))
-      assert.are.equal(58, result.parameters[1].optimal)
-      assert.is_nil(result.cleaning)
-      assert.are.equal(0, calibration(harvester(3)).separation.severity)
-    end)
-
-    it("still reads and drives 1.6.5.5, under its names", function()
-      local env = _G[MOD]
-      env.RHM_CombineSettingsDatabase, env.RH_CombineSettingsDatabase = env.RH_CombineSettingsDatabase, nil
-      env.RHM_UnitConverter, env.RH_UnitConverter = env.RH_UnitConverter, nil
-      env.RHMCombineCalibrationGUI, env.RH_CombineTerminalController = env.RH_CombineTerminalController, nil
-      local spec = harvester(1).spec_rh_Combine
-      spec.isRhCombine, spec.isRhmCombine = nil, true
-      local object = { spec_rhm_Combine = spec }
-      local result = calibration(object)
-      assert.are.equal(1100, result.parameters[1].max)
-      assert.are.equal(0, result.separation.severity)
-      VDT.HarvesterControl.tune(object, "vehicle", "nextCrop", debugger)
-      VDT.HarvesterControl.setParameter(object, "vehicle", "rotor", 65, debugger)
-      assert.are.same({ { "cycleCrop", true, 1 }, { "updateSetting", "rotor", 65 } }, calls)
+      assert.is_false(result.canSave)
+      assert.are.equal(3, #result.profiles)
+      assert.are.same(
+        { id = "FACTORY_WHEAT", name = "Weizen", crop = "Weizen", active = false, factory = true },
+        result.profiles[3]
+      )
+      assert.is_nil(result.profiles[1].factory)
     end)
 
     it("still has the parts of a machine that has not met a crop", function()
@@ -196,8 +293,9 @@ describe("Harvester settings", function()
       object.spec_rh_Combine.combineMemory.currentCrop = nil
       local result = calibration(object)
       assert.is_nil(result.crop)
-      assert.is_nil(result.separation)
-      assert.is_nil(result.parameters[1].optimal)
+      assert.is_nil(result.losses)
+      assert.is_nil(result.advice)
+      assert.is_nil(result.parameters[1].base)
       assert.are.equal(60, result.parameters[1].value)
     end)
 
@@ -205,8 +303,6 @@ describe("Harvester settings", function()
       local result = calibration(harvester(4))
       assert.is_true(result.profiles[1].active)
       assert.is_false(result.profiles[2].active)
-      profiles = {}
-      assert.is_nil(calibration(harvester(4)).profiles)
     end)
 
     it("names the machine, and does without where the game cannot", function()
@@ -267,27 +363,41 @@ describe("Harvester settings", function()
       assert.are.same({ { "requestAutoSettings" }, { "requestResetSettings" } }, calls)
     end)
 
+    it("sets the strategy and the assists, and drops ones there are not", function()
+      control.setStrategy(harvester(4), "vehicle", "throughput", debugger)
+      control.setStrategy(harvester(4), "vehicle", "reckless", debugger)
+      control.setAssist(harvester(4), "vehicle", "autoTrim", true, debugger)
+      control.setAssist(harvester(4), "vehicle", "antiSlug", false, debugger)
+      control.setAssist(harvester(4), "vehicle", "autopilot", true, debugger)
+      assert.are.same({
+        { "requestSetHarvestStrategy", 3 },
+        { "requestSetPlayerAutoTrim", true },
+        { "requestSetAntiSlug", false },
+      }, calls)
+    end)
+
     it("steps the crop through the window's own list", function()
       control.tune(harvester(1), "vehicle", "nextCrop", debugger)
       control.tune(harvester(1), "vehicle", "previousCrop", debugger)
       assert.are.same({ { "cycleCrop", true, 1 }, { "cycleCrop", true, -1 } }, calls)
     end)
 
-    it("loads and saves profiles from tier 2", function()
-      control.loadProfile(harvester(1), "vehicle", "7", debugger)
+    it("loads a profile on every package, the factory's too, and saves one from tier 2", function()
       control.saveProfile(harvester(1), "vehicle", "Mine", debugger)
       control.loadProfile(harvester(2), "vehicle", "gone", debugger)
       control.saveProfile(harvester(2), "vehicle", "", debugger)
       assert.are.same({}, calls)
-      control.loadProfile(harvester(2), "vehicle", "7", debugger)
+      control.loadProfile(harvester(1), "vehicle", "7", debugger)
+      control.loadProfile(harvester(1), "vehicle", "FACTORY_WHEAT", debugger)
       control.saveProfile(harvester(2), "vehicle", "Mine", debugger)
       assert.are.same({
         { "applySettingsProfile", profiles[1].settings, "WHEAT" },
+        { "applySettingsProfile", { rotor = 56, fan = 66 }, "WHEAT" },
         { "saveCurrentProfileNamed", "Mine", "WHEAT" },
       }, calls)
     end)
 
-    it("has profiles on every package where the server shows every readout, but no auto-tune", function()
+    it("saves on every package where the server shows every readout, but no auto-tune", function()
       _G[MOD].g_realisticHarvestManager.settings.tierProgressionMode = 2
       control.saveProfile(harvester(1), "vehicle", "Mine", debugger)
       control.tune(harvester(1), "vehicle", "auto", debugger)
@@ -296,6 +406,7 @@ describe("Harvester settings", function()
 
     it("deletes a profile that is still there", function()
       control.deleteProfile("gone", debugger)
+      control.deleteProfile("FACTORY_WHEAT", debugger)
       control.deleteProfile("8", debugger)
       assert.are.same({ { "deleteNamedProfile", "8" } }, calls)
     end)

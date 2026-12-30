@@ -1,5 +1,7 @@
 package net.vertexdezign.vdt.app.i18n
 
+import net.vertexdezign.vdt.model.HarvesterStrategy
+
 /** Realistic Harvesting's settings on the combine screen. The parts themselves are named by the mod. */
 interface HarvesterStrings {
   val title: String
@@ -10,11 +12,22 @@ interface HarvesterStrings {
   val noHarvester: String
   val separation: String
   val cleaning: String
-  val performance: String
+  val harvest: String
   val targetLoad: String
-  val ideal: String
-  val tooLow: String
-  val tooHigh: String
+  val raiseIt: String
+  val lowerIt: String
+
+  /** The factory setting of a part, where it is set otherwise. */
+  fun factory(setting: String): String
+  fun lossOf(percent: String): String
+  val tailings: String
+  val quality: String
+  fun grade(grade: Int): String
+  fun price(percent: String): String
+  val dampCrop: String
+  fun strategy(strategy: HarvesterStrategy): String
+  fun autoTrim(on: Boolean, trimming: Boolean): String
+  fun antiSlug(on: Boolean): String
   fun lower(part: String): String
   fun raise(part: String): String
   val previousCrop: String
@@ -30,6 +43,7 @@ interface HarvesterStrings {
   val overwrite: String
   val load: String
   val active: String
+  val factoryProfiles: String
   val noProfiles: String
   val needsSensors: String
   fun delete(profile: String): String

@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 class HarvesterSettingsTest {
   // The mod's own ranges for a grain combine (RH_UnitConverter.PHYSICAL_RANGES).
   private val rotor =
-    HarvesterParameter("rotor", min = 200.0, max = 1100.0, step = 10.0, unit = "RPM", optimal = 65.0, tolerance = 6.0)
+    HarvesterParameter("rotor", min = 200.0, max = 1100.0, step = 10.0, unit = "RPM", base = 65.0)
   private val sieve = HarvesterParameter("lowerSieve", min = 0.0, max = 25.0, step = 1.0, unit = "mm")
 
   @Test
@@ -50,12 +50,19 @@ class HarvesterSettingsTest {
   }
 
   @Test
-  fun aPartIsIdealToTheEdgeOfItsTolerance() {
-    assertEquals(Fit.IDEAL, fitOf(rotor, 59))
-    assertEquals(Fit.LOW, fitOf(rotor, 58))
-    assertEquals(Fit.HIGH, fitOf(rotor, 72))
-    // No sensors, no verdict.
-    assertNull(fitOf(sieve, 50))
+  fun theFactorySettingIsNamedOnlyWhereAPartReadsOtherwise() {
+    assertEquals("790 RPM", factoryLabel(English.numbers, rotor, 50))
+    assertNull(factoryLabel(English.numbers, rotor, 65))
+    // A percent apart, and the same millimetres.
+    assertNull(factoryLabel(English.numbers, sieve.copy(base = 28.0), 29))
+    // No crop yet, no factory setting.
+    assertNull(factoryLabel(English.numbers, sieve, 50))
+  }
+
+  @Test
+  fun lossesAreJudgedAsTheModsWindowColoursThem() {
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(0.44, 0.45, 1.5).map(::lossLevel))
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(27.0, 28.0, 58.0).map(::tailingsLevel))
   }
 
   @Test

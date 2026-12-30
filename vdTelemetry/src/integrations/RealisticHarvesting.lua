@@ -20,9 +20,7 @@
 --   * grain loss needs tier 2, and is never shown on forage and cotton harvesters;
 --   * a clog building up needs tier 2; the slip clutch, a jam and the feeder reversing are things you
 --     hear and see, and are shown on every tier;
---   * moisture, weeds, yield and throughput need tier 3, and so does the diagnosis in the settings,
---     whose wording is the advice the mod's window gives from there. Since 1.6.6.0: before it the HUD
---     and the window showed all of them on every tier.
+--   * moisture, weeds, yield and throughput need tier 3, and so does the advice in the settings.
 -- The server can lift the sensor gates ("Free Telemetry", `tierProgressionMode` 2). The gates are the
 -- HUD's code (ui/hud/RH_HudCellBuilder.lua), not the shop's text.
 -- What the server's settings switch off altogether (crop loss, moisture, weeds) is absent as well.
@@ -31,21 +29,23 @@
 -- the moisture limit and mode, worked out on the client by the mod -- so unlike Combine XP's, the
 -- speed limit is true on a joined client too.
 --
--- Written against 1.6.6.0, which renamed everything from RHM to RH: the specialization, its `isRhCombine`
--- flag and the globals. 1.6.5.5 and its names still work. The alias 1.6.6.0 leaves behind
--- (`spec_rhm_Combine`) is no help, as it is the same table with the new flag on it.
+-- Written against 1.6.6.0 and needs it: up to 1.6.5.5 every name began with RHM. An older one is not read,
+-- and the log says so.
 --
 -- Deliberately NOT collected:
 --   * the loss split by cause and the power split by consumer -- calculated on the server and never
 --     streamed as live values, so a client would read zeros.
 --   * the trip counter and the harvest history: each is its own feature (FUTURE.md).
 --
--- `calibration` is the mod's settings window (Shift+K): what each part is set to, where the mod would
--- set it, and the saved profiles. Written to by command/HarvesterControl.lua. The window's own tiers
--- hold here too: the ideal range from tier 2, saving and loading profiles from tier 2, auto-tune at 4.
--- (1.6.6.0's window no longer draws the ideal range; see FUTURE.md.)
--- The ideal range is worked out with the context the window itself builds, so the two always agree;
--- names, units and the diagnosis come from the mod in the game's language.
+-- `calibration` is the mod's settings window (Shift+K). Written to by command/HarvesterControl.lua. The
+-- window's own tiers hold here too:
+--   * every tier: what each part is set to and the factory setting it is measured against, the crop, the
+--     profiles -- the player's and the factory's -- and loading them;
+--   * tier 2: the losses per section, the quality class, saving a profile;
+--   * tier 3: the advice, which way to move which part;
+--   * tier 4: the harvest strategy, auto-trim and anti-slug. "Free Telemetry" does not lift these.
+-- It is worked out by the functions the window itself draws from, with the context the window builds, so
+-- the two always agree; names, units and the advice come from the mod in the game's language.
 
 ---@class RealisticHarvestingClogModel
 ---@field state string BUILDING | SLIPPING | JAMMED
@@ -62,26 +62,43 @@
 ---@field max number? the physical value at 100
 ---@field step number? the physical step of one press in the mod's window
 ---@field unit string?
----@field optimal number? 0..100; from tier 2, once the mod knows the crop
----@field tolerance number? how far from optimal still costs nothing
+---@field base number? 0..100, the factory setting for the crop; absent until the mod knows one
+---@field advice string? RAISE | LOWER, from tier 3; absent on a part to leave alone
 
----@class HarvesterDiagnosisModel
----@field text string localized by the mod
----@field severity number 0 fine, 1 slightly off, 2 badly off
+---@class HarvesterLossesModel percent of the crop, where it is lost
+---@field separation number
+---@field cleaning number
+---@field tailings number? percent sent round again; grain combines only
+
+---@class HarvesterQualityModel what is in the tank, or while that is empty what is being threshed
+---@field grade number 1 (best) .. 4
+---@field impurity number percent
+---@field impurityName string localized by the mod; trash, dirt or leaves by the kind of machine
+---@field damage number percent
+---@field damageName string localized by the mod; cracked or bruised
+---@field damp boolean the moisture is what keeps the grade down
+---@field priceChange number? percent the grade does to the price; absent where the server does not price it
 
 ---@class HarvesterProfileModel
 ---@field id string
 ---@field name string
 ---@field crop string? localized
 ---@field active boolean the machine is set to this profile right now
+---@field factory boolean? one of the mod's own: loaded, never changed
 
 ---@class HarvesterCalibrationModel
 ---@field machine number? network object id (NetworkUtil.getObjectId), so two of the same make stay apart
 ---@field crop string? the crop the machine is set for, localized; absent until it has met one
 ---@field parameters HarvesterParameterModel[]
----@field separation HarvesterDiagnosisModel?
----@field cleaning HarvesterDiagnosisModel?
----@field profiles HarvesterProfileModel[]? absent when none are saved
+---@field advice string? what to do, localized by the mod; from tier 3
+---@field losses HarvesterLossesModel? from tier 2; absent on a machine without a loss sensor
+---@field quality HarvesterQualityModel? from tier 2
+---@field strategy string? BALANCED | QUALITY | THROUGHPUT, what the machine tunes itself for; tier 4
+---@field autoTrim boolean? the machine keeps itself tuned; tier 4
+---@field trimming boolean? auto-trim is moving a part right now
+---@field antiSlug boolean? the machine slows down as it clogs; tier 4, absent where clogging is off
+---@field canSave boolean? profiles can be saved
+---@field profiles HarvesterProfileModel[]? the player's, then the factory's
 
 ---@class RealisticHarvestingModel
 ---@field tier number 1..4, the electronics package; what it has no sensor for is absent below
@@ -93,6 +110,7 @@
 ---@field loss number? percent of the crop being lost right now
 ---@field moisture number? percent
 ---@field moistureLimit number? percent, above which the crop counts as damp
+---@field moistureMin number? percent, below which it is over-dry and shatters
 ---@field moistureMode string? what `moisture` measures: GRAIN | SOIL | SURFACE | FORAGE | WINDROW
 ---@field highMoisture boolean? moisture is over its limit
 ---@field weeds number? percent of weeds in what the header is taking
@@ -105,8 +123,9 @@
 VDT = VDT or {}
 VDT.RealisticHarvesting = {}
 
--- Since 1.6.6.0, and before it.
-VDT.RealisticHarvesting.SPEC_NAMES = { "rh_Combine", "rhm_Combine" }
+VDT.RealisticHarvesting.SPEC_NAME = "rh_Combine"
+-- What it was called up to 1.6.5.5, which is no longer read.
+local OUTDATED_SPEC_NAME = "rhm_Combine"
 
 -- RH_CloggingSystem's state and cause codes.
 local STATE_WARNING = 1
@@ -117,7 +136,7 @@ local CAUSES = { "OVERLOAD", "MOISTURE", "WEEDS", "SETTINGS", "SURGE" }
 -- The HUD's own thresholds: a clog is worth a badge from here, and a moisture below this is "--".
 local CLOG_SHOWN_FROM = 15
 local MOISTURE_SHOWN_FROM = 0.1
--- The first package with sensors: loss, a clog building up, the ideal settings, profiles.
+-- The first package with sensors: loss, a clog building up, the crop's quality, saving profiles.
 VDT.RealisticHarvesting.TIER_SENSORS = 2
 -- The first with the telemetry package: moisture, weeds, yield, throughput and the advice.
 local TIER_TELEMETRY = 3
@@ -131,11 +150,15 @@ local NO_LOSS_SENSOR = { forage = true, cotton = true }
 ---Whether the mod is in this session. Asked once, at map load (see registry.lua).
 ---@return boolean
 function VDT.RealisticHarvesting.isInstalled()
-  VDT.RealisticHarvesting.modName = nil
-  for _, name in ipairs(VDT.RealisticHarvesting.SPEC_NAMES) do
-    VDT.RealisticHarvesting.modName = VDT.RealisticHarvesting.modName or VDT.Integrations.findSpecializationOwner(name)
+  VDT.RealisticHarvesting.modName = VDT.Integrations.findSpecializationOwner(VDT.RealisticHarvesting.SPEC_NAME)
+  local installed = VDT.RealisticHarvesting.modName ~= nil
+  if not installed and VDT.Integrations.findSpecializationOwner(OUTDATED_SPEC_NAME) ~= nil then
+    local debugger = g_vdTelemetry ~= nil and g_vdTelemetry.debugger or nil
+    if debugger ~= nil then
+      debugger:warn("RealisticHarvesting: this version is too old to be read, 1.6.6.0 or newer is needed")
+    end
   end
-  return VDT.RealisticHarvesting.modName ~= nil
+  return installed
 end
 
 ---The mod's own globals, through the env the game publishes under the mod's name.
@@ -146,18 +169,10 @@ function VDT.RealisticHarvesting.env()
   return type(env) == "table" and env or {}
 end
 
----The class with the parts and the crops.
----@return table|nil
-local function settingsDatabase()
-  local env = VDT.RealisticHarvesting.env()
-  return env.RH_CombineSettingsDatabase or env.RHM_CombineSettingsDatabase
-end
-
 ---The mod's settings window (Shift+K), as a class: its methods work on a stand-in for `self`.
 ---@return table|nil
 function VDT.RealisticHarvesting.window()
-  local env = VDT.RealisticHarvesting.env()
-  return env.RH_CombineTerminalController or env.RHMCombineCalibrationGUI
+  return VDT.RealisticHarvesting.env().RH_CombineTerminalController
 end
 
 ---@return table empty when it cannot be reached
@@ -185,8 +200,8 @@ end
 ---@param object table|nil
 ---@return table|nil
 local function specOf(object)
-  local spec = object ~= nil and (object.spec_rh_Combine or object.spec_rhm_Combine) or nil
-  if type(spec) == "table" and (spec.isRhCombine == true or spec.isRhmCombine == true) then
+  local spec = object ~= nil and object.spec_rh_Combine or nil
+  if type(spec) == "table" and spec.isRhCombine == true then
     return spec
   end
   return nil
@@ -198,13 +213,6 @@ end
 ---@return boolean
 function VDT.RealisticHarvesting.hasSensors(spec, tier)
   return (spec.packageLevel or 1) >= tier or modSettings().tierProgressionMode == TIER_MODE_FREE
-end
-
----The same for what the telemetry package has been needed for since 1.6.6.0.
----@param spec table
----@return boolean
-local function hasTelemetry(spec)
-  return spec.isRhmCombine == true or VDT.RealisticHarvesting.hasSensors(spec, TIER_TELEMETRY)
 end
 
 ---A harvester's settings memory, and the spec it is on; nil on anything the mod does not manage.
@@ -224,7 +232,7 @@ end
 ---@param machineType string
 ---@return string[]
 function VDT.RealisticHarvesting.parametersOf(machineType)
-  local database = settingsDatabase()
+  local database = VDT.RealisticHarvesting.env().RH_CombineSettingsDatabase
   if type(database) ~= "table" or type(database.getParamsForMachineType) ~= "function" then
     return {}
   end
@@ -278,32 +286,165 @@ local function sectionOf(machineType, id)
   return "SEPARATION"
 end
 
+-- The window's own words for what harvestStrategy counts.
+local STRATEGIES = { "BALANCED", "QUALITY", "THROUGHPUT" }
+VDT.RealisticHarvesting.STRATEGIES = STRATEGIES
+-- What a grade does to the price, in percent, where grainQualityMode is at its full setting.
+local GRADE_PRICES = { 5, 0, -8, -16 }
+local QUALITY_OFF, QUALITY_PRICED = 1, 3
+local CLOGGING_OFF = 1
+
+---A text of the mod's, or the fallback.
+---@param key string
+---@param fallback string
+---@return string
+local function modText(key, fallback)
+  local i18n = VDT.RealisticHarvesting.env().g_i18n
+  return i18n ~= nil and i18n:hasText(key) and i18n:getText(key) or fallback
+end
+
+-- The factory profiles per machine. The mod builds one per crop the machine takes, which is too much for
+-- every export; what they depend on is the crops of the map and the header, so they are asked for again
+-- every few seconds.
+local FACTORY_REFRESH_MS = 5000
+local factoryProfiles = setmetatable({}, { __mode = "k" })
+
+---The profiles the mod's window lists for a machine: the player's own, then the factory's (`isFactory`).
+---@param object table
+---@param spec table
+---@return table[]
+function VDT.RealisticHarvesting.profilesFor(object, spec)
+  local manager = VDT.RealisticHarvesting.profileManager()
+  if manager == nil then
+    return {}
+  end
+  local now = g_time or 0
+  local cached = factoryProfiles[object]
+  if cached == nil or now - cached.at >= FACTORY_REFRESH_MS or now < cached.at then
+    cached = { at = now, list = manager:getFactoryProfiles(spec.machineType or "grain", object) }
+    factoryProfiles[object] = cached
+  end
+  local all = {}
+  for _, list in ipairs({ manager:getNamedProfiles(), cached.list }) do
+    for _, profile in ipairs(list) do
+      all[#all + 1] = profile
+    end
+  end
+  return all
+end
+
+---Where the crop is lost, as the window's loss monitor has it.
+---@param object table
+---@param spec table
+---@param memory table
+---@param context table
+---@param machineType string
+---@return HarvesterLossesModel|nil
+local function collectLosses(object, spec, memory, context, machineType)
+  local view = VDT.RealisticHarvesting.env().RH_CombineTerminalView
+  -- Leaves what the sections lose by their settings on the memory, as it does when the window draws. The
+  -- shares are the window's: what overload and slope cost falls on both sections.
+  local without, _, _, _, _, _, _, _, load, slope =
+    view.computeLossSummary({ activeVehicle = object }, spec, memory, context, machineType)
+  if without then
+    return nil
+  end
+  load, slope = load or 0, slope or 0
+  local data = spec.data or {}
+  return {
+    separation = number((memory.sepLossPct or 0) + load * 0.65 + slope * 0.30) or 0,
+    cleaning = number((memory.clnLossPct or 0) + load * 0.35 + slope * 0.70) or 0,
+    tailings = machineType == "grain" and number(data.tailingsRatio or memory.tailingsRatio) or nil,
+  }
+end
+
+---The window's quality card.
+---@param object table
+---@param spec table
+---@param memory table
+---@param machineType string
+---@return HarvesterQualityModel|nil
+local function collectQuality(object, spec, memory, machineType)
+  local env, settings, data = VDT.RealisticHarvesting.env(), modSettings(), spec.data or {}
+  local mode = settings.grainQualityMode or QUALITY_PRICED
+  if mode <= QUALITY_OFF or not (data.hasQualitySupport == true or machineType == "grain") then
+    return nil
+  end
+
+  local impurity, damage, grade = memory.instantImpurityPct, memory.instantCrackedPct, memory.instantGrainGrade
+  if (data.grainGrade or 0) >= 1 and env.RH_Combine.hasBunkerCrop(object) then
+    impurity, damage, grade = data.impurityPct, data.crackedPct, data.grainGrade
+  end
+  if type(grade) ~= "number" or GRADE_PRICES[grade] == nil then
+    return nil
+  end
+
+  -- Damp only counts where the mod itself prices the moisture, and never on root crops.
+  local countsMoisture = settings.enableMoisture ~= false
+    and machineType ~= "root"
+    and data.moistureMode ~= "soil"
+    and not env.RH_MoistureAdapter.hasExternalPricingProvider()
+  local dryGrade = countsMoisture
+      and env.RH_CombineMemory.computeCropQualityGrade(impurity or 0, damage or 0, 0, data.moistureLimit, true)
+    or grade
+  local impurityName, damageName = env.RH_GrainQualityManager.getQualityLabels(machineType)
+  return {
+    grade = grade,
+    impurity = number(impurity) or 0,
+    impurityName = impurityName,
+    damage = number(damage) or 0,
+    damageName = damageName,
+    damp = grade > dryGrade,
+    priceChange = mode == QUALITY_PRICED and GRADE_PRICES[grade] or nil,
+  }
+end
+
+---What the top package does by itself.
+---@param spec table
+---@param memory table
+---@param context table|nil
+---@param result HarvesterCalibrationModel
+local function collectAssists(spec, memory, context, result)
+  if (spec.packageLevel or 1) < VDT.RealisticHarvesting.TIER_AUTO then
+    return
+  end
+  result.strategy = STRATEGIES[memory.harvestStrategy or 1]
+  result.autoTrim = memory.playerAutoTrim == true
+  if result.autoTrim and context ~= nil then
+    result.trimming = memory:isAutoTrimAdjusting(memory.currentCrop, context) == true
+  end
+  if (modSettings().cloggingMode or CLOGGING_OFF + 1) > CLOGGING_OFF then
+    result.antiSlug = memory.antiSlugEnabled == true
+  end
+end
+
 ---@param object table
 ---@param spec table the mod's spec on it
 ---@param memory table
 ---@return HarvesterCalibrationModel|nil
 local function collectCalibration(object, spec, memory)
   local env = VDT.RealisticHarvesting.env()
-  local database, window = settingsDatabase(), VDT.RealisticHarvesting.window()
-  local units = env.RH_UnitConverter or env.RHM_UnitConverter
+  local database, units, window = env.RH_CombineSettingsDatabase, env.RH_UnitConverter, VDT.RealisticHarvesting.window()
   if database == nil or units == nil or window == nil then
     return nil
   end
 
   local machineType = spec.machineType or memory.machineType or "grain"
+  local sensors = VDT.RealisticHarvesting.hasSensors(spec, VDT.RealisticHarvesting.TIER_SENSORS)
   local crop = memory.currentCrop
-  local context, ideal
+  local context, factory, advisor
   if crop ~= nil then
     -- The window's own method, on a stand-in that has the one field it reads: the window itself knows
     -- a machine only while it is open.
     context = window.getHarvestContext({ activeVehicle = object }, machineType)
-    if VDT.RealisticHarvesting.hasSensors(spec, VDT.RealisticHarvesting.TIER_SENSORS) then
-      ideal = database:getSettingsForCrop(crop, context)
+    factory = database:getFactoryPresetForCrop(crop, context)
+    if VDT.RealisticHarvesting.hasSensors(spec, TIER_TELEMETRY) then
+      advisor = memory:computeAdvisorHints(crop, context)
     end
   end
 
   ---@type HarvesterCalibrationModel
-  local result = { parameters = {} }
+  local result = { parameters = {}, canSave = sensors }
   -- What the terminal tells two harvesters of the same make apart by; pcall as the fleet channel does.
   local okId, machine = pcall(NetworkUtil.getObjectId, object)
   result.machine = okId and machine or nil
@@ -311,38 +452,39 @@ local function collectCalibration(object, spec, memory)
     local value = number(memory.currentSettings[id])
     if value ~= nil then
       local range = units.getPhysicalRange(id, machineType) or {}
-      local label = database:getParamLabel(machineType, id)
-      local target = ideal ~= nil and type(ideal[id]) == "table" and ideal[id] or {}
+      local direction = advisor ~= nil and advisor.dirs[id] or 0
       result.parameters[#result.parameters + 1] = {
         id = id,
-        name = env.g_i18n ~= nil and env.g_i18n:hasText(label) and env.g_i18n:getText(label) or id,
+        name = modText(database:getParamLabel(machineType, id), id),
         section = sectionOf(machineType, id),
         value = value,
         min = range.min,
         max = range.max,
         step = range.step,
         unit = range.unit,
-        optimal = number(target.optimal),
-        tolerance = number(target.tolerance),
+        base = factory ~= nil and number(factory[id]) or nil,
+        advice = direction > 0 and "RAISE" or direction < 0 and "LOWER" or nil,
       }
     end
   end
 
   if crop ~= nil then
     result.crop = database:getCropDisplayName(crop)
-    local diagnosis = hasTelemetry(spec) and memory:getSubsystemDiagnostics(crop, context) or nil
-    if diagnosis ~= nil then
-      result.separation = { text = diagnosis.sepStatus, severity = diagnosis.sepSeverity }
-      result.cleaning = { text = diagnosis.clnStatus, severity = diagnosis.clnSeverity }
+    if advisor ~= nil then
+      result.advice = modText(advisor.msgKey, advisor.msgFallback)
+    end
+    if sensors then
+      result.losses = collectLosses(object, spec, memory, context, machineType)
+      result.quality = collectQuality(object, spec, memory, machineType)
     end
   end
+  collectAssists(spec, memory, context, result)
 
-  local manager = VDT.RealisticHarvesting.profileManager()
-  local saved = manager ~= nil and manager:getNamedProfiles() or {}
+  local saved = VDT.RealisticHarvesting.profilesFor(object, spec)
   if #saved > 0 then
     result.profiles = {}
     for i, profile in ipairs(saved) do
-      -- As the window marks its active row: the same crop, and every part within a percent.
+      -- Set to it: the same crop, and every part within a percent.
       local active = crop ~= nil and string.upper(tostring(profile.cropName)) == string.upper(crop)
       for _, parameter in ipairs(result.parameters) do
         local wanted = profile.settings ~= nil and profile.settings[parameter.id] or 50
@@ -353,6 +495,7 @@ local function collectCalibration(object, spec, memory)
         name = tostring(profile.name or profile.cropName),
         crop = profile.cropName ~= nil and database:getCropDisplayName(profile.cropName) or nil,
         active = active,
+        factory = profile.isFactory == true or nil,
       }
     end
   end
@@ -375,7 +518,7 @@ function VDT.RealisticHarvesting.contributeObject(object, model)
 
   local settings = modSettings()
   local sensors = VDT.RealisticHarvesting.hasSensors(spec, VDT.RealisticHarvesting.TIER_SENSORS)
-  local telemetry = hasTelemetry(spec)
+  local telemetry = VDT.RealisticHarvesting.hasSensors(spec, TIER_TELEMETRY)
 
   ---@type RealisticHarvestingModel
   local result = {
@@ -423,6 +566,10 @@ function VDT.RealisticHarvesting.contributeObject(object, model)
     if limit ~= nil and limit > 0 then
       result.moistureLimit = limit
       result.highMoisture = moisture > limit
+      local dry = number(data.moistureMinDry)
+      if dry ~= nil and dry > 0 then
+        result.moistureMin = dry
+      end
     end
   end
 

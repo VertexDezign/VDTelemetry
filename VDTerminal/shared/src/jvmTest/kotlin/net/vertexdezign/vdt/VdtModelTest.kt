@@ -8,10 +8,13 @@ import net.vertexdezign.vdt.model.DischargeState
 import net.vertexdezign.vdt.model.DriveDirection
 import net.vertexdezign.vdt.model.FillDisplayType
 import net.vertexdezign.vdt.model.FoldableState
+import net.vertexdezign.vdt.model.HarvesterAdvice
 import net.vertexdezign.vdt.model.HarvesterClog
-import net.vertexdezign.vdt.model.HarvesterDiagnosis
+import net.vertexdezign.vdt.model.HarvesterLosses
 import net.vertexdezign.vdt.model.HarvesterProfile
+import net.vertexdezign.vdt.model.HarvesterQuality
 import net.vertexdezign.vdt.model.HarvesterSection
+import net.vertexdezign.vdt.model.HarvesterStrategy
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.MixState
 import net.vertexdezign.vdt.model.MotorState
@@ -948,29 +951,46 @@ class VdtModelTest {
 
   @Test
   fun decodesTheHarvesterCalibration() {
-    // Mod version 40. Inline for what the captures do not have: a part the mod gives no unit, and one
-    // section badly set beside a good one.
+    // Mod version 41. Inline until there is a capture of version 1.6.6.0 of Realistic Harvesting.
     val text =
-      """{"version":"40","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"calibration":{""" +
-        """"machine":4711,"crop":"Weizen",""" +
-        """"separation":{"text":"OPTIMAL","severity":0},"cleaning":{"text":"GEBLÄSE ZU HOCH","severity":2},""" +
+      """{"version":"41","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"moistureMin":10.5,"calibration":{""" +
+        """"machine":4711,"crop":"Weizen","advice":"Gebläse erhöhen",""" +
+        """"losses":{"separation":0.27,"cleaning":0.18,"tailings":15},""" +
+        """"quality":{"grade":2,"impurity":1.3,"impurityName":"Besatz","damage":0.8,"damageName":"Bruch",""" +
+        """"damp":true,"priceChange":0},""" +
+        """"strategy":"QUALITY","autoTrim":true,"trimming":false,"antiSlug":false,"canSave":true,""" +
         """"parameters":[{"id":"rotor","name":"Rotordrehzahl","section":"SEPARATION","value":60,"min":200,""" +
-        """"max":1100,"step":10,"unit":"RPM","optimal":65,"tolerance":6},{"id":"fan","section":"CLEANING"}],""" +
-        """"profiles":[{"id":"1234_277","name":"Trocken","crop":"Weizen","active":true}]}}}}}"""
+        """"max":1100,"step":10,"unit":"RPM","base":56},{"id":"fan","section":"CLEANING","advice":"RAISE"}],""" +
+        """"profiles":[{"id":"1234_277","name":"Trocken","crop":"Weizen","active":true},""" +
+        """{"id":"FACTORY_OAT","name":"Hafer","crop":"Hafer","active":false,"factory":true}]}}}}}"""
     val data = VdtParser.parseJson(text)
     assertJsonRoundTrips(data)
-    val calibration = assertNotNull(data.vehicle?.harvest?.realisticHarvesting?.calibration)
+    val harvesting = assertNotNull(data.vehicle?.harvest?.realisticHarvesting)
+    assertEquals(10.5, harvesting.moistureMin)
+    val calibration = assertNotNull(harvesting.calibration)
     assertEquals(4711, calibration.machine)
     assertEquals("Weizen", calibration.crop)
-    assertEquals(HarvesterDiagnosis("GEBLÄSE ZU HOCH", 2), calibration.cleaning)
+    assertEquals("Gebläse erhöhen", calibration.advice)
+    assertEquals(HarvesterLosses(separation = 0.27, cleaning = 0.18, tailings = 15.0), calibration.losses)
+    assertEquals(HarvesterQuality(2, 1.3, "Besatz", 0.8, "Bruch", damp = true, priceChange = 0), calibration.quality)
+    assertEquals(HarvesterStrategy.QUALITY, calibration.strategy)
+    assertEquals(true, calibration.autoTrim)
+    assertEquals(false, calibration.antiSlug)
+    assertTrue(calibration.canSave)
     val (rotor, fan) = calibration.parameters
     assertEquals(HarvesterSection.SEPARATION, rotor.section)
     assertEquals(60.0, rotor.value)
     assertEquals(1100.0, rotor.max)
-    assertEquals(65.0, rotor.optimal)
-    // A mechanical machine, or one that has not met a crop: no ideal range.
-    assertNull(fan.optimal)
-    assertEquals(listOf(HarvesterProfile("1234_277", "Trocken", "Weizen", active = true)), calibration.profiles)
+    assertEquals(56.0, rotor.base)
+    assertNull(rotor.advice)
+    assertEquals(HarvesterAdvice.RAISE, fan.advice)
+    assertEquals(
+      listOf(
+        HarvesterProfile("1234_277", "Trocken", "Weizen", active = true),
+        HarvesterProfile("FACTORY_OAT", "Hafer", "Hafer", factory = true),
+      ),
+      calibration.profiles,
+    )
   }
 
   @Test
@@ -1007,7 +1027,7 @@ class VdtModelTest {
     assertEquals(losing.targetLoad, losing.load)
     assertEquals(7.81, losing.speedLimit)
 
-    // Version 40, with the settings window's contents: the same machine on its ideal settings.
+    // Version 40, with the settings window's contents. Its ideal ranges are no longer in the model.
     val tuned = model("realisticHarvesting/combine_tier4_calibration.json")
     assertJsonRoundTrips(tuned)
     val harvesting = assertNotNull(tuned.vehicle?.harvest?.realisticHarvesting)
@@ -1015,8 +1035,6 @@ class VdtModelTest {
     assertEquals(0.0, harvesting.loss)
     val calibration = assertNotNull(harvesting.calibration)
     assertEquals("Winterweizen", calibration.crop)
-    assertEquals(HarvesterDiagnosis("OPTIMAL", 0), calibration.separation)
-    assertEquals(HarvesterDiagnosis("OPTIMAL", 0), calibration.cleaning)
     assertEquals(listOf("fan", "rotor", "upperSieve", "lowerSieve", "feeder"), calibration.parameters.map { it.id })
     assertEquals(
       listOf("rotor", "feeder"),
@@ -1025,11 +1043,30 @@ class VdtModelTest {
     val fan = calibration.parameters.first()
     assertEquals("Gebläsedrehzahl", fan.name)
     assertEquals(72.0, fan.value)
-    assertEquals(71.0, fan.optimal)
-    assertEquals(6.0, fan.tolerance)
     assertEquals("RPM", fan.unit)
     assertEquals(listOf(true, false, false), calibration.profiles.map { it.active })
     assertEquals(HarvesterProfile("1", "BARLEY", "Sommergerste", active = false), calibration.profiles[1])
+  }
+
+  @Test
+  fun decodesTheRealisticHarvesting166Capture() {
+    // A Lexion mid-pass in damp wheat with version 1.6.6.0 of the mod, tier 4 and tuned for quality.
+    val data = model("realisticHarvesting/combine_tier4_1.6.6.0.json")
+    assertJsonRoundTrips(data)
+    val harvesting = assertNotNull(data.vehicle?.harvest?.realisticHarvesting)
+    assertEquals(10.5, harvesting.moistureMin)
+    assertEquals(14.5, harvesting.moistureLimit)
+    val calibration = assertNotNull(harvesting.calibration)
+    assertEquals(HarvesterLosses(separation = 0.2, cleaning = 0.25, tailings = 23.17), calibration.losses)
+    assertEquals(HarvesterQuality(2, 1.14, "Besatz", 0.72, "Bruch", damp = true, priceChange = 0), calibration.quality)
+    assertEquals(HarvesterStrategy.QUALITY, calibration.strategy)
+    assertEquals(listOf(true, false, true), listOf(calibration.autoTrim, calibration.trimming, calibration.antiSlug))
+    // Away from the factory setting, and the advisor has nothing against it.
+    assertEquals(listOf(68.0, 65.0, 49.0, 32.0, 23.0), calibration.parameters.map { it.base })
+    assertTrue(calibration.parameters.all { it.advice == null })
+    val (factory, own) = calibration.profiles.partition { it.factory }
+    assertEquals(3, own.size)
+    assertEquals(HarvesterProfile("FACTORY_WHEAT", "Weizen", "Weizen", factory = true), factory.last())
   }
 
   @Test
@@ -1043,14 +1080,10 @@ class VdtModelTest {
       assertEquals(true, harvesting.highMoisture)
       harvesting
     }
-    // The mechanical machine has no loss sensor and is not told where its parts belong — but still how it does.
+    // The mechanical machine has no loss sensor.
     assertEquals(listOf(null, 0.19, 0.58), machines.map { it.loss })
-    val (mechanical, sensors, terminal) = machines.map { assertNotNull(it.calibration) }
-    assertTrue(mechanical.parameters.all { it.optimal == null && it.tolerance == null })
-    assertEquals(HarvesterDiagnosis("OPTIMAL", 0), mechanical.separation)
-    assertTrue((sensors.parameters + terminal.parameters).all { it.optimal != null && it.tolerance != null })
     // What the settings screen tells them apart by.
-    assertEquals(listOf(258, 351, 355), listOf(mechanical, sensors, terminal).map { it.machine })
+    assertEquals(listOf(258, 351, 355), machines.map { it.calibration?.machine })
   }
 
   @Test
@@ -1063,8 +1096,6 @@ class VdtModelTest {
     assertEquals(18.44, clogging.loss)
     val calibration = assertNotNull(clogging.calibration)
     assertEquals(List(5) { 0.0 }, calibration.parameters.map { it.value })
-    assertEquals(HarvesterDiagnosis("UNTERDRUSCH / VERSTOPFUNG", 2), calibration.separation)
-    assertEquals(HarvesterDiagnosis("GEBLÄSE ZU NIEDRIG / SPREUDECKE", 2), calibration.cleaning)
     assertTrue(calibration.profiles.none { it.active })
 
     // Further on the clutch slips, and the machine still drives and threshes.

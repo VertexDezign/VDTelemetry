@@ -24,6 +24,7 @@ local function harvester(data, spec)
     recommendedSpeed = 6.4,
     moisture = 13.1,
     moistureLimit = 14.5,
+    moistureMinDry = 10.5,
     moistureMode = "grain",
     weedRatio = 0.12,
     clogLevel = 0,
@@ -100,6 +101,7 @@ describe("RealisticHarvesting", function()
         loss = 1.26,
         moisture = 13.1,
         moistureLimit = 14.5,
+        moistureMin = 10.5,
         moistureMode = "GRAIN",
         highMoisture = false,
         weeds = 12,
@@ -201,17 +203,6 @@ describe("RealisticHarvesting", function()
     end)
   end)
 
-  -- Before 1.6.6.0 the names were others, and the HUD showed all but the loss and the clog on every tier.
-  it("reads 1.6.5.5 as that version's HUD did", function()
-    local spec = harvester(nil, { packageLevel = 1 }).spec_rh_Combine
-    spec.isRhCombine, spec.isRhmCombine = nil, true
-    local result = collect({ spec_rhm_Combine = spec })
-    assert.are.equal(13.1, result.moisture)
-    assert.are.equal(12, result.weeds)
-    assert.are.equal(8.2, result.yield)
-    assert.is_nil(result.loss)
-  end)
-
   it("shows a clog from the HUD's own threshold, before the warning state", function()
     assert.is_nil(collect(harvester({ clogLevel = 14 })).clog)
     assert.are.equal("BUILDING", collect(harvester({ clogLevel = 15 })).clog.state)
@@ -274,11 +265,19 @@ describe("RealisticHarvesting", function()
       assert.is_true(active().RealisticHarvesting)
     end)
 
-    it("knows the mod by its name before 1.6.6.0 as well", function()
-      install("FS25_CombineXP.xpCombine", MOD .. ".rhm_Combine")
-      assert.is_nil(active().CombineXP)
-      assert.is_true(active().RealisticHarvesting)
-      assert.are.equal(MOD, VDT.RealisticHarvesting.modName)
+    it("says that a version before 1.6.6.0 is too old, and does not read it", function()
+      local warnings = 0
+      rawset(_G, "g_vdTelemetry", {
+        debugger = {
+          warn = function()
+            warnings = warnings + 1
+          end,
+        },
+      })
+      install(MOD .. ".rhm_Combine")
+      assert.is_nil(active().RealisticHarvesting)
+      rawset(_G, "g_vdTelemetry", nil)
+      assert.are.equal(1, warnings)
     end)
   end)
 end)
