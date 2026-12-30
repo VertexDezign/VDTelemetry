@@ -141,8 +141,11 @@ class ProfileSync(
   /** What the user asked for that could not be saved, for [retry]; null when it was an ordinary save. */
   private var refused: (suspend () -> Unit)? = null
 
-  /** A save that got no answer; its pages and pins, found on the server, are no one else's change. */
-  private var unanswered: Unanswered? = null
+  /**
+   * The saves that got no answer since the last that did; the pages and pins of one, found on the server,
+   * are no one else's change. All of them: the one that arrived need not be the latest.
+   */
+  private var unanswered: List<Unanswered> = emptyList()
 
   fun start(messages: Flow<ServerMessage>) {
     scope.launch { merge(pages.pages.map { }, favourites.favourites.map { }).collect { onEdit() } }
@@ -161,12 +164,11 @@ class ProfileSync(
   suspend fun use(id: String): Unit = exchange.withLock {
     if (followed(linked) == id) return@withLock
     refused = null
-    val before = layout()
     when {
       !secureLayout() -> refused = { use(id) }
 
-      // Changed while it was being saved: what was saved is not what loading would replace.
-      layout() != before -> _notice.value = ProfileNotice.NotLoaded(null)
+      // Changed while it was being saved: what is on the server is not what loading would replace.
+      synced != null && layout() != synced -> _notice.value = ProfileNotice.NotLoaded(null)
 
       else -> load(id, keepViewState = false)
     }
@@ -278,15 +280,14 @@ class ProfileSync(
   private suspend fun save(link: ProfileLink): Boolean {
     val layout = layout()
     val content = content()
-    val lost = unanswered?.takeIf { it.id == link.id }?.content
+    val lost = unanswered.filter { it.id == link.id && !it.content.sameLayout(content) }
     refused = null
-    unanswered = Unanswered(link.id, content)
+    unanswered = lost + Unanswered(link.id, content)
     val outcome = answered { api.save(link.id, link.revision, content) }
     if (outcome == null) {
       _notice.value = ProfileNotice.NotSaved(failure)
       return false
     }
-    unanswered = null
     return when (outcome) {
       is SaveOutcome.Saved -> {
         saved(outcome.info, layout)
@@ -296,14 +297,20 @@ class ProfileSync(
       is SaveOutcome.Conflict -> {
         list(outcome.current)
         val theirs = answered { api.load(link.id) }
+        if (theirs == null) {
+          // Whose change it is can't be told yet.
+          _notice.value = ProfileNotice.NotSaved(failure)
+          return false
+        }
+        unanswered = emptyList()
         when {
-          theirs != null && theirs.content.sameLayout(content) -> {
+          theirs.content.sameLayout(content) -> {
             saved(outcome.current.copy(revision = theirs.revision), layout)
             true
           }
 
           // This device's own earlier save, whose answer never came: carry on from there.
-          theirs != null && lost != null && theirs.content.sameLayout(lost) ->
+          lost.any { theirs.content.sameLayout(it.content) } ->
             save(link.copy(revision = theirs.revision))
 
           else -> {
@@ -324,6 +331,7 @@ class ProfileSync(
   private fun saved(info: ProfileInfo, layout: Layout) {
     list(info)
     synced = layout
+    unanswered = emptyList()
     // Changed again while it was on its way: still dirty, and that edit has its own save coming.
     setLink(ProfileLink(info.id, info.revision, dirty = layout() != layout))
     _notice.value = null
@@ -344,7 +352,7 @@ class ProfileSync(
     favourites.replaceAll(newPins)
     WidgetSettings.restore(settings, profile.content.widgets, keepOwn = keepViewState)
     synced = layout()
-    unanswered = null
+    unanswered = emptyList()
     pendingSave?.cancel()
     setLink(ProfileLink(id, profile.revision))
     _notice.value = null

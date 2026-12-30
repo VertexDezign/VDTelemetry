@@ -37,6 +37,12 @@ private class FakeApi : ProfileApi {
   /** Runs once, while the next load's answer is on its way. */
   var duringLoad: (() -> Unit)? = null
 
+  /** Runs once, before the next save fails or is looked at. */
+  var beforeSave: (() -> Unit)? = null
+
+  /** Loads get no answer, though saves do. */
+  var loadsFail = false
+
   /** Runs once, while the answer to the next save or new profile is on its way. */
   var duringWrite: (() -> Unit)? = null
 
@@ -52,12 +58,13 @@ private class FakeApi : ProfileApi {
   }
 
   override suspend fun load(id: String): Profile? {
-    if (away) error("away")
+    if (away || loadsFail) error("away")
     duringLoad?.also { duringLoad = null }?.invoke()
     return stored[id]
   }
 
   override suspend fun save(id: String, baseRevision: Long, content: ProfileContent): SaveOutcome {
+    beforeSave?.also { beforeSave = null }?.invoke()
     if (away) error("away")
     val there = stored[id] ?: return SaveOutcome.Missing
     if (there.revision != baseRevision) return SaveOutcome.Conflict(info(id))
@@ -491,5 +498,50 @@ class ProfileSyncTest {
     device.sync.takeTheirs()
     assertEquals("One", device.title)
     assertIs<ProfileNotice.NotLoaded>(device.sync.notice.value)
+  }
+
+  @Test
+  fun aLostAnswerIsRememberedPastAFailedSave() = test {
+    val device = linked()
+    api.loseAnswer = true
+    device.edit("Two")
+    api.away = true
+    device.edit("Three")
+    device.sync.retry()
+    api.away = false
+    device.sync.retry()
+    assertNull(device.sync.notice.value)
+    assertTrue("Three" in api.titleOf("p1"))
+  }
+
+  @Test
+  fun aConflictIsOnlyOneOnceTheOtherVersionWasSeen() = test {
+    val device = linked()
+    api.loseAnswer = true
+    device.edit("Two")
+    api.loadsFail = true
+    device.edit("Three")
+    assertEquals(ProfileNotice.NotSaved("away"), device.sync.notice.value)
+    api.loadsFail = false
+    device.sync.retry()
+    assertNull(device.sync.notice.value)
+    assertTrue("Three" in api.titleOf("p1"))
+  }
+
+  @Test
+  fun anEditThatIsInTheCopyDoesNotStopTheSwitch() = test {
+    val device = linked()
+    val phone = Device(this, api)
+    phone.receive()
+    phone.rename("Phone")
+    phone.sync.saveAsNew("Phone")
+    // The save meets a conflict, and the layout changes before a copy of it is made instead.
+    api.saveElsewhere("p2", elsewhere("Theirs"))
+    phone.rename("Phone 2")
+    api.beforeSave = { phone.rename("Phone 3") }
+    phone.sync.use("p1")
+    assertEquals(device.title, phone.title)
+    assertEquals("p1", phone.sync.inUse.value)
+    assertTrue("Phone 3" in api.titleOf("p3"))
   }
 }
