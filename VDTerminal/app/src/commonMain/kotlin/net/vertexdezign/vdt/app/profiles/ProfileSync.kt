@@ -27,6 +27,7 @@ import net.vertexdezign.vdt.app.state.Favourite
 import net.vertexdezign.vdt.app.state.FavouritesStore
 import net.vertexdezign.vdt.app.widgets.WidgetSettings
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The profile this device's layout is a copy of. */
@@ -52,10 +53,13 @@ sealed interface ProfileNotice {
   /** Both this device and another changed it; one of the two has to give way. */
   data class Conflict(val name: String) : ProfileNotice
 
-  /** The change could not be saved on the server; it is still on this device. */
-  data object NotSaved : ProfileNotice
+  /**
+   * The change could not be saved on the server; it is still on this device. [reason] is technical and
+   * shown as it is: without it neither the user nor a bug report has anything to go by.
+   */
+  data class NotSaved(val reason: String?) : ProfileNotice
 
-  data object NotLoaded : ProfileNotice
+  data class NotLoaded(val reason: String?) : ProfileNotice
 
   /** The server was updated under this open page, which therefore no longer saves (see [ProfileSync]). */
   data object Outdated : ProfileNotice
@@ -129,6 +133,12 @@ class ProfileSync(
   private var outdated = false
   private var dismissedRevision = -1L
 
+  /** Why the last request got no usable answer, for the notice about it. */
+  private var failure: String? = null
+
+  /** What the user asked for that could not be saved, for [retry]; null when it was an ordinary save. */
+  private var refused: (suspend () -> Unit)? = null
+
   /** Pages and pins of a save that got no answer; found on the server, it is no one else's change. */
   private var unanswered: ProfileContent? = null
 
@@ -148,7 +158,8 @@ class ProfileSync(
   /** Changes to the profile [id]; this device's layout is saved first if it is nowhere else. */
   suspend fun use(id: String): Unit = exchange.withLock {
     if (followed(linked) == id) return@withLock
-    if (secureLayout()) load(id, keepViewState = false)
+    refused = null
+    if (secureLayout()) load(id, keepViewState = false) else refused = { use(id) }
   }
 
   /** Keeps the layout as it is, but as this device's own: no longer saved to, or updated from, the profile. */
@@ -161,7 +172,13 @@ class ProfileSync(
 
   /** Saves this device's layout as a new profile called [name], and follows it. */
   suspend fun saveAsNew(name: String): Unit = exchange.withLock {
-    if (create(name, following = true)) _notice.value = null else _notice.value = ProfileNotice.NotSaved
+    if (create(name, following = true)) {
+      refused = null
+      _notice.value = null
+    } else {
+      refused = { saveAsNew(name) }
+      _notice.value = ProfileNotice.NotSaved(failure)
+    }
   }
 
   /** The answer to [ProfileNotice.Changed], and to a [ProfileNotice.Conflict] that the other device wins. */
@@ -175,10 +192,19 @@ class ProfileSync(
     listing(link.id)?.let { save(link.copy(revision = it.revision)) }
   }
 
-  /** The answer to [ProfileNotice.NotSaved]. */
-  suspend fun retry(): Unit = settle()
+  /**
+   * The answer to [ProfileNotice.NotSaved]: does again what failed. The notice goes away for a moment
+   * first, or one that comes straight back would look like a button that does nothing.
+   */
+  suspend fun retry() {
+    val again = refused
+    _notice.value = null
+    delay(RETRY_PAUSE)
+    if (again != null) again() else settle()
+  }
 
   fun dismiss() {
+    refused = null
     if (_notice.value is ProfileNotice.Changed) {
       dismissedRevision = linked?.let { listing(it.id) }?.revision ?: -1L
     }
@@ -238,10 +264,11 @@ class ProfileSync(
     val layout = layout()
     val content = content()
     val lost = unanswered
+    refused = null
     unanswered = content
     val outcome = answered { api.save(link.id, link.revision, content) }
     if (outcome == null) {
-      _notice.value = ProfileNotice.NotSaved
+      _notice.value = ProfileNotice.NotSaved(failure)
       return false
     }
     unanswered = null
@@ -292,7 +319,7 @@ class ProfileSync(
     val profile = answered { api.load(id) }?.takeIf { it.format <= PROFILE_FORMAT }
     // Changed while the answer was on its way: that edit stays, and has its own save coming.
     if (profile == null || layout() != before || !pages.replaceAll(profile.content.pages)) {
-      _notice.value = ProfileNotice.NotLoaded
+      _notice.value = ProfileNotice.NotLoaded(failure)
       return false
     }
     favourites.replaceAll(profile.content.favourites)
@@ -316,7 +343,7 @@ class ProfileSync(
         else -> link.following && !outdated && save(link)
       }
     if (safe || create(ownLayoutName(), following = false)) return true
-    _notice.value = ProfileNotice.NotSaved
+    _notice.value = ProfileNotice.NotSaved(failure)
     return false
   }
 
@@ -331,15 +358,18 @@ class ProfileSync(
 
   /** [call]'s answer, or null when there was none: the server is away, or refused. */
   private suspend fun <T : Any> answered(call: suspend () -> T?): T? = try {
+    failure = null
     call()
   } catch (e: TimeoutCancellationException) {
     println("VDT: profile request timed out: $e")
+    failure = "timeout"
     null
   } catch (e: CancellationException) {
     throw e
   } catch (e: Throwable) {
     // Throwable: a failed fetch in the browser is a JS error, not an Exception.
     println("VDT: profile request failed: $e")
+    failure = e.message ?: e.toString()
     null
   }
 
@@ -366,6 +396,7 @@ class ProfileSync(
 
   companion object {
     const val KEY = "vdt.profile"
+    private val RETRY_PAUSE = 500.milliseconds
 
     private fun followed(link: ProfileLink?): String? = link?.takeIf { it.following }?.id
   }

@@ -175,6 +175,28 @@ class VdtServerTest {
     }
   }
 
+  /** Behind a reverse proxy the browser's origin is not the server's own, and a save has to get through. */
+  @Test
+  fun aProfileIsSavedFromBehindAProxy() {
+    val dir = createTempDirectory("vdt-server")
+    val settings = settings(dir, freePort(), httpsPort = null)
+    val server = VdtServer(settings)
+    server.start()
+    try {
+      server.profiles.import("""{"format":1,"name":"Tablet","content":{"pages":[],"favourites":[]}}""")
+      val id = server.profiles.profiles.value.single().id
+      val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${settings.port}/api/profiles/$id?base=1"))
+        .header("Origin", "https://terminal.example")
+        .header("Content-Type", "application/json")
+        .PUT(HttpRequest.BodyPublishers.ofString("""{"pages":[],"favourites":[]}"""))
+        .build()
+      assertEquals(200, client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
+      assertEquals(2, server.profiles.profiles.value.single().revision)
+    } finally {
+      server.stop()
+    }
+  }
+
   /** A connected dashboard, as far as the server can tell. */
   private inner class Dashboard(port: Int, page: String) : WebSocket.Listener {
     private val messages = StringBuffer()

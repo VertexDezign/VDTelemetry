@@ -243,7 +243,7 @@ class ProfileSyncTest {
     val device = linked()
     api.away = true
     device.edit("Two")
-    assertEquals(ProfileNotice.NotSaved, device.sync.notice.value)
+    assertEquals(ProfileNotice.NotSaved("away"), device.sync.notice.value)
     // Even by the page opened next.
     api.away = false
     device.open()
@@ -298,7 +298,7 @@ class ProfileSyncTest {
     phone.sync.use("p1")
     assertEquals("Phone", phone.title)
     assertNull(phone.sync.inUse.value)
-    assertEquals(ProfileNotice.NotSaved, phone.sync.notice.value)
+    assertEquals(ProfileNotice.NotSaved("away"), phone.sync.notice.value)
   }
 
   @Test
@@ -370,5 +370,38 @@ class ProfileSyncTest {
     device.sync.takeTheirs()
     assertNotEquals(before, device.sync.generation.value)
     assertFalse(device.settings.keys.isEmpty())
+  }
+
+  @Test
+  fun tryingAgainDoesWhatFailed() = test {
+    val device = linked()
+    api.away = true
+    device.edit("Two")
+    device.sync.retry()
+    // Still away: said again, not swallowed.
+    assertEquals(ProfileNotice.NotSaved("away"), device.sync.notice.value)
+    api.away = false
+    device.sync.retry()
+    assertNull(device.sync.notice.value)
+    assertTrue("Two" in api.titleOf("p1"))
+
+    // Not only a save: a new profile, and a change to another one.
+    val phone = Device(this, api)
+    phone.receive()
+    phone.rename("Phone")
+    api.away = true
+    phone.sync.saveAsNew("Phone")
+    api.away = false
+    phone.sync.retry()
+    assertEquals("Phone", api.stored.getValue("p2").name)
+
+    val other = Device(this, api)
+    other.receive()
+    other.rename("Other")
+    api.away = true
+    other.sync.use("p1")
+    api.away = false
+    other.sync.retry()
+    assertEquals("p1", other.sync.inUse.value)
   }
 }

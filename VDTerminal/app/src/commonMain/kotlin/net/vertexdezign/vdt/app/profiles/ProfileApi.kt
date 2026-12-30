@@ -47,7 +47,7 @@ class HttpProfileApi(private val origin: String) : ProfileApi {
   override suspend fun load(id: String): Profile? = withTimeout(TIMEOUT) {
     val response = client.get("$origin/api/profiles/$id")
     if (response.status == HttpStatusCode.NotFound) return@withTimeout null
-    check(response.status.isSuccess()) { "Loading a profile: ${response.status}" }
+    check(response.status.isSuccess()) { response.status.toString() }
     ProfileJson.decodeFromString<Profile>(response.bodyAsText())
   }
 
@@ -65,7 +65,7 @@ class HttpProfileApi(private val origin: String) : ProfileApi {
 
         response.status == HttpStatusCode.NotFound -> SaveOutcome.Missing
 
-        else -> error("Saving a profile: ${response.status}")
+        else -> error(response.status.toString())
       }
     }
 
@@ -74,7 +74,7 @@ class HttpProfileApi(private val origin: String) : ProfileApi {
       contentType(ContentType.Application.Json)
       setBody(ProfileJson.encodeToString(NewProfile(name, content)))
     }
-    check(response.status.isSuccess()) { "Adding a profile: ${response.status}" }
+    check(response.status.isSuccess()) { response.status.toString() }
     ProfileJson.decodeFromString(response.bodyAsText())
   }
 

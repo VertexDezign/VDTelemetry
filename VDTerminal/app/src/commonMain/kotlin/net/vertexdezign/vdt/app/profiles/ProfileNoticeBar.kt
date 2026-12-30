@@ -60,17 +60,20 @@ internal fun ProfileNoticeBar(modifier: Modifier = Modifier) {
         NoticeButton(strings.takeTheirs) { scope.launch { sync.takeTheirs() } }
       }
 
-    ProfileNotice.NotSaved ->
-      Notice(strings.notSaved, strings.notSavedHint, modifier, onDismiss = sync::dismiss) {
+    is ProfileNotice.NotSaved ->
+      Notice(strings.notSaved, strings.notSavedHint.because(current.reason), modifier, onDismiss = sync::dismiss) {
         NoticeButton(strings.retry) { scope.launch { sync.retry() } }
       }
 
-    ProfileNotice.NotLoaded -> Notice(strings.notLoaded, strings.notLoadedHint, modifier, onDismiss = sync::dismiss)
+    is ProfileNotice.NotLoaded ->
+      Notice(strings.notLoaded, strings.notLoadedHint.because(current.reason), modifier, onDismiss = sync::dismiss)
 
     ProfileNotice.Outdated ->
       Notice(strings.outdated, strings.outdatedHint, modifier) { NoticeButton(strings.reload, store.onReload) }
   }
 }
+
+private fun String.because(reason: String?) = if (reason == null) this else "$this ($reason)"
 
 /** The bar itself. Wraps: a phone held upright has no room for a sentence and two buttons on one line. */
 @Composable

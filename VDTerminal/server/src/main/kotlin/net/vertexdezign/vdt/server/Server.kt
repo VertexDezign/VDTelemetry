@@ -547,6 +547,9 @@ class VdtServer(private val settings: ServerSettings) {
         anyHost() // LAN tool, same as the Go server
         allowMethod(HttpMethod.Get)
         allowMethod(HttpMethod.Post)
+        // Saving a layout profile. The dashboard's own requests count as cross-origin too behind a reverse
+        // proxy: the browser says https://its.name, and this server only knows its plain-HTTP self.
+        allowMethod(HttpMethod.Put)
         allowMethod(HttpMethod.Options)
         allowHeader(HttpHeaders.ContentType)
       }
