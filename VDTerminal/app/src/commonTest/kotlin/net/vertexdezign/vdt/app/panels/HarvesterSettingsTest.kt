@@ -5,6 +5,7 @@ import net.vertexdezign.vdt.app.i18n.en.English
 import net.vertexdezign.vdt.model.Harvest
 import net.vertexdezign.vdt.model.HarvesterCalibration
 import net.vertexdezign.vdt.model.HarvesterParameter
+import net.vertexdezign.vdt.model.HarvesterPower
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.RealisticHarvesting
 import net.vertexdezign.vdt.model.Vehicle
@@ -14,9 +15,9 @@ import kotlin.test.assertNull
 
 /** Realistic Harvesting's settings screen: the numbers it prints and steps through, and whom it addresses. */
 class HarvesterSettingsTest {
-  // The mod's own ranges for a grain combine (RHM_UnitConverter.PHYSICAL_RANGES).
+  // The mod's own ranges for a grain combine (RH_UnitConverter.PHYSICAL_RANGES).
   private val rotor =
-    HarvesterParameter("rotor", min = 200.0, max = 1100.0, step = 10.0, unit = "RPM", optimal = 65.0, tolerance = 6.0)
+    HarvesterParameter("rotor", min = 200.0, max = 1100.0, step = 10.0, unit = "RPM", base = 65.0)
   private val sieve = HarvesterParameter("lowerSieve", min = 0.0, max = 25.0, step = 1.0, unit = "mm")
 
   @Test
@@ -50,12 +51,56 @@ class HarvesterSettingsTest {
   }
 
   @Test
-  fun aPartIsIdealToTheEdgeOfItsTolerance() {
-    assertEquals(Fit.IDEAL, fitOf(rotor, 59))
-    assertEquals(Fit.LOW, fitOf(rotor, 58))
-    assertEquals(Fit.HIGH, fitOf(rotor, 72))
-    // No sensors, no verdict.
-    assertNull(fitOf(sieve, 50))
+  fun theFactorySettingIsNamedOnlyWhereAPartReadsOtherwise() {
+    assertEquals("790 RPM", factoryLabel(English.numbers, rotor, 50))
+    assertNull(factoryLabel(English.numbers, rotor, 65))
+    // A percent apart, and the same millimetres.
+    assertNull(factoryLabel(English.numbers, sieve.copy(base = 28.0), 29))
+    // No crop yet, no factory setting.
+    assertNull(factoryLabel(English.numbers, sieve, 50))
+  }
+
+  @Test
+  fun lossesAreJudgedAsTheModsWindowColoursThem() {
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(0.44, 0.45, 1.5).map(::lossLevel))
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(27.0, 28.0, 58.0).map(::tailingsLevel))
+  }
+
+  @Test
+  fun theHarvestPageGradesAsTheModsWindowDoes() {
+    assertEquals(listOf("A", "B", "C", "D"), listOf(0.6, 1.5, 3.0, 3.1).map(::lossGrade))
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(89, 90, 98).map(::loadLevel))
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(34.0, 35.0, 65.0).map(::clogLevel))
+  }
+
+  @Test
+  fun onlyACombinesPartsAreSorted() {
+    val order = { ids: List<String> ->
+      HarvesterCalibration(parameters = ids.map { HarvesterParameter(it) }).partsInOrder.map { it.id }
+    }
+    assertEquals(
+      listOf("feeder", "rotor", "fan", "upperSieve", "lowerSieve"),
+      order(listOf("fan", "rotor", "upperSieve", "lowerSieve", "feeder")),
+    )
+    // A beet harvester's, as its window has them.
+    assertEquals(listOf("fan", "rotor", "feeder"), order(listOf("fan", "rotor", "feeder")))
+  }
+
+  @Test
+  fun theMoistureScaleLeavesRoomAroundWhatIsFitToHarvest() {
+    val wheat = RealisticHarvesting(moistureMode = "GRAIN", moistureMin = 10.5, moistureLimit = 14.5)
+    assertEquals(6.5..22.5, moistureScale(wheat))
+    assertEquals(10.0..38.0, moistureScale(wheat.copy(moistureMode = "SOIL")))
+  }
+
+  @Test
+  fun aRootHarvesterLiftsWhereAGrainCombineChops() {
+    val power = HarvesterPower(41.0, 55.0, 284.0, "Threshing")
+    val last = { of: HarvesterPower, mode: String -> powerShares(English, of, mode).last() }
+    assertEquals(PowerShare("Chopper", 67.0), last(power.copy(chopper = 67.0), "GRAIN"))
+    assertEquals(PowerShare("Chopper", 0.0), last(power, "GRAIN"))
+    assertEquals(PowerShare("Soil", 90.0), last(power.copy(soil = 90.0), "SOIL"))
+    assertEquals(PowerShare("Soil", 0.0), last(power, "SOIL"))
   }
 
   @Test

@@ -38,10 +38,13 @@ interface CombineStrings {
   val loss: String
   fun lossOf(percent: String): String
   fun moisture(percent: String): String
+  val moistureTitle: String
+  fun bestMoisture(range: String): String
   fun dampAt(percent: String): String
   fun soilMoisture(percent: String): String
   fun wetSoil(percent: String): String
   fun weeds(percent: Int): String
+  fun poorQuality(grade: Int): String
   fun clogBuilding(percent: Int): String
   fun clogSlipping(percent: Int): String
   val clogJammed: String

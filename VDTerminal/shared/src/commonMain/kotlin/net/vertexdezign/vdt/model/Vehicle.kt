@@ -836,7 +836,8 @@ data class CombineXp(
  *
  * **An absent field is one the driver cannot see either.** The mod sells its readouts as electronics
  * packages ([tier]) and its HUD leaves out what the installed one has no sensor for; the export follows
- * it. The server can switch loss, moisture and weeds off as well.
+ * it. The server can switch loss, moisture and weeds off as well, or show every readout on every package.
+ * [throughput], [yield], [moisture] and [weeds] take tier 3.
  */
 @Serializable
 data class RealisticHarvesting(
@@ -858,6 +859,8 @@ data class RealisticHarvesting(
   val moisture: Double? = null,
   /** Percent, above which the crop counts as damp. */
   val moistureLimit: Double? = null,
+  /** Percent, below which the crop is over-dry and shatters. Mod version 41. */
+  val moistureMin: Double? = null,
   /** `GRAIN`, `SOIL` (root crops), `SURFACE`, `FORAGE` or `WINDROW`. */
   val moistureMode: String? = null,
   /** [moisture] is over [moistureLimit]. */
@@ -868,10 +871,12 @@ data class RealisticHarvesting(
   val clog: HarvesterClog? = null,
   /** The mod's settings window (Shift+K). Mod version 40. */
   val calibration: HarvesterCalibration? = null,
+  /** That window's systems page. From tier 3. Mod version 41. */
+  val systems: HarvesterSystems? = null,
 )
 
 /**
- * What the parts of a harvester are set to, and where Realistic Harvesting would set them. Written to by
+ * What the parts of a harvester are set to, and what Realistic Harvesting makes of it. Written to by
  * [net.vertexdezign.vdt.ClientMessage.SetHarvesterParameter] and the harvester commands beside it.
  */
 @Serializable
@@ -882,13 +887,99 @@ data class HarvesterCalibration(
   val crop: String? = null,
   /** The parts this kind of machine has: five on a combine, three on the others. */
   val parameters: List<HarvesterParameter> = emptyList(),
-  val separation: HarvesterDiagnosis? = null,
-  val cleaning: HarvesterDiagnosis? = null,
-  /** The player's saved profiles, for every crop. */
+  /** What to change first, or that nothing is; localized by the mod. From tier 3. */
+  val advice: String? = null,
+  /** From tier 2. Null on a machine without a loss sensor, or with crop loss switched off. */
+  val losses: HarvesterLosses? = null,
+  /** From tier 2. Null where the server does not track the quality, or the crop has none. */
+  val quality: HarvesterQuality? = null,
+  /** What the machine tunes itself for. Tier 4 only, as are the three below. */
+  val strategy: HarvesterStrategy? = null,
+  /** The machine keeps itself tuned while it drives. */
+  val autoTrim: Boolean? = null,
+  /** [autoTrim] is moving a part right now. */
+  val trimming: Boolean? = null,
+  /** The machine slows down as its feeder clogs. Null with clogging switched off too. */
+  val antiSlug: Boolean? = null,
+  /** Saving a profile takes tier 2, unless the server shows every readout on every package. */
+  val canSave: Boolean = false,
+  /** The player's saved profiles, for every crop, then the mod's own for the crops this machine takes. */
   val profiles: List<HarvesterProfile> = emptyList(),
+  /** The farmland the machine is on, or was last on. */
+  val field: Int? = null,
+  /** Meters the header takes. */
+  val width: Double? = null,
+  /** HP the engine has to give. */
+  val engine: Double? = null,
+  /** km/h the header allows. */
+  val maxSpeed: Double? = null,
+  /** Hectares on the mod's trip counter. */
+  val area: Double? = null,
+  /** Null where the server switched clogging off. */
+  val clogging: HarvesterClogging? = null,
 )
 
-/** One adjustable part. [value], [optimal] and [tolerance] are `0..100`, which [min]..[max] is the physical span of. */
+/** The window's clogging bar. Unlike [HarvesterClog] it is there on a clean feeder and on every tier. */
+@Serializable
+data class HarvesterClogging(
+  /** `0..100`. */
+  val level: Double = 0.0,
+  /** [net.vertexdezign.vdt.ClientMessage.SetHarvesterReversing] would clear it now: there is a clog, and the machine stands. */
+  val canReverse: Boolean = false,
+  /** Percent of the speed Anti-Slug takes off right now. */
+  val relief: Double? = null,
+)
+
+/** What the window's systems page shows. The weather is absent where the server switched moisture off. */
+@Serializable
+data class HarvesterSystems(
+  /** Null while no moisture is measured. */
+  val condition: CropCondition? = null,
+  /** Localized by the mod. */
+  val conditionName: String? = null,
+  /** When the crop will be fit to harvest, in the mod's words. */
+  val forecast: String? = null,
+  /** Percent, as are [soil] (its moisture), [frost] and [dryness]. */
+  val dew: Double? = null,
+  val soil: Double? = null,
+  val frost: Double? = null,
+  val dryness: Double? = null,
+  /** Degrees Celsius. */
+  val air: Double? = null,
+  val power: HarvesterPower = HarvesterPower(),
+  /** Litres per hour. */
+  val fuel: Double = 0.0,
+  /** Degrees, as is [pitch]. */
+  val roll: Double = 0.0,
+  val pitch: Double = 0.0,
+  /** The machine levels itself on a slope. */
+  val autoLevel: Boolean = false,
+  /** Percent worn, and the percent of the crop that costs. */
+  val headerWear: Double = 0.0,
+  val headerWearLoss: Double = 0.0,
+  val machineWear: Double = 0.0,
+  val machineWearLoss: Double = 0.0,
+)
+
+/** How damp the crop is, or on root crops the soil. */
+@Serializable
+enum class CropCondition { OPTIMAL, DAMP, WET, DRY, FROZEN }
+
+/** Where the engine's HP go, and how many it has. */
+@Serializable
+data class HarvesterPower(
+  val base: Double = 0.0,
+  val header: Double = 0.0,
+  val process: Double = 0.0,
+  /** Localized by the mod, by the kind of machine: threshing, chopping, cleaning. */
+  val processName: String = "",
+  val chopper: Double = 0.0,
+  /** Lifting root crops. */
+  val soil: Double = 0.0,
+  val available: Double = 0.0,
+)
+
+/** One adjustable part. [value] and [base] are `0..100`, which [min]..[max] is the physical span of. */
 @Serializable
 data class HarvesterParameter(
   /** What [net.vertexdezign.vdt.ClientMessage.SetHarvesterParameter] takes. */
@@ -904,23 +995,53 @@ data class HarvesterParameter(
   /** The physical step of one press in the mod's window. */
   val step: Double? = null,
   val unit: String? = null,
-  /** From tier 2, once there is a [HarvesterCalibration.crop]. It moves with the moisture, yield and weeds. */
-  val optimal: Double? = null,
-  /** How far from [optimal] still costs nothing. */
-  val tolerance: Double? = null,
+  /** The factory setting for the [HarvesterCalibration.crop]: where to start from, not where it is best. */
+  val base: Double? = null,
+  /** Which way to move it, from tier 3. The mod names two parts at most; null on one to leave alone. */
+  val advice: HarvesterAdvice? = null,
 )
 
 @Serializable
 enum class HarvesterSection { SEPARATION, CLEANING }
 
-/** What the mod makes of a section's settings, in words. Every tier has it. */
 @Serializable
-data class HarvesterDiagnosis(
-  /** Localized by the mod. */
-  val text: String = "",
-  /** 0 fine, 1 slightly off, 2 badly off. */
-  val severity: Int = 0,
+enum class HarvesterAdvice { RAISE, LOWER }
+
+/** Percent of the crop lost in each section right now, overload and slope included. */
+@Serializable
+data class HarvesterLosses(
+  val separation: Double = 0.0,
+  val cleaning: Double = 0.0,
+  /** Percent of the crop sent round again. Grain combines only. */
+  val tailings: Double? = null,
 )
+
+/** The quality of what is in the tank, or of what is being threshed while that is empty. */
+@Serializable
+data class HarvesterQuality(
+  /** 1, the best, to 4. */
+  val grade: Int = 0,
+  /** Percent of what does not belong in the crop. */
+  val impurity: Double = 0.0,
+  /** Localized by the mod: trash, dirt or leaves, by the kind of machine. */
+  val impurityName: String = "",
+  /** Percent cracked or bruised. */
+  val damage: Double = 0.0,
+  /** Localized by the mod. */
+  val damageName: String = "",
+  /** The moisture is what keeps the [grade] down. */
+  val damp: Boolean = false,
+  /** Percent the [grade] does to the price. Null where the server does not price it. */
+  val priceChange: Int? = null,
+)
+
+/** What a harvester of tier 4 tunes itself for. [token] is the wire vocabulary (`strategy=` in `commands.xml`). */
+@Serializable
+enum class HarvesterStrategy(val token: String) {
+  BALANCED("balanced"),
+  QUALITY("quality"),
+  THROUGHPUT("throughput"),
+}
 
 @Serializable
 data class HarvesterProfile(
@@ -930,6 +1051,8 @@ data class HarvesterProfile(
   val crop: String? = null,
   /** The machine is set to this profile right now. */
   val active: Boolean = false,
+  /** One of the mod's own: it can be loaded, not overwritten or deleted. */
+  val factory: Boolean = false,
 )
 
 /** How far the feeder has clogged. A jam has stopped the machine, and it stays stopped until it is cleared. */

@@ -1,0 +1,410 @@
+{
+  "vehicle": {
+    "ai": {
+      "active": false
+    },
+    "workAreas": [
+      {
+        "type": "FRUITPREPARER",
+        "index": 1,
+        "active": true,
+        "processing": false,
+        "unit": "m",
+        "shape": [
+          0.23186,
+          0.52908,
+          0.23042,
+          0.52904,
+          0.2319,
+          0.528
+        ],
+        "width": 2.95
+      },
+      {
+        "type": "CUTTER",
+        "index": 2,
+        "active": true,
+        "processing": true,
+        "unit": "m",
+        "shape": [
+          0.23186,
+          0.52908,
+          0.23042,
+          0.52904,
+          0.2319,
+          0.528
+        ],
+        "width": 2.95
+      },
+      {
+        "type": "HAULMDROP",
+        "index": 3,
+        "active": true,
+        "processing": true,
+        "unit": "m",
+        "shape": [
+          0.23186,
+          0.52908,
+          0.23042,
+          0.52904,
+          0.2319,
+          0.528
+        ],
+        "width": 2.95
+      }
+    ],
+    "lowered": true,
+    "fillUnits": {
+      "fillUnit": [
+        {
+          "type": "SUGARBEET",
+          "title": "Zuckerrüben",
+          "fillLevelPercentage": 4,
+          "value": 708.375,
+          "capacity": 18500,
+          "unit": "l"
+        }
+      ]
+    },
+    "odometer": {
+      "value": 0.1,
+      "unit": "km"
+    },
+    "selection": {
+      "selectable": true,
+      "selected": true
+    },
+    "mass": {
+      "value": 21.472,
+      "empty": 18.29
+    },
+    "speed": {
+      "value": 3.16,
+      "direction": "FORWARD",
+      "limit": 3.2,
+      "unit": "km/h"
+    },
+    "discharge": {
+      "fillUnitIndex": 1,
+      "canToggle": true,
+      "hasObject": false,
+      "allowed": true,
+      "state": "OFF",
+      "nodeIndex": 1,
+      "hitTerrain": true
+    },
+    "wearable": {
+      "wear": 0,
+      "damage": 0,
+      "dirt": 1,
+      "unit": "%"
+    },
+    "harvest": {
+      "hectares": 0.01,
+      "canToggleSwath": false,
+      "fruitType": "SUGARBEET",
+      "chopperAvailable": false,
+      "swathActive": false,
+      "fillType": "SUGARBEET",
+      "swathAvailable": false,
+      "realisticHarvesting": {
+        "weeds": 74.16,
+        "targetLoad": 0.9,
+        "clog": {
+          "state": "BUILDING",
+          "level": 20.29,
+          "reversing": false,
+          "cause": "WEEDS"
+        },
+        "loss": 0.16,
+        "moistureMin": 14,
+        "calibration": {
+          "strategy": "BALANCED",
+          "engine": 469,
+          "crop": "Zuckerrüben",
+          "autoTrim": false,
+          "quality": {
+            "damp": false,
+            "impurityName": "Erdanteil",
+            "impurity": 7.13,
+            "damageName": "Schäden",
+            "priceChange": -16,
+            "grade": 4,
+            "damage": 0.83
+          },
+          "advice": "Einstellungen für dieses Feld ausgewogen",
+          "canSave": true,
+          "losses": {
+            "cleaning": 0.09,
+            "separation": 0.11
+          },
+          "parameters": [
+            {
+              "id": "fan",
+              "step": 10,
+              "unit": "RPM",
+              "min": 400,
+              "name": "Gebläsedrehzahl",
+              "section": "CLEANING",
+              "value": 51,
+              "base": 37,
+              "max": 1000
+            },
+            {
+              "id": "rotor",
+              "step": 10,
+              "unit": "RPM",
+              "min": 100,
+              "name": "Reinigungswalzen",
+              "section": "CLEANING",
+              "value": 64,
+              "base": 53,
+              "max": 350
+            },
+            {
+              "id": "feeder",
+              "step": 10,
+              "unit": "RPM",
+              "min": 100,
+              "name": "Siebband",
+              "section": "SEPARATION",
+              "value": 67,
+              "base": 65,
+              "max": 400
+            }
+          ],
+          "profiles": [
+            {
+              "crop": "Winterwheat",
+              "name": "Winterweizen",
+              "active": false,
+              "id": "1798123572_934"
+            },
+            {
+              "crop": "Gerste",
+              "name": "BARLEY",
+              "active": false,
+              "id": "1"
+            },
+            {
+              "crop": "Buckwheat",
+              "name": "BUCKWHEAT",
+              "active": false,
+              "id": "2"
+            },
+            {
+              "crop": "Rote Beete",
+              "name": "Rote Beete",
+              "active": false,
+              "id": "FACTORY_BEETROOT",
+              "factory": true
+            },
+            {
+              "crop": "Zuckerrüben",
+              "name": "Zuckerrüben",
+              "active": false,
+              "id": "FACTORY_SUGARBEET",
+              "factory": true
+            }
+          ],
+          "clogging": {
+            "level": 20.29,
+            "canReverse": false
+          },
+          "maxSpeed": 10,
+          "width": 3,
+          "machine": 374,
+          "area": 0.01,
+          "antiSlug": false,
+          "field": 36
+        },
+        "systems": {
+          "autoLevel": true,
+          "fuel": 133.53,
+          "machineWear": 0.05,
+          "forecast": "FEUCHT",
+          "condition": "WET",
+          "frost": 0,
+          "roll": 1.24,
+          "air": 15.32,
+          "power": {
+            "chopper": 0,
+            "header": 26.78,
+            "process": 246.77,
+            "soil": 76.47,
+            "available": 469,
+            "base": 46.9,
+            "processName": "Abscheidung"
+          },
+          "soil": 29.36,
+          "machineWearLoss": 0,
+          "dew": 8.93,
+          "headerWear": 0.05,
+          "headerWearLoss": 0,
+          "pitch": 2.12,
+          "conditionName": "SCHLAMM",
+          "dryness": 0
+        },
+        "highMoisture": true,
+        "moistureLimit": 22,
+        "moistureMode": "SOIL",
+        "yield": 64.44,
+        "tier": 4,
+        "moisture": 29.36,
+        "throughput": 77.12,
+        "load": 0.84,
+        "speedLimit": 3.18
+      },
+      "title": "Zuckerrüben",
+      "rainWarning": false,
+      "bufferCombine": false,
+      "hectaresSession": 0.01,
+      "filling": true,
+      "rainBlocked": false
+    },
+    "lights": {
+      "beaconLight": false,
+      "indicator": {
+        "right": false,
+        "left": false,
+        "hazard": false
+      },
+      "workLight": {
+        "front": false,
+        "back": false
+      },
+      "light": {
+        "highBeam": false,
+        "lowBeam": false
+      }
+    },
+    "type": "combineCutterFruitPreparer",
+    "motor": {
+      "state": "ON",
+      "direction": "FORWARD",
+      "maxSpeed": {
+        "backward": 10,
+        "forward": 25
+      },
+      "fillUnits": {
+        "def": {
+          "fillLevelPercentage": 100,
+          "title": "Synthetische Harnstofflösung",
+          "value": 70,
+          "capacity": 70,
+          "unit": "l"
+        },
+        "fuel": {
+          "type": "diesel",
+          "title": "Diesel",
+          "fillLevelPercentage": 100,
+          "value": 898,
+          "usage": 117.6,
+          "capacity": 900,
+          "unit": "l"
+        }
+      },
+      "gear": {
+        "value": "D",
+        "isNeutral": false
+      },
+      "rpm": {
+        "value": 1880,
+        "max": 2200,
+        "min": 0
+      },
+      "load": {
+        "value": 35.95,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      },
+      "temperatur": {
+        "value": 87,
+        "min": 20,
+        "max": 120,
+        "unit": "°C"
+      }
+    },
+    "brand": {
+      "image": "S:/steamapps/common/Farming Simulator 25/data/store/brands/brand_agrifac.png",
+      "name": "AGRIFAC",
+      "title": "AGRIFAC"
+    },
+    "cruiseControl": {
+      "active": true,
+      "targetSpeed": 25
+    },
+    "foldable": "EXTENDED",
+    "cutter": {
+      "windrow": false,
+      "fillType": "SUGARBEET",
+      "cutWhileRaised": false,
+      "fruitType": "SUGARBEET",
+      "title": "Zuckerrüben",
+      "strawRatio": 1,
+      "load": 1,
+      "working": true
+    },
+    "operatingTime": {
+      "value": "0.02",
+      "unit": "h"
+    },
+    "pipe": {
+      "state": "RETRACTED",
+      "current": 1,
+      "numStates": 1,
+      "target": 1
+    },
+    "name": "AGRIFAC LightTraxx",
+    "gps": {
+      "enabled": false,
+      "heading": 181,
+      "linesVisible": false,
+      "active": false,
+      "headingUnit": "°"
+    },
+    "isTurnedOn": true,
+    "schema": {
+      "name": "HARVESTER",
+      "attacherJoint": [
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": false
+        }
+      ],
+      "borderLeft": 0.05,
+      "offsetY": 0,
+      "borderRight": 0.05,
+      "offsetX": 0
+    }
+  },
+  "version": "41",
+  "environment": {
+    "time": "12:19",
+    "pda": {
+      "filename": "S:/steamapps/common/Farming Simulator 25/data/maps/mapAS/textures/ui/overview.png",
+      "player": {
+        "heading": 181,
+        "posX": 0.23131018877029,
+        "farmId": 1,
+        "posZ": 0.52614964917302,
+        "headingUnit": "°"
+      }
+    },
+    "date": "01.10.2024",
+    "weather": {
+      "temperature": {
+        "min": 7,
+        "current": 15,
+        "max": 17,
+        "unit": "°C"
+      }
+    },
+    "language": "de"
+  }
+}

@@ -13,6 +13,7 @@ import net.vertexdezign.vdt.model.FieldStatuses
 import net.vertexdezign.vdt.model.FinanceData
 import net.vertexdezign.vdt.model.FleetData
 import net.vertexdezign.vdt.model.GpsCourseData
+import net.vertexdezign.vdt.model.HarvesterStrategy
 import net.vertexdezign.vdt.model.HusbandriesData
 import net.vertexdezign.vdt.model.InvoicesData
 import net.vertexdezign.vdt.model.MapData
@@ -448,12 +449,30 @@ sealed interface ClientMessage {
     }
   }
 
-  /** Auto-tune (tier 4), reset to neutral, or step the crop the harvester at [target] is set for. */
+  /** Auto-tune (tier 4), reset to the factory settings, or step the crop the harvester at [target] is set for. */
   @Serializable
   @SerialName("tuneHarvester")
   data class TuneHarvester(val target: ControlTarget, val action: HarvesterAction) : ClientMessage
 
-  /** Set the harvester as a saved profile has it, its crop included. From tier 2. */
+  /** What the harvester at [target] tunes itself for. Tier 4. */
+  @Serializable
+  @SerialName("setHarvesterStrategy")
+  data class SetHarvesterStrategy(val target: ControlTarget, val strategy: HarvesterStrategy) : ClientMessage
+
+  /** Switch one of the things a tier 4 harvester does by itself. */
+  @Serializable
+  @SerialName("setHarvesterAssist")
+  data class SetHarvesterAssist(val target: ControlTarget, val assist: HarvesterAssist, val on: Boolean) : ClientMessage
+
+  /**
+   * Run the feeder of the harvester at [target] backwards to clear a clog, or stop that. The mod stops by itself
+   * once it is clear, the machine moves or the driver leaves.
+   */
+  @Serializable
+  @SerialName("setHarvesterReversing")
+  data class SetHarvesterReversing(val target: ControlTarget, val on: Boolean) : ClientMessage
+
+  /** Set the harvester as a profile has it, its crop included. */
   @Serializable
   @SerialName("loadHarvesterProfile")
   data class LoadHarvesterProfile(val target: ControlTarget, val profileId: String) : ClientMessage
@@ -1145,6 +1164,13 @@ enum class HarvesterAction(val token: String) {
   RESET("reset"),
   NEXT_CROP("nextCrop"),
   PREVIOUS_CROP("previousCrop"),
+}
+
+/** What a [ClientMessage.SetHarvesterAssist] switches. [token] is the wire vocabulary (`assist=` in `commands.xml`). */
+@Serializable
+enum class HarvesterAssist(val token: String) {
+  AUTO_TRIM("autoTrim"),
+  ANTI_SLUG("antiSlug"),
 }
 
 /** AutoDrive's two destination slots. [token] is the wire vocabulary (`slot=` in `commands.xml`). */

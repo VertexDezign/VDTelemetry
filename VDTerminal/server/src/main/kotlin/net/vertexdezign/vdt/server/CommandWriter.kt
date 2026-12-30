@@ -114,6 +114,20 @@ class CommandWriter(private val path: Path, private val ringSize: Int = 16) {
       """<command id="$id" type="tuneHarvester" target="${message.target.token}" action="${message.action.token}"/>"""
     }
 
+    is ClientMessage.SetHarvesterStrategy -> {
+      """<command id="$id" type="setHarvesterStrategy" target="${message.target.token}" """ +
+        """strategy="${message.strategy.token}"/>"""
+    }
+
+    is ClientMessage.SetHarvesterAssist -> {
+      """<command id="$id" type="setHarvesterAssist" target="${message.target.token}" """ +
+        """assist="${message.assist.token}" on="${message.on}"/>"""
+    }
+
+    is ClientMessage.SetHarvesterReversing -> {
+      """<command id="$id" type="setHarvesterReversing" target="${message.target.token}" on="${message.on}"/>"""
+    }
+
     is ClientMessage.LoadHarvesterProfile -> {
       """<command id="$id" type="loadHarvesterProfile" target="${message.target.token}" """ +
         """profileId="${esc(message.profileId)}"/>"""

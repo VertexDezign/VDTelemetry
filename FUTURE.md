@@ -59,8 +59,8 @@ What those two left is under their own headings below. What is still untouched f
 - **The stepped fill bar.** `fillUnit.display == STEP` marks consumables, where capacity is a slot count: the game draws
   one segment per slot with the part-used roll's fraction inside the next one, and labels it `"2 / 2"` (a `ceil`, not a
   percentage). `components/FillUnitsDisplay.kt` carries the note and renders a continuous bar. The base game does use
-  it: every baler capture's net, twine and film are `STEP`. The baler screen counts rolls the game's way
-  (`rollsLabel`), so what is left is the generic bar on the vehicle page.
+  it: every baler capture's net, twine and film are `STEP`. The baler screen counts rolls the game's way (`rollsLabel`),
+  so what is left is the generic bar on the vehicle page.
 
 - **A drowned machine has not been seen drawn against a game**: a chip on the ISOBUS strip and on a rig slot, and a
   flag in the fleet list. The other four of export v27's cab reads are seen (2026-12-29): the speed limit, the
@@ -124,16 +124,17 @@ What it did not do:
 
   The answer, if it is wanted, is the game's own overlays, and it comes in two parts that can be taken separately:
 
-  - **Geometry.** `dataS/vehicleSchemaOverlays.xml` carries `#size` per overlay name (`"26px 26px"` and the like). The
-    mod can read it once at load and export width and height per schema name, and the boxes then have the game's
-    proportions — a loader is a small box on a big tractor rather than two equal ones. Data, not artwork.
-  - **The art itself.** The same file carries `#filename` (an atlas) and `#uvs` per overlay. The server already reads
-    art out of the player's own game install and decodes it — `AssetResolver` resolves game-dir-relative paths and has
-    a `mods` branch, `Dds.kt` and `ImagePipeline.kt` do the rest — which is exactly how the map image works. Slicing
-    that atlas by its UVs is the same trick pointed at a different file, and nothing of Giants' ships. Two wrinkles:
-    modded silhouettes — `loadVehicleSchemaOverlays` walks every active mod's `modDesc`, so full coverage means walking
-    the mods directory too — and facing, since the game's silhouettes face right and our diagram faces left (#129), so
-    the slices need mirroring on the way in.
+    - **Geometry.** `dataS/vehicleSchemaOverlays.xml` carries `#size` per overlay name (`"26px 26px"` and the like). The
+      mod can read it once at load and export width and height per schema name, and the boxes then have the game's
+      proportions — a loader is a small box on a big tractor rather than two equal ones. Data, not artwork.
+    - **The art itself.** The same file carries `#filename` (an atlas) and `#uvs` per overlay. The server already reads
+      art out of the player's own game install and decodes it — `AssetResolver` resolves game-dir-relative paths and has
+      a `mods` branch, `Dds.kt` and `ImagePipeline.kt` do the rest — which is exactly how the map image works. Slicing
+      that atlas by its UVs is the same trick pointed at a different file, and nothing of Giants' ships. Two wrinkles:
+      modded silhouettes — `loadVehicleSchemaOverlays` walks every active mod's `modDesc`, so full coverage means
+      walking
+      the mods directory too — and facing, since the game's silhouettes face right and our diagram faces left (#129), so
+      the slices need mirroring on the way in.
 
   `schema.name` is already plumbed through to the drawing code and selects nothing, so either part is a lookup table
   rather than a rework. The vocabulary is `VEHICLE`, `HARVESTER`, `TRUCK`, `CAR`, `LOADER`, `IMPLEMENT`, `TRAILER`,
@@ -481,7 +482,8 @@ Each one is cheap to do while playing and settles something above.
   `VDTerminal/README.md` → display mode). It rests on a page whose certificate the user waved through still counting
   as a secure context, so that `navigator.wakeLock` exists there — which holds on iOS (confirmed on a device
   2026-12-08: the HTTPS address takes the screen API, and the screen stays on) and in desktop Chromium, but not yet
-  seen on Android, where it is the whole point. On the tablet, open `http://<lan-ip>:3001`, tap **SECURE ADDRESS** under the header, get past the warning, tap the coffee
+  seen on Android, where it is the whole point. On the tablet, open `http://<lan-ip>:3001`, tap **SECURE ADDRESS** under
+  the header, get past the warning, tap the coffee
   cup and leave it past the screen timeout — in Chrome and in Firefox. Two more things to watch on the way: whether the
   pages came along (the hand-over rides in the URL fragment; desktop Chromium keeps it through the certificate warning,
   and if a browser doesn't, the retry is to go back to the `http://` page and tap **SECURE ADDRESS** again — the
@@ -561,7 +563,8 @@ and are named in `VdtModelTest`. What it did not do:
 
 ## Advanced Damage System (#79)
 
-Built: all eight dashboard lamps with ADS's severity and its production-year gating, the engine temperature as ADS's, the
+Built: all eight dashboard lamps with ADS's severity and its production-year gating, the engine temperature as ADS's,
+the
 engine load it wears the engine on, the service interval and system voltage. The reasoning is in
 `src/integrations/AdvancedDamageSystem.lua` and
 `panels/ClusterService.kt`. Brought up to **ADS 0.9.9.3** on 2026-10-02, a rewrite of that mod, by cutting the
@@ -596,7 +599,8 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   out the bulb check (in the band too, `Telltale.bulbChecked`), and an unknown production year hides nothing.
   Worth one drive: a hot CVT lighting the transmission lamp and not the coolant one, and a pre-1995 tractor
   losing its engine lamp. Not followed, by choice: the shared status cell the oil, brake, general and
-  service lamps take turns in on ADS's dashboard — the band keeps them as separate lamps. The service hours are reported on ADS's display scale (its
+  service lamps take turns in on ADS's dashboard — the band keeps them as separate lamps. The service hours are reported
+  on ADS's display scale (its
   `getServiceIntervalDisplayHours`, time-scaled with FS25_ingameTimeOperatingHours installed); nobody here
   runs that mod, so the scaled case will not be seen working.
 - **ADS's fan lamp and the v37 instruments on an MP client are unchecked.** The hydraulic rings (with ADS's
@@ -606,7 +610,8 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   mpg / km/l units (a HUD preference; litres here) and its cold-oil state, which no bar shows.
 - **The fleet carries only ADS's state and service interval** (fleet v3, `contributeFleetVehicle`). It reads the
   per-vehicle spec rather than `ADS_Main.vehicles` (keyed by `uniqueId`, nil on an MP client). The ADS machines have no
-  condition in the fleet list at all, since vanilla damage is pinned to 0 under ADS and the inspection is no longer read.
+  condition in the fleet list at all, since vanilla damage is pinned to 0 under ADS and the inspection is no longer
+  read.
 - **A fixture is wanted.** No committed capture has the driven vehicle's `ads` block — the fleet captures carry the
   *fleet* one (`examples/json/fleet/`), and predate fleet v3 besides — so `AdsModelTest` decodes the shape with inline
   JSON and says so at the top. See the section below for the rule those follow.
@@ -631,19 +636,6 @@ integration's header; bringing any of it back waits on ADS settling. What it did
 
 ## Realistic Harvesting (#219), what it left
 
-- **Seen in a game, as the host.** Nine captures are in (a tier 4 T670 mid-pass, with crop loss switched off in the
-  mod's settings and on, tuned, clogging, slipping and jammed, and one combine of each lower tier), and their figures
-  agree with each other; the slip and the jam raised their alerts, and the jam's held while the driver cleared it on
-  foot. The engine load matches the game's displays. Still to see: a tier 1 machine keeping a clog to itself until the
-  clutch slips, and the speed limit on a multiplayer client. And with CombineXP alone, that its figures still arrive:
-  whether it is installed is now settled at map load instead of read off the machine.
-- **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
-  shows moisture on every tier, and so does the export. Worth another look if a later version of the mod gates it.
-- **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
-- **Calibration from the terminal** (export v40, `HarvesterSettings.kt`, `HarvesterControl.lua`) works in a game, and
-  follows a switch to another combine. Still to see: the same from a multiplayer client, and a machine other than a
-  grain combine. Left out of the window's contents: its efficiency and predicted-loss cards (tier 3), which the mod only
-  works out while its window is open.
 - **The harvest history and the moisture map**, each a channel of its own.
 
 ## Loader tools (#169), what it left
@@ -709,7 +701,8 @@ download (2026-12-29): the window, its icon in the taskbar, the tray icon and it
 start, and the order of the addresses behind the QR code. The rest is unit-tested only.
 
 - **Not seen anywhere yet:** on the Settings page, Browse through the XDG portal, Apply going Starting → Running with
-  dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken `settings.yml`
+  dashboards reconnecting, a failed Apply rolling back, setting the close choice back to Ask, and a broken
+  `settings.yml`
   set aside; the Status page with a game running (channels going Live/Quiet, a format mismatch) and Save bug report; the
   Connect page's dashboard table with a tablet on the secure and on the plain address, and with a refused wake lock, and
   its "Try again" after a taken port; a second start while the first copy is still quitting; the update banner, the
@@ -748,8 +741,8 @@ on a multiplayer client (2026-12-06), where the capture was taken; recaptured on
   channel's, or re-reading only after the mod's `grid.protectionRevision` moves.
 - **Both crop-rotation mods at once.** The app stacks the two views; whether anyone runs both is open.
 - **The disease map planes, in game.** Infected fields, disease risk and treatments are map planes
-  (`src/integrations/RealisticCropRotationLayers.lua`). Seen on a multiplayer client on a fresh farm
-  (2026-12-12): all three offered, risk drawn as the game draws it, infections and treatments empty as they are
+  (`src/integrations/RealisticCropRotationLayers.lua`). Seen on a multiplayer client on a fresh farm (2026-12-12): all
+  three offered, risk drawn as the game draws it, infections and treatments empty as they are
   in game. Still to see with something on them: an outbreak (lining up with the mod's own page, and appearing once
   the repaint settles rather than at the next day) and a sprayed treatment (also what the per-frame cover reads
   need). Then a capture of each plane as a fixture.
@@ -772,7 +765,9 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
   shows nothing.
 - **A harvester with FS25_RealisticHarvesting (#219)**: `examples/json/realisticHarvesting/` has a tier 4 combine
   mid-pass on the host, with crop loss switched off and on, with its settings and profiles (v40), and with the feeder
-  clogging, slipping and jammed; and a combine of each lower tier. Wanted: one mid-pass on a multiplayer client.
+  clogging, slipping and jammed; and a combine of each lower tier, all with version 1.6.5.5 of the mod, and
+  a tier 4 combine with 1.6.6.0 (v41). Wanted: one with the advisor asking for a change, and one on a multiplayer
+  client.
 - **Export v27's cab reads**, all inline JSON in `VdtModelTest.decodesTheV27CabReads` meanwhile: a tractor with a
   lowered three-point implement (for `hitch`, ideally mid-travel) pulling or carrying something strapped (for
   `tensionBelts`), while the implement is working (for `speed.limit`). Once on the host and once on a multiplayer
@@ -791,8 +786,8 @@ them. (The schema and selection aspects were in this list until #116 and #119 ca
 - **AutoDrive (#97), two states no capture has yet.** Every command is checked in singleplayer and from a multiplayer
   client, and `examples/json/autodrive/` pins the reads. Not yet seen in a file: a round counter that is not endless
   (`loops` > 0 with `loopsDone` counting) and a moment where `heading` differs from `target`.
-- **A tipping trailer.** It covers `tipping` and `discharge`, and would give `jointDescIndex` its first real chain.
-  (The balers are captured, all singleplayer: `examples/json/telemetry/vanilla/baler/`.)
+- **A tipping trailer.** It covers `tipping` and `discharge`, and would give `jointDescIndex` its first real chain. (The
+  balers are captured, all singleplayer: `examples/json/telemetry/vanilla/baler/`.)
 - **A baler from a multiplayer client.** Every baler command was driven from a client and works, but no committed file
   shows `baler` / `baleWrapper` as a client exports them. Nothing is expected to differ — the door, the bales, the
   sizes and auto-drop all ride Baler's own events and streams, and the wrap time advances on every peer — which is

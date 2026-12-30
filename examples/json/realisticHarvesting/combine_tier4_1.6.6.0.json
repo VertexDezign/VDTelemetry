@@ -1,0 +1,523 @@
+{
+  "vehicle": {
+    "brand": {
+      "image": "S:/steamapps/common/Farming Simulator 25/data/store/brands/brand_claas.png",
+      "name": "CLAAS",
+      "title": "CLAAS"
+    },
+    "workAreas": [
+      {
+        "type": "COMBINESWATH",
+        "index": 1,
+        "active": true,
+        "processing": false,
+        "unit": "m",
+        "shape": [
+          0.36107,
+          0.52079,
+          0.36095,
+          0.52126,
+          0.3609,
+          0.52074
+        ],
+        "width": 1
+      },
+      {
+        "type": "COMBINECHOPPER",
+        "index": 2,
+        "active": true,
+        "processing": true,
+        "unit": "m",
+        "shape": [
+          0.35959,
+          0.52067,
+          0.35736,
+          0.52359,
+          0.35898,
+          0.51705
+        ],
+        "width": 13.8
+      }
+    ],
+    "fillUnits": {
+      "fillUnit": [
+        {
+          "type": "WHEAT",
+          "title": "Weizen",
+          "fillLevelPercentage": 30,
+          "value": 4109.217,
+          "capacity": 13500,
+          "unit": "l"
+        }
+      ]
+    },
+    "odometer": {
+      "value": 0.3,
+      "unit": "km"
+    },
+    "selection": {
+      "selectable": true,
+      "selected": false
+    },
+    "implement": [
+      {
+        "brand": {
+          "name": "CLAAS",
+          "title": "CLAAS"
+        },
+        "type": "cutter",
+        "workAreas": [
+          {
+            "type": "CUTTER",
+            "index": 1,
+            "active": true,
+            "processing": true,
+            "unit": "m",
+            "shape": [
+              0.36646,
+              0.51966,
+              0.36519,
+              0.52477,
+              0.36608,
+              0.51956
+            ],
+            "width": 10.8
+          }
+        ],
+        "isTurnedOn": true,
+        "lowered": true,
+        "cutter": {
+          "windrow": false,
+          "cutWhileRaised": false,
+          "fillType": "WHEAT",
+          "title": "Weizen",
+          "strawRatio": 1,
+          "load": 1,
+          "working": true
+        },
+        "hitch": {
+          "min": 18,
+          "max": 81,
+          "position": 18
+        },
+        "mass": {
+          "value": 4.2,
+          "empty": 4
+        },
+        "name": "CLAAS CONVIO FLEX 1080",
+        "position": "FRONT",
+        "jointDescIndex": 1,
+        "selection": {
+          "selectable": true,
+          "selected": true
+        },
+        "wearable": {
+          "wear": 0,
+          "damage": 0,
+          "dirt": 6,
+          "unit": "%"
+        },
+        "schema": {
+          "name": "COMBINE_HEADER",
+          "borderLeft": 0.05,
+          "offsetY": 0,
+          "borderRight": 0.05,
+          "offsetX": 0
+        }
+      }
+    ],
+    "speed": {
+      "value": 6.26,
+      "direction": "FORWARD",
+      "limit": 6.4,
+      "unit": "km/h"
+    },
+    "discharge": {
+      "fillUnitIndex": 1,
+      "canToggle": true,
+      "hasObject": false,
+      "allowed": true,
+      "state": "OFF",
+      "nodeIndex": 1,
+      "hitTerrain": false
+    },
+    "wearable": {
+      "wear": 2,
+      "damage": 0,
+      "dirt": 6,
+      "unit": "%"
+    },
+    "harvest": {
+      "hectares": 0.26,
+      "canToggleSwath": true,
+      "chopperAvailable": true,
+      "swathActive": false,
+      "fillType": "WHEAT",
+      "swathAvailable": true,
+      "realisticHarvesting": {
+        "targetLoad": 0.9,
+        "moistureLimit": 14.5,
+        "loss": 0.41,
+        "weeds": 0,
+        "calibration": {
+          "strategy": "BALANCED",
+          "engine": 507,
+          "crop": "Weizen",
+          "autoTrim": false,
+          "quality": {
+            "damp": true,
+            "impurityName": "Besatz",
+            "impurity": 1.12,
+            "damageName": "Bruch",
+            "priceChange": 0,
+            "grade": 2,
+            "damage": 0.7
+          },
+          "advice": "Einstellungen für dieses Feld ausgewogen",
+          "canSave": true,
+          "losses": {
+            "cleaning": 0.19,
+            "tailings": 15.22,
+            "separation": 0.3
+          },
+          "parameters": [
+            {
+              "id": "fan",
+              "step": 10,
+              "unit": "RPM",
+              "min": 300,
+              "name": "Gebläsedrehzahl",
+              "section": "CLEANING",
+              "value": 76,
+              "base": 68,
+              "max": 1200
+            },
+            {
+              "id": "rotor",
+              "step": 10,
+              "unit": "RPM",
+              "min": 200,
+              "name": "Rotordrehzahl",
+              "section": "SEPARATION",
+              "value": 68,
+              "base": 65,
+              "max": 1100
+            },
+            {
+              "id": "upperSieve",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Obersieb",
+              "section": "CLEANING",
+              "value": 51,
+              "base": 49,
+              "max": 30
+            },
+            {
+              "id": "lowerSieve",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Untersieb",
+              "section": "CLEANING",
+              "value": 31,
+              "base": 32,
+              "max": 25
+            },
+            {
+              "id": "feeder",
+              "step": 1,
+              "unit": "mm",
+              "min": 0,
+              "name": "Dreschkorbabstand",
+              "section": "SEPARATION",
+              "value": 19,
+              "base": 23,
+              "max": 50
+            }
+          ],
+          "profiles": [
+            {
+              "crop": "Winterwheat",
+              "name": "Winterweizen",
+              "active": false,
+              "id": "1798123572_934"
+            },
+            {
+              "crop": "Gerste",
+              "name": "BARLEY",
+              "active": false,
+              "id": "1"
+            },
+            {
+              "crop": "Buckwheat",
+              "name": "BUCKWHEAT",
+              "active": false,
+              "id": "2"
+            },
+            {
+              "crop": "Gerste",
+              "name": "Gerste",
+              "active": false,
+              "id": "FACTORY_BARLEY",
+              "factory": true
+            },
+            {
+              "crop": "Hafer",
+              "name": "Hafer",
+              "active": false,
+              "id": "FACTORY_OAT",
+              "factory": true
+            },
+            {
+              "crop": "Hirse",
+              "name": "Hirse",
+              "active": false,
+              "id": "FACTORY_SORGHUM",
+              "factory": true
+            },
+            {
+              "crop": "Langkornreis",
+              "name": "Langkornreis",
+              "active": false,
+              "id": "FACTORY_RICE_LONG_GRAIN",
+              "factory": true
+            },
+            {
+              "crop": "Mais",
+              "name": "Mais",
+              "active": false,
+              "id": "FACTORY_MAIZE",
+              "factory": true
+            },
+            {
+              "crop": "Raps",
+              "name": "Raps",
+              "active": false,
+              "id": "FACTORY_CANOLA",
+              "factory": true
+            },
+            {
+              "crop": "Sojabohnen",
+              "name": "Sojabohnen",
+              "active": false,
+              "id": "FACTORY_SOYBEAN",
+              "factory": true
+            },
+            {
+              "crop": "Sonnenblumen",
+              "name": "Sonnenblumen",
+              "active": false,
+              "id": "FACTORY_SUNFLOWER",
+              "factory": true
+            },
+            {
+              "crop": "Weizen",
+              "name": "Weizen",
+              "active": false,
+              "id": "FACTORY_WHEAT",
+              "factory": true
+            }
+          ],
+          "clogging": {
+            "level": 0,
+            "canReverse": false
+          },
+          "maxSpeed": 10,
+          "width": 10.8,
+          "machine": 286,
+          "area": 0.26,
+          "antiSlug": false,
+          "field": 2
+        },
+        "systems": {
+          "autoLevel": true,
+          "fuel": 214.78,
+          "machineWear": 0.28,
+          "forecast": "Optimal um ~14:03 (1.8 h)",
+          "condition": "DAMP",
+          "frost": 0,
+          "roll": 0.06,
+          "air": 15.3,
+          "power": {
+            "chopper": 67.4,
+            "header": 54.66,
+            "process": 284.99,
+            "soil": 0,
+            "available": 507,
+            "base": 40.56,
+            "processName": "Dreschen"
+          },
+          "soil": 28.32,
+          "machineWearLoss": 0,
+          "dew": 7.9,
+          "headerWear": 0.16,
+          "headerWearLoss": 0,
+          "pitch": 0.2,
+          "conditionName": "FEUCHT",
+          "dryness": 0
+        },
+        "moistureMin": 10.5,
+        "highMoisture": true,
+        "moistureMode": "GRAIN",
+        "yield": 12.09,
+        "tier": 4,
+        "moisture": 15.61,
+        "throughput": 86.87,
+        "load": 0.89,
+        "speedLimit": 6.4
+      },
+      "title": "Weizen",
+      "rainWarning": false,
+      "bufferCombine": false,
+      "hectaresSession": 0.09,
+      "filling": true,
+      "rainBlocked": false
+    },
+    "lights": {
+      "beaconLight": false,
+      "indicator": {
+        "right": false,
+        "left": false,
+        "hazard": false
+      },
+      "workLight": {
+        "front": false,
+        "back": false
+      },
+      "light": {
+        "highBeam": false,
+        "lowBeam": false
+      }
+    },
+    "type": "combineDrivable",
+    "operatingTime": {
+      "value": "0.21",
+      "unit": "h"
+    },
+    "ai": {
+      "active": false
+    },
+    "foldable": "EXTENDED",
+    "motor": {
+      "state": "ON",
+      "direction": "FORWARD",
+      "maxSpeed": {
+        "backward": 15,
+        "forward": 42
+      },
+      "fillUnits": {
+        "def": {
+          "fillLevelPercentage": 100,
+          "title": "Synthetische Harnstofflösung",
+          "value": 110,
+          "capacity": 110,
+          "unit": "l"
+        },
+        "fuel": {
+          "type": "diesel",
+          "title": "Diesel",
+          "fillLevelPercentage": 99,
+          "value": 942,
+          "usage": 203.79,
+          "capacity": 950,
+          "unit": "l"
+        }
+      },
+      "gear": {
+        "value": "D",
+        "isNeutral": false
+      },
+      "rpm": {
+        "value": 2000,
+        "max": 2200,
+        "min": 0
+      },
+      "load": {
+        "value": 62.08,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      },
+      "temperatur": {
+        "value": 93,
+        "min": 20,
+        "max": 120,
+        "unit": "°C"
+      }
+    },
+    "mass": {
+      "value": 26.754,
+      "empty": 17
+    },
+    "pipe": {
+      "state": "RETRACTED",
+      "current": 1,
+      "numStates": 2,
+      "target": 1
+    },
+    "name": "CLAAS LEXION 6900",
+    "cruiseControl": {
+      "active": true,
+      "targetSpeed": 42
+    },
+    "gps": {
+      "enabled": false,
+      "heading": 103,
+      "linesVisible": false,
+      "active": false,
+      "headingUnit": "°"
+    },
+    "schema": {
+      "name": "HARVESTER",
+      "attacherJoint": [
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": true
+        },
+        {
+          "y": 0,
+          "x": 1,
+          "liftedOffsetY": 5,
+          "liftedOffsetX": 0,
+          "rotation": 0,
+          "invertX": false
+        }
+      ],
+      "borderLeft": 0.05,
+      "offsetY": 0,
+      "borderRight": 0.05,
+      "offsetX": 0
+    },
+    "isTurnedOn": true
+  },
+  "version": "41",
+  "environment": {
+    "time": "12:18",
+    "pda": {
+      "filename": "S:/steamapps/common/Farming Simulator 25/data/maps/mapAS/textures/ui/overview.png",
+      "player": {
+        "heading": 103,
+        "posX": 0.36323720216751,
+        "farmId": 1,
+        "posZ": 0.52157571539283,
+        "headingUnit": "°"
+      }
+    },
+    "date": "01.10.2024",
+    "weather": {
+      "temperature": {
+        "min": 7,
+        "current": 15,
+        "max": 17,
+        "unit": "°C"
+      }
+    },
+    "language": "de"
+  }
+}
