@@ -306,7 +306,11 @@ internal fun HarvesterSettings(
       val wide = maxWidth >= WIDE_FROM
       Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val tabs = @Composable {
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          // Wraps: a tile at its narrowest has not the room for four side by side.
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
             for ((of, label) in listOf(
               Page.HARVEST to s.harvest,
               Page.SETTINGS to s.settings,
