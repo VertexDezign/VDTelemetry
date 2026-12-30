@@ -25,7 +25,7 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.readText
-import kotlin.io.path.writeText
+import kotlin.io.path.writeBytes
 import kotlin.random.Random
 
 /** The largest profile taken, from a device or a file. A real one is a few kilobytes. */
@@ -33,6 +33,9 @@ const val MAX_PROFILE_BYTES = 1024 * 1024
 
 /** Anything on the LAN can save a profile, so there is an end to how many are kept. */
 private const val MAX_PROFILES = 100
+
+/** A profile that would be longer as a file than one is read back, see [MAX_PROFILE_BYTES]. */
+class ProfileTooLargeException : IOException("The profile is larger than $MAX_PROFILE_BYTES bytes")
 
 /** What became of a device's save, see [ProfileStore.save]. */
 sealed interface SaveResult {
@@ -189,11 +192,14 @@ class ProfileStore(dataDir: Path, private val now: () -> Long = System::currentT
 
   /** The file first, through a temporary one, so what is listed is what the next start will find. */
   private fun write(id: String, profile: Profile, savedAt: Long) {
+    // Measured as written: name, indentation and all make it longer than what was sent.
+    val bytes = ProfileJson.encodeToString(profile).encodeToByteArray()
+    if (bytes.size > MAX_PROFILE_BYTES) throw ProfileTooLargeException()
     folder.createDirectories()
     val target = file(id)
     val tmp = target.resolveSibling("$id.json.tmp")
     try {
-      tmp.writeText(ProfileJson.encodeToString(profile))
+      tmp.writeBytes(bytes)
       Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     } finally {
       tmp.deleteIfExists()

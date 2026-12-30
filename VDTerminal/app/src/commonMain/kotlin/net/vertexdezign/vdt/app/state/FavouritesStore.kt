@@ -78,10 +78,12 @@ class FavouritesStore(private val settings: Settings) {
   /** The pins as they are stored, for a profile (see [net.vertexdezign.vdt.ProfileContent.favourites]). */
   fun export(): JsonArray = json.encodeToJsonElement(Serializer, _favourites.value).jsonArray
 
-  /** Replaces the pins with a profile's; ones that can't be read leave the row as it is. */
-  fun replaceAll(stored: JsonArray) {
-    runCatching { json.decodeFromJsonElement(Serializer, stored) }.getOrNull()?.let { persist(it.take(MAX)) }
-  }
+  /** The pins in a profile, or null when [stored] is no list of pins. */
+  fun read(stored: JsonArray): List<Favourite>? =
+    runCatching { json.decodeFromJsonElement(Serializer, stored) }.getOrNull()?.take(MAX)
+
+  /** Replaces the pins with a profile's, see [read]. */
+  fun replaceAll(list: List<Favourite>) = persist(list)
 
   private fun persist(list: List<Favourite>) {
     _favourites.value = list

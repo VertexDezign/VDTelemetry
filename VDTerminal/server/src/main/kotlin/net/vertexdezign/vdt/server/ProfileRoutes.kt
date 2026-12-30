@@ -107,6 +107,8 @@ private suspend fun <T> ApplicationCall.receiveBounded(serializer: KSerializer<T
 private suspend fun ApplicationCall.writing(block: suspend () -> Unit) {
   try {
     withContext(Dispatchers.IO) { block() }
+  } catch (_: ProfileTooLargeException) {
+    respond(HttpStatusCode.PayloadTooLarge)
   } catch (e: IOException) {
     log.error("A profile could not be written", e)
     respond(HttpStatusCode.InternalServerError)

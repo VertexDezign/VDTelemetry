@@ -96,6 +96,8 @@ class ProfileSync(
   /** What a save is about: a change to either is one, a change to view state is not. */
   private data class Layout(val pages: List<Page>, val favourites: List<Favourite>)
 
+  private class Unanswered(val id: String, val content: ProfileContent)
+
   private val json = Json { ignoreUnknownKeys = true }
 
   private var linked: ProfileLink? =
@@ -139,8 +141,8 @@ class ProfileSync(
   /** What the user asked for that could not be saved, for [retry]; null when it was an ordinary save. */
   private var refused: (suspend () -> Unit)? = null
 
-  /** Pages and pins of a save that got no answer; found on the server, it is no one else's change. */
-  private var unanswered: ProfileContent? = null
+  /** A save that got no answer; its pages and pins, found on the server, are no one else's change. */
+  private var unanswered: Unanswered? = null
 
   fun start(messages: Flow<ServerMessage>) {
     scope.launch { merge(pages.pages.map { }, favourites.favourites.map { }).collect { onEdit() } }
@@ -159,7 +161,15 @@ class ProfileSync(
   suspend fun use(id: String): Unit = exchange.withLock {
     if (followed(linked) == id) return@withLock
     refused = null
-    if (secureLayout()) load(id, keepViewState = false) else refused = { use(id) }
+    val before = layout()
+    when {
+      !secureLayout() -> refused = { use(id) }
+
+      // Changed while it was being saved: what was saved is not what loading would replace.
+      layout() != before -> _notice.value = ProfileNotice.NotLoaded(null)
+
+      else -> load(id, keepViewState = false)
+    }
   }
 
   /** Keeps the layout as it is, but as this device's own: no longer saved to, or updated from, the profile. */
@@ -189,7 +199,12 @@ class ProfileSync(
   /** The answer to a [ProfileNotice.Conflict] that this device wins. */
   suspend fun keepMine(): Unit = exchange.withLock {
     val link = linked?.takeIf { it.following } ?: return@withLock
-    listing(link.id)?.let { save(link.copy(revision = it.revision)) }
+    val theirs = listing(link.id) ?: return@withLock
+    // Remembered before it is saved: tried again, it must go over the version the user decided about.
+    val mine = link.copy(revision = theirs.revision, dirty = true)
+    synced = null
+    setLink(mine)
+    save(mine)
   }
 
   /**
@@ -263,9 +278,9 @@ class ProfileSync(
   private suspend fun save(link: ProfileLink): Boolean {
     val layout = layout()
     val content = content()
-    val lost = unanswered
+    val lost = unanswered?.takeIf { it.id == link.id }?.content
     refused = null
-    unanswered = content
+    unanswered = Unanswered(link.id, content)
     val outcome = answered { api.save(link.id, link.revision, content) }
     if (outcome == null) {
       _notice.value = ProfileNotice.NotSaved(failure)
@@ -317,14 +332,19 @@ class ProfileSync(
   private suspend fun load(id: String, keepViewState: Boolean): Boolean {
     val before = layout()
     val profile = answered { api.load(id) }?.takeIf { it.format <= PROFILE_FORMAT }
+    // Both or neither: pages with pins that were not theirs would be saved to the profile as such.
+    val newPages = profile?.let { pages.read(it.content.pages) }
+    val newPins = profile?.let { favourites.read(it.content.favourites) }
     // Changed while the answer was on its way: that edit stays, and has its own save coming.
-    if (profile == null || layout() != before || !pages.replaceAll(profile.content.pages)) {
+    if (newPages == null || newPins == null || layout() != before) {
       _notice.value = ProfileNotice.NotLoaded(failure)
       return false
     }
-    favourites.replaceAll(profile.content.favourites)
+    pages.replaceAll(newPages)
+    favourites.replaceAll(newPins)
     WidgetSettings.restore(settings, profile.content.widgets, keepOwn = keepViewState)
     synced = layout()
+    unanswered = null
     pendingSave?.cancel()
     setLink(ProfileLink(id, profile.revision))
     _notice.value = null

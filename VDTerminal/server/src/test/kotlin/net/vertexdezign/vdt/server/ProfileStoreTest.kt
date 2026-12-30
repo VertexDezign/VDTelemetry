@@ -15,6 +15,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -50,6 +51,18 @@ class ProfileStoreTest {
 
     assertEquals(content("b"), store.get(id)?.content)
     assertIs<SaveResult.Missing>(store.save("nothing", 1, content("c")))
+  }
+
+  @Test
+  fun `what would not be read back is not written`() {
+    val store = ProfileStore(dir)
+    val id = store.create("Tablet", content("a")).id
+    // Fits as it is sent, but no longer once it is a file.
+    val huge = content("x".repeat(MAX_PROFILE_BYTES - 100))
+    assertFailsWith<ProfileTooLargeException> { store.save(id, 1, huge) }
+    assertFailsWith<ProfileTooLargeException> { store.create("Phone", huge) }
+    assertEquals(1, store.profiles.value.single().revision)
+    assertEquals(content("a"), ProfileStore(dir).get(id)?.content)
   }
 
   @Test

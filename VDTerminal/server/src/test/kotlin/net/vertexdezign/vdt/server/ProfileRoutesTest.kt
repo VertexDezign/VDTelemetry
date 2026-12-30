@@ -68,6 +68,11 @@ class ProfileRoutesTest {
     assertEquals(HttpStatusCode.BadRequest, client.put("/api/profiles/$id?base=1") { setBody("{}") }.status)
     val huge = client.put("/api/profiles/$id?base=1") { setBody("x".repeat(MAX_PROFILE_BYTES + 1)) }
     assertEquals(HttpStatusCode.PayloadTooLarge, huge.status)
+    // Short enough to be sent, too long as a file.
+    val room = MAX_PROFILE_BYTES - ProfileJson.encodeToString(content("")).length
+    val nearly = ProfileJson.encodeToString(content("x".repeat(room)))
+    assertEquals(MAX_PROFILE_BYTES, nearly.length)
+    assertEquals(HttpStatusCode.PayloadTooLarge, client.put("/api/profiles/$id?base=1") { setBody(nearly) }.status)
     assertEquals(1, store.get(id)?.revision)
   }
 

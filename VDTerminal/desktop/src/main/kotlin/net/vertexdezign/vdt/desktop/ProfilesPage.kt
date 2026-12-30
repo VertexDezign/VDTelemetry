@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -272,14 +273,17 @@ private fun DevicesCard(
       Heading(strings.colProfile, PROFILE_WEIGHT)
     }
     dashboards.forEach { dashboard ->
-      HorizontalDivider(color = VdtColors.TrackGray)
-      TableRow {
-        Box(Modifier.weight(BROWSER_WEIGHT)) { Plain(dashboard.browser ?: strings.unknownBrowser, bold = true) }
-        Box(Modifier.weight(ADDRESS_WEIGHT)) {
-          if (isLoopback(dashboard.address)) Plain(strings.thisPc) else Plain(dashboard.address, mono = true)
-        }
-        Box(Modifier.weight(PROFILE_WEIGHT)) {
-          ProfileChoice(profiles, dashboard.profile, onChoose = { onChoose(dashboard, it) })
+      // By device, or an open menu would pass to the next one when its device goes away.
+      key(dashboard.id) {
+        HorizontalDivider(color = VdtColors.TrackGray)
+        TableRow {
+          Box(Modifier.weight(BROWSER_WEIGHT)) { Plain(dashboard.browser ?: strings.unknownBrowser, bold = true) }
+          Box(Modifier.weight(ADDRESS_WEIGHT)) {
+            if (isLoopback(dashboard.address)) Plain(strings.thisPc) else Plain(dashboard.address, mono = true)
+          }
+          Box(Modifier.weight(PROFILE_WEIGHT)) {
+            ProfileChoice(profiles, dashboard.profile, onChoose = { onChoose(dashboard, it) })
+          }
         }
       }
     }

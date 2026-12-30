@@ -104,12 +104,12 @@ class PageStore(private val settings: Settings) {
   /** The pages as they are stored, for a profile (see [net.vertexdezign.vdt.ProfileContent.pages]). */
   fun export(): JsonArray = json.encodeToJsonElement(ListSerializer, _pages.value).jsonArray
 
-  /** Replaces every page with a profile's; false, changing nothing, when [stored] is no list of pages. */
-  fun replaceAll(stored: JsonArray): Boolean {
-    val list = runCatching { json.decodeFromJsonElement(ListSerializer, stored) }.getOrNull() ?: return false
-    persist(list.map(::sanitize))
-    return true
-  }
+  /** The pages in a profile, or null when [stored] is no list of pages. */
+  fun read(stored: JsonArray): List<Page>? =
+    runCatching { json.decodeFromJsonElement(ListSerializer, stored) }.getOrNull()?.map(::sanitize)
+
+  /** Replaces every page with a profile's, see [read]. */
+  fun replaceAll(list: List<Page>) = persist(list)
 
   /**
    * Writes [list] and forgets the view state of every instance that just disappeared from it.

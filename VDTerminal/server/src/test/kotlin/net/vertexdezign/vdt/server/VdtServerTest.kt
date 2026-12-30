@@ -11,6 +11,7 @@ import java.nio.file.Path
 import java.util.concurrent.CompletionStage
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -165,7 +166,10 @@ class VdtServerTest {
 
       server.requestProfile(server.dashboards.value.single { it.page == "phone" }.id, "p1")
       awaitTrue { phone.heard("\"type\":\"useProfile\",\"profile\":\"p1\"") }
-      assertFalse(tablet.heard("useProfile"))
+      // Its own request comes after the phone's, so by then it would have heard that one too.
+      server.requestProfile(server.dashboards.value.single { it.page == "tablet" }.id, "p2")
+      awaitTrue { tablet.heard("\"type\":\"useProfile\",\"profile\":\"p2\"") }
+      assertFalse(tablet.heard("\"profile\":\"p1\""))
 
       post(settings.port, "/api/profile-in-use?page=phone", """{"profile":"p1"}""")
       assertEquals("p1", server.dashboards.value.single { it.page == "phone" }.profile)
@@ -185,12 +189,29 @@ class VdtServerTest {
     try {
       server.profiles.import("""{"format":1,"name":"Tablet","content":{"pages":[],"favourites":[]}}""")
       val id = server.profiles.profiles.value.single().id
-      val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${settings.port}/api/profiles/$id?base=1"))
+      val uri = URI("http://127.0.0.1:${settings.port}/api/profiles/$id?base=1")
+
+      // What a browser asks first when it takes the server for another origin.
+      val preflight = HttpRequest.newBuilder(uri)
+        .header("Origin", "https://terminal.example")
+        .header("Access-Control-Request-Method", "PUT")
+        .header("Access-Control-Request-Headers", "content-type")
+        .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+        .build()
+      val allowed = client.send(preflight, HttpResponse.BodyHandlers.discarding())
+      assertEquals(200, allowed.statusCode())
+      assertEquals("*", allowed.header("Access-Control-Allow-Origin"))
+      assertContains(allowed.header("Access-Control-Allow-Methods").orEmpty(), "PUT")
+      assertContains(allowed.header("Access-Control-Allow-Headers").orEmpty(), "Content-Type", ignoreCase = true)
+
+      val request = HttpRequest.newBuilder(uri)
         .header("Origin", "https://terminal.example")
         .header("Content-Type", "application/json")
         .PUT(HttpRequest.BodyPublishers.ofString("""{"pages":[],"favourites":[]}"""))
         .build()
-      assertEquals(200, client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
+      val saved = client.send(request, HttpResponse.BodyHandlers.discarding())
+      assertEquals(200, saved.statusCode())
+      assertEquals("*", saved.header("Access-Control-Allow-Origin"))
       assertEquals(2, server.profiles.profiles.value.single().revision)
     } finally {
       server.stop()
@@ -213,6 +234,8 @@ class VdtServerTest {
       return null
     }
   }
+
+  private fun HttpResponse<*>.header(name: String): String? = headers().firstValue(name).orElse(null)
 
   private fun awaitTrue(condition: () -> Boolean) {
     val deadline = System.nanoTime() + 5_000_000_000

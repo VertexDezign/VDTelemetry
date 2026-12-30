@@ -8,6 +8,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import net.vertexdezign.vdt.Profile
 import net.vertexdezign.vdt.ProfileContent
 import net.vertexdezign.vdt.ProfileInfo
@@ -34,6 +37,11 @@ private class FakeApi : ProfileApi {
   /** Runs once, while the next load's answer is on its way. */
   var duringLoad: (() -> Unit)? = null
 
+  /** Runs once, while the answer to the next save or new profile is on its way. */
+  var duringWrite: (() -> Unit)? = null
+
+  private fun written() = duringWrite?.also { duringWrite = null }?.invoke()
+
   private fun info(id: String) = stored.getValue(id).let { ProfileInfo(id, it.name, it.revision, 0) }
 
   fun list() = ServerMessage.Profiles(stored.keys.map(::info))
@@ -58,6 +66,7 @@ private class FakeApi : ProfileApi {
       loseAnswer = false
       error("lost")
     }
+    written()
     return SaveOutcome.Saved(info(id))
   }
 
@@ -65,6 +74,7 @@ private class FakeApi : ProfileApi {
     if (away) error("away")
     val id = "p${stored.size + 1}"
     stored[id] = Profile(name = name, content = content)
+    written()
     return info(id)
   }
 }
@@ -403,5 +413,83 @@ class ProfileSyncTest {
     api.away = false
     other.sync.retry()
     assertEquals("p1", other.sync.inUse.value)
+  }
+
+  @Test
+  fun keepingMineTriedAgainDoesNotAskAgain() = test {
+    val device = linked()
+    api.saveElsewhere("p1", elsewhere("Theirs"))
+    device.edit("Mine")
+    api.away = true
+    device.sync.keepMine()
+    assertEquals(ProfileNotice.NotSaved("away"), device.sync.notice.value)
+    api.away = false
+    device.sync.retry()
+    assertNull(device.sync.notice.value)
+    assertTrue("Mine" in api.titleOf("p1"))
+  }
+
+  @Test
+  fun keepingMineIsNoDecisionAboutALaterVersion() = test {
+    val device = linked()
+    api.saveElsewhere("p1", elsewhere("Theirs"))
+    device.edit("Mine")
+    api.away = true
+    device.sync.keepMine()
+    api.away = false
+    api.saveElsewhere("p1", elsewhere("Theirs again"))
+    device.sync.retry()
+    assertEquals(ProfileNotice.Conflict("Tablet"), device.sync.notice.value)
+    assertTrue("Theirs again" in api.titleOf("p1"))
+  }
+
+  @Test
+  fun aLostAnswerIsAboutItsOwnProfileOnly() = test {
+    val device = linked()
+    api.loseAnswer = true
+    device.edit("Two")
+    val lost = api.stored.getValue("p1").content
+    device.rename("Three")
+    device.sync.saveAsNew("Other")
+    // Someone else happens to save to the new one what was lost on the way to the old.
+    api.saveElsewhere("p2", lost)
+    device.edit("Four")
+    assertEquals(ProfileNotice.Conflict("Other"), device.sync.notice.value)
+    assertTrue("Two" in api.titleOf("p2"))
+  }
+
+  @Test
+  fun anEditMadeWhileTheLayoutIsSecuredIsKept() = test {
+    // On a profile, and on a layout of its own.
+    val device = linked()
+    val phone = Device(this, api)
+    phone.receive()
+    phone.rename("Phone")
+    phone.sync.saveAsNew("Phone")
+    phone.rename("Phone 2")
+    api.duringWrite = { phone.rename("Phone 3") }
+    phone.sync.use("p1")
+    assertEquals("Phone 3", phone.title)
+    assertIs<ProfileNotice.NotLoaded>(phone.sync.notice.value)
+    phone.settle()
+    assertTrue("Phone 3" in api.titleOf("p2"))
+
+    device.sync.stopFollowing()
+    device.rename("Mine")
+    api.duringWrite = { device.rename("Mine 2") }
+    device.sync.use("p2")
+    assertEquals("Mine 2", device.title)
+    assertIs<ProfileNotice.NotLoaded>(device.sync.notice.value)
+  }
+
+  @Test
+  fun aProfileWithPinsItCanNotReadIsNotTakenHalf() = test {
+    val device = linked()
+    val pins = JsonArray(listOf(JsonObject(mapOf("kind" to JsonPrimitive("Future"), "id" to JsonPrimitive("x")))))
+    api.saveElsewhere("p1", elsewhere("Theirs").copy(favourites = pins))
+    device.receive()
+    device.sync.takeTheirs()
+    assertEquals("One", device.title)
+    assertIs<ProfileNotice.NotLoaded>(device.sync.notice.value)
   }
 }
