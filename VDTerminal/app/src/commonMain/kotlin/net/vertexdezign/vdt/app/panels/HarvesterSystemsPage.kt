@@ -144,7 +144,7 @@ private fun Weather(harvesting: RealisticHarvesting, systems: HarvesterSystems, 
     val air = systems.air?.let { SystemReading(s.air, "${numbers.fixed(it, 0)} °C", (it + 5) / 43) }
     val readings =
       if (harvesting.moistureMode == MODE_SOIL) {
-        listOfNotNull(share(s.soil, systems.soil), share(s.frost, systems.frost), dew, air)
+        listOfNotNull(share(s.soil, systems.soil)?.copy(level = level), share(s.frost, systems.frost), dew, air)
       } else {
         val crop = moisture?.let { SystemReading(combine.moistureTitle, "${numbers.fixed(it, 1)}%", it / 25, level) }
         listOfNotNull(crop, dew, air, share(s.dryness, systems.dryness))

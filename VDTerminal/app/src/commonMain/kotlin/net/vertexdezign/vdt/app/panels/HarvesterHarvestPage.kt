@@ -83,7 +83,7 @@ internal fun HarvestPage(
   onChange: () -> Unit,
 ) {
   val job = @Composable { Job(calibration, target, onCommand) }
-  val settings = @Composable { CurrentSettings(rig, calibration, target, onCommand, onChange) }
+  val settings = @Composable { CurrentSettings(rig, harvesting, calibration, target, onCommand, onChange) }
   val engine = @Composable { EngineMonitor(harvesting, calibration) }
   val assists = @Composable { Assists(rig, harvesting, calibration, target, onCommand) }
   if (wide) {
@@ -132,6 +132,7 @@ private fun Job(calibration: HarvesterCalibration, target: ControlTarget?, onCom
 @Composable
 private fun CurrentSettings(
   rig: CombineRig,
+  harvesting: RealisticHarvesting,
   calibration: HarvesterCalibration,
   target: ControlTarget?,
   onCommand: (ClientMessage) -> Unit,
@@ -152,6 +153,19 @@ private fun CurrentSettings(
         Box(Modifier.weight(2f)) { StrawControl(rig.harvest, target, onCommand, compact = true) }
       }
     }
+    // What leaves no straw has the state of its soil or crop in that place, as in the mod's window.
+    val condition = harvesting.systems?.condition
+    if (!calibration.threshes && condition != null) {
+      HorizontalDivider(color = VdtColors.PanelBorder)
+      Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { HarvesterTitle(harvesting.systems?.power?.processName.orEmpty()) }
+        val moisture = harvesting.moisture?.let { "${LocalStrings.current.numbers.fixed(it, 1)}%" }
+        LevelMark(
+          listOfNotNull(harvesting.systems?.conditionName, moisture).joinToString(" · "),
+          conditionLevel(condition),
+        )
+      }
+    }
   }
 }
 
@@ -164,7 +178,7 @@ private fun PartLine(part: HarvesterParameter, advised: Boolean) {
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Icon(
-      HarvesterIcons.of(part.id),
+      HarvesterIcons.of(part),
       contentDescription = null,
       tint = VdtColors.TextDark,
       modifier = Modifier.size(22.dp),

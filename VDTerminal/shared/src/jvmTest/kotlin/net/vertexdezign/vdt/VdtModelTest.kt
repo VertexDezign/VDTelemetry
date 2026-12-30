@@ -1098,6 +1098,29 @@ class VdtModelTest {
   }
 
   @Test
+  fun decodesTheRealisticHarvestingRootCapture() {
+    // A beet harvester in soil gone to mud, version 1.6.6.0 of the mod: three parts under the combine's ids, the soil
+    // measured and not the crop, and the lifting among what takes the power.
+    val data = model("realisticHarvesting/beetRootHarvester_tier4.json")
+    assertJsonRoundTrips(data)
+    val harvesting = assertNotNull(data.vehicle?.harvest?.realisticHarvesting)
+    assertEquals("SOIL", harvesting.moistureMode)
+    val calibration = assertNotNull(harvesting.calibration)
+    assertEquals(listOf("fan", "rotor", "feeder"), calibration.parameters.map { it.id })
+    assertEquals("RPM", calibration.parameters.last().unit)
+    assertNull(calibration.losses?.tailings)
+    assertEquals(HarvesterClogging(level = 20.29), calibration.clogging)
+    val systems = assertNotNull(harvesting.systems)
+    assertEquals(CropCondition.WET, systems.condition)
+    assertEquals("SCHLAMM", systems.conditionName)
+    assertEquals(harvesting.moisture, systems.soil)
+    val power = systems.power
+    assertEquals(listOf(76.47, 0.0), listOf(power.soil, power.chopper))
+    val taken = power.run { base + header + process + chopper + soil }
+    assertEquals(assertNotNull(harvesting.load), taken / power.available, 0.01)
+  }
+
+  @Test
   fun decodesTheRealisticHarvestingTierCaptures() {
     // Three combines on one farm, one per electronics package below the top, in damp wheat.
     val machines = (1..3).map { tier ->

@@ -34,7 +34,7 @@ internal object DeCombine : CombineStrings {
   override fun strawShare(percent: Int): String = "Stroh $percent%"
 
   override val engine = "MOTOR"
-  override val loss = "Kornverlust"
+  override val loss = "Verlust"
   override fun lossOf(percent: String): String = "Verlust $percent%"
   override fun moisture(percent: String): String = "Feuchte $percent%"
   override val moistureTitle = "Feuchte"

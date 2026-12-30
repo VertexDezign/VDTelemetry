@@ -34,7 +34,7 @@ internal object EnCombine : CombineStrings {
   override fun strawShare(percent: Int): String = "Straw $percent%"
 
   override val engine = "ENGINE"
-  override val loss = "Grain loss"
+  override val loss = "Loss"
   override fun lossOf(percent: String): String = "Loss $percent%"
   override fun moisture(percent: String): String = "Moisture $percent%"
   override val moistureTitle = "Moisture"

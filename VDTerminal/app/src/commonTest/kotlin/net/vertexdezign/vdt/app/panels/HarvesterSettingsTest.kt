@@ -74,6 +74,19 @@ class HarvesterSettingsTest {
   }
 
   @Test
+  fun onlyACombinesPartsAreSorted() {
+    val order = { ids: List<String> ->
+      HarvesterCalibration(parameters = ids.map { HarvesterParameter(it) }).partsInOrder.map { it.id }
+    }
+    assertEquals(
+      listOf("feeder", "rotor", "fan", "upperSieve", "lowerSieve"),
+      order(listOf("fan", "rotor", "upperSieve", "lowerSieve", "feeder")),
+    )
+    // A beet harvester's, as its window has them.
+    assertEquals(listOf("fan", "rotor", "feeder"), order(listOf("fan", "rotor", "feeder")))
+  }
+
+  @Test
   fun theMoistureScaleLeavesRoomAroundWhatIsFitToHarvest() {
     val wheat = RealisticHarvesting(moistureMode = "GRAIN", moistureMin = 10.5, moistureLimit = 14.5)
     assertEquals(6.5..22.5, moistureScale(wheat))

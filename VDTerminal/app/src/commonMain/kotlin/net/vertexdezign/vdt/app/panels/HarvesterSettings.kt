@@ -627,11 +627,15 @@ private fun PartCards(
   }
 }
 
-/** The way the crop goes through a combine, which is how the mod's window lists the parts; its export does not. */
+/** The way the crop goes through a combine, which is how the mod's window lists its parts; the export does not. */
 private val PART_ORDER = listOf("feeder", "rotor", "fan", "upperSieve", "lowerSieve")
 
 internal val HarvesterCalibration.partsInOrder: List<HarvesterParameter>
-  get() = parameters.sortedBy { PART_ORDER.indexOf(it.id) }
+  get() = if (threshes) parameters.sortedBy { PART_ORDER.indexOf(it.id) } else parameters
+
+/** A grain combine: the others share its part ids, but have no sieves. */
+internal val HarvesterCalibration.threshes: Boolean
+  get() = parameters.any { it.id == "upperSieve" }
 
 private fun HarvesterCalibration.partsOf(section: HarvesterSection): List<HarvesterParameter> =
   partsInOrder.filter { (it.section ?: HarvesterSection.SEPARATION) == section }
