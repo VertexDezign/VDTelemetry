@@ -5,6 +5,7 @@ import net.vertexdezign.vdt.app.i18n.en.English
 import net.vertexdezign.vdt.model.Harvest
 import net.vertexdezign.vdt.model.HarvesterCalibration
 import net.vertexdezign.vdt.model.HarvesterParameter
+import net.vertexdezign.vdt.model.HarvesterPower
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.RealisticHarvesting
 import net.vertexdezign.vdt.model.Vehicle
@@ -63,6 +64,30 @@ class HarvesterSettingsTest {
   fun lossesAreJudgedAsTheModsWindowColoursThem() {
     assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(0.44, 0.45, 1.5).map(::lossLevel))
     assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(27.0, 28.0, 58.0).map(::tailingsLevel))
+  }
+
+  @Test
+  fun theHarvestPageGradesAsTheModsWindowDoes() {
+    assertEquals(listOf("A", "B", "C", "D"), listOf(0.6, 1.5, 3.0, 3.1).map(::lossGrade))
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(89, 90, 98).map(::loadLevel))
+    assertEquals(listOf(LossLevel.FINE, LossLevel.HIGH, LossLevel.BAD), listOf(34.0, 35.0, 65.0).map(::clogLevel))
+  }
+
+  @Test
+  fun theMoistureScaleLeavesRoomAroundWhatIsFitToHarvest() {
+    val wheat = RealisticHarvesting(moistureMode = "GRAIN", moistureMin = 10.5, moistureLimit = 14.5)
+    assertEquals(6.5..22.5, moistureScale(wheat))
+    assertEquals(10.0..38.0, moistureScale(wheat.copy(moistureMode = "SOIL")))
+  }
+
+  @Test
+  fun aRootHarvesterLiftsWhereAGrainCombineChops() {
+    val power = HarvesterPower(41.0, 55.0, 284.0, "Threshing")
+    val last = { of: HarvesterPower, mode: String -> powerShares(English, of, mode).last() }
+    assertEquals(PowerShare("Chopper", 67.0), last(power.copy(chopper = 67.0), "GRAIN"))
+    assertEquals(PowerShare("Chopper", 0.0), last(power, "GRAIN"))
+    assertEquals(PowerShare("Soil", 90.0), last(power.copy(soil = 90.0), "SOIL"))
+    assertEquals(PowerShare("Soil", 0.0), last(power, "SOIL"))
   }
 
   @Test

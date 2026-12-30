@@ -464,6 +464,14 @@ sealed interface ClientMessage {
   @SerialName("setHarvesterAssist")
   data class SetHarvesterAssist(val target: ControlTarget, val assist: HarvesterAssist, val on: Boolean) : ClientMessage
 
+  /**
+   * Run the feeder of the harvester at [target] backwards to clear a clog, or stop that. The mod stops by itself
+   * once it is clear, the machine moves or the driver leaves.
+   */
+  @Serializable
+  @SerialName("setHarvesterReversing")
+  data class SetHarvesterReversing(val target: ControlTarget, val on: Boolean) : ClientMessage
+
   /** Set the harvester as a profile has it, its crop included. */
   @Serializable
   @SerialName("loadHarvesterProfile")

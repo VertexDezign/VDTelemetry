@@ -424,9 +424,12 @@ version renames costs you that panel, never a Lua error.
       switched off (crop loss, moisture, weeds) is absent as well
     * Its settings window (Shift+K) as `calibration`: each part's setting, physical range and factory setting, the crop,
       and the player's own and the factory profiles; from tier 2 the losses by section and the crop's quality class; from
-      tier 3 the advisor's word per part; on tier 4 the strategy, Auto-Trim and Anti-Slug
+      tier 3 the advisor's word per part; on tier 4 the strategy, Auto-Trim and Anti-Slug. With it the harvest page's
+      field, working width, engine power, speed the header allows, area, and the clogging bar
+    * That window's systems page as `systems`, from tier 3: dew, soil, frost, air, dryness and the mod's forecast, the
+      engine power by taker, fuel use, slope and wear
     * Commands (`src/command/HarvesterControl.lua`), each through the method the window's own button calls:
-      `setHarvesterParameter`, `tuneHarvester` (auto-tune at tier 4, reset, crop step), `setHarvesterStrategy` and
+      `setHarvesterParameter`, `tuneHarvester` (auto-tune at tier 4, reset, crop step), `setHarvesterReversing`, `setHarvesterStrategy` and
       `setHarvesterAssist` (both tier 4), `loadHarvesterProfile` (any tier, factory profiles too), `saveHarvesterProfile`
       (tier 2) and `deleteHarvesterProfile`
 * [FS25_VehicleSpeedSync](https://www.farming-simulator.com/mod.php?mod_id=307815&title=fs2025) `1.0.1.0` — ties

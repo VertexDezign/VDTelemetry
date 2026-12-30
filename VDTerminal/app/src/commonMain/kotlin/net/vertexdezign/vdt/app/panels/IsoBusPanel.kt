@@ -514,7 +514,7 @@ fun IsoBusPanel(
     if (calibration == null) showSettings = false
   }
   if (calibration != null && showSettings) {
-    HarvesterSettingsDialog(calibration, combineTarget, onCommand, onDismiss = { showSettings = false })
+    HarvesterSettingsDialog(combine, combineTarget, onCommand, onDismiss = { showSettings = false })
   }
 
   BoxWithConstraints(modifier) {

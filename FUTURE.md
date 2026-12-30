@@ -641,8 +641,9 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   readouts withheld below it and back with the server's "Free Telemetry", and what export v41 added on top (the factory
   tick and the advice, losses and quality, strategy, Auto-Trim and Anti-Slug, the factory profiles). A tier 4 capture is
   in; the lower tiers and the clogs are still of 1.6.5.5.
-- **The rest of the mod's "Systems" tab**: power balance, drying forecast, slope and wear. Only the best moisture range
-  is taken from it.
+- **The window's Harvest and Systems pages** (`calibration.field` to `clogging`, `systems`, `setHarvesterReversing`) are
+  seen in a game as the host on a grain combine, and captured. Still to see: both on a multiplayer client, and on a root
+  harvester, whose systems page has soil and frost instead of the crop's moisture.
 - **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
 - **Calibration from the terminal** (export v40, `HarvesterSettings.kt`, `HarvesterControl.lua`) works in a game, and
   follows a switch to another combine. Still to see: the same from a multiplayer client, and a machine other than a

@@ -412,6 +412,8 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 --     `calibration` the ideal range (`optimal`, `tolerance`) and the diagnosis per section are gone with
 --     the mod's own; instead each part has `base` and `advice`, and beside them are `advice`, `losses`,
 --     `quality`, `strategy`, `autoTrim`, `trimming`, `antiSlug`, `canSave` and the factory's profiles.
+--     `field`, `width`, `engine`, `maxSpeed`, `area` and `clogging` are the window's harvest page, and
+--     `harvest.realisticHarvesting.systems` is its systems page: weather, power balance, slope and wear.
 --     `moistureMin` is new. Moisture, weeds, yield and throughput are absent below tier 3.
 VDTelemetry.VERSION = 41
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"

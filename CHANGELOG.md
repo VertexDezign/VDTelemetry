@@ -17,11 +17,13 @@ How this file is used (README.md, "Changelog"):
 
 - Realistic Harvesting: harvest strategy, Auto-Trim and Anti-Slug can be switched from the tablet on a tier 4 machine. (#219)
 - Realistic Harvesting: the settings show the loss from separation and cleaning, the tailings, the crop's quality class and its best moisture range, and a poor quality class shows on the combine screen. (#219)
+- Realistic Harvesting: the Systems page shows moisture, dew and the drying forecast, where the engine power goes, fuel use, slope and wear on a machine of tier 3. (#219)
+- Realistic Harvesting: a clogged feeder can be reversed from the tablet. (#219)
 - Realistic Harvesting: the mod's factory profiles can be loaded, and your own profiles overwritten, from the tablet. (#219)
 
 ### Changed
 
-- Realistic Harvesting: the settings have Harvest, Settings and Profiles pages like the mod's own window, and on a tablet the losses stand beside a card per setting, so the settings no longer scroll. (#219)
+- Realistic Harvesting: the settings have Harvest, Settings, Systems and Profiles pages like the mod's own window, and on a tablet the losses stand beside a card per setting, so the settings no longer scroll. (#219)
 - Realistic Harvesting 1.6.6.0 or newer is now required; older versions are no longer read. (#219)
 - Realistic Harvesting: each setting shows its factory value and the mod's advice to raise or lower it instead of an ideal range, as the mod's own window now does. (#219)
 

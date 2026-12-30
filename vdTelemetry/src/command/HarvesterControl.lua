@@ -154,6 +154,36 @@ function VDT.HarvesterControl.setAssist(vehicle, target, assist, on, debugger)
   debugger:debug("setHarvesterAssist(%s, %s, %s)", target, assist, tostring(on))
 end
 
+---Run the feeder backwards to clear it, or stop that. The mod stops by itself once it is clear, the machine
+---moves or the driver leaves.
+---@param vehicle Vehicle
+---@param target string
+---@param on boolean
+---@param debugger GrisuDebug
+function VDT.HarvesterControl.setReversing(vehicle, target, on, debugger)
+  local memory, _, object = resolve(vehicle, target, "setHarvesterReversing", debugger)
+  if memory == nil then
+    return
+  end
+  local events = VDT.RealisticHarvesting.env().RH_ClogActionEvent
+  if events == nil then
+    debugger:warn("setHarvesterReversing: Realistic Harvesting has no such event any more, ignoring")
+    return
+  end
+  -- The mod's event does not ask; its button does.
+  if on and not VDT.RealisticHarvesting.canReverse(object) then
+    debugger:debug("setHarvesterReversing: feeder clean, blocked for good or machine moving, ignoring")
+    return
+  end
+  local event = events.new(object, events.ACTION_SET_REVERSING, on)
+  if g_server ~= nil then
+    event:run(nil)
+  elseif g_client ~= nil then
+    g_client:getServerConnection():sendEvent(event)
+  end
+  debugger:debug("setHarvesterReversing(%s, %s)", target, tostring(on))
+end
+
 ---Set the machine as a saved profile has it, its crop included.
 ---@param vehicle Vehicle
 ---@param target string
@@ -245,6 +275,15 @@ VDT.CommandRegistry.register("setHarvesterAssist", {
   end,
   execute = function(vehicle, params, debugger)
     VDT.HarvesterControl.setAssist(vehicle, params.target, params.assist, params.on, debugger)
+  end,
+})
+
+VDT.CommandRegistry.register("setHarvesterReversing", {
+  parse = function(xml, key)
+    return { target = xml:getString(key .. "#target"), on = xml:getBool(key .. "#on", false) }
+  end,
+  execute = function(vehicle, params, debugger)
+    VDT.HarvesterControl.setReversing(vehicle, params.target, params.on, debugger)
   end,
 })
 

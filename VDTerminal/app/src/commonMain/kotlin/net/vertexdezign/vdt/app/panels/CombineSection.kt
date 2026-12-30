@@ -792,7 +792,7 @@ private fun LoadBar(rig: CombineRig) {
  * be, and the control says so.
  */
 @Composable
-private fun StrawControl(
+internal fun StrawControl(
   harvest: Harvest?,
   target: ControlTarget?,
   onCommand: (ClientMessage) -> Unit,

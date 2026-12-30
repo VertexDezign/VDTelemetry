@@ -871,6 +871,8 @@ data class RealisticHarvesting(
   val clog: HarvesterClog? = null,
   /** The mod's settings window (Shift+K). Mod version 40. */
   val calibration: HarvesterCalibration? = null,
+  /** That window's systems page. From tier 3. Mod version 41. */
+  val systems: HarvesterSystems? = null,
 )
 
 /**
@@ -903,6 +905,78 @@ data class HarvesterCalibration(
   val canSave: Boolean = false,
   /** The player's saved profiles, for every crop, then the mod's own for the crops this machine takes. */
   val profiles: List<HarvesterProfile> = emptyList(),
+  /** The farmland the machine is on, or was last on. */
+  val field: Int? = null,
+  /** Meters the header takes. */
+  val width: Double? = null,
+  /** HP the engine has to give. */
+  val engine: Double? = null,
+  /** km/h the header allows. */
+  val maxSpeed: Double? = null,
+  /** Hectares on the mod's trip counter. */
+  val area: Double? = null,
+  /** Null where the server switched clogging off. */
+  val clogging: HarvesterClogging? = null,
+)
+
+/** The window's clogging bar. Unlike [HarvesterClog] it is there on a clean feeder and on every tier. */
+@Serializable
+data class HarvesterClogging(
+  /** `0..100`. */
+  val level: Double = 0.0,
+  /** [net.vertexdezign.vdt.ClientMessage.SetHarvesterReversing] would clear it now: there is a clog, and the machine stands. */
+  val canReverse: Boolean = false,
+  /** Percent of the speed Anti-Slug takes off right now. */
+  val relief: Double? = null,
+)
+
+/** What the window's systems page shows. The weather is absent where the server switched moisture off. */
+@Serializable
+data class HarvesterSystems(
+  /** Null while no moisture is measured. */
+  val condition: CropCondition? = null,
+  /** Localized by the mod. */
+  val conditionName: String? = null,
+  /** When the crop will be fit to harvest, in the mod's words. */
+  val forecast: String? = null,
+  /** Percent, as are [soil] (its moisture), [frost] and [dryness]. */
+  val dew: Double? = null,
+  val soil: Double? = null,
+  val frost: Double? = null,
+  val dryness: Double? = null,
+  /** Degrees Celsius. */
+  val air: Double? = null,
+  val power: HarvesterPower = HarvesterPower(),
+  /** Litres per hour. */
+  val fuel: Double = 0.0,
+  /** Degrees, as is [pitch]. */
+  val roll: Double = 0.0,
+  val pitch: Double = 0.0,
+  /** The machine levels itself on a slope. */
+  val autoLevel: Boolean = false,
+  /** Percent worn, and the percent of the crop that costs. */
+  val headerWear: Double = 0.0,
+  val headerWearLoss: Double = 0.0,
+  val machineWear: Double = 0.0,
+  val machineWearLoss: Double = 0.0,
+)
+
+/** How damp the crop is, or on root crops the soil. */
+@Serializable
+enum class CropCondition { OPTIMAL, DAMP, WET, DRY, FROZEN }
+
+/** Where the engine's HP go, and how many it has. */
+@Serializable
+data class HarvesterPower(
+  val base: Double = 0.0,
+  val header: Double = 0.0,
+  val process: Double = 0.0,
+  /** Localized by the mod, by the kind of machine: threshing, chopping, cleaning. */
+  val processName: String = "",
+  val chopper: Double = 0.0,
+  /** Lifting root crops. */
+  val soil: Double = 0.0,
+  val available: Double = 0.0,
 )
 
 /** One adjustable part. [value] and [base] are `0..100`, which [min]..[max] is the physical span of. */

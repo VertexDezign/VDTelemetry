@@ -33,8 +33,7 @@
 -- and the log says so.
 --
 -- Deliberately NOT collected:
---   * the loss split by cause and the power split by consumer -- calculated on the server and never
---     streamed as live values, so a client would read zeros.
+--   * the loss split by cause -- calculated on the server and never streamed, so a client would read zeros.
 --   * the trip counter and the harvest history: each is its own feature (FUTURE.md).
 --
 -- `calibration` is the mod's settings window (Shift+K). Written to by command/HarvesterControl.lua. The
@@ -43,6 +42,7 @@
 --     profiles -- the player's and the factory's -- and loading them;
 --   * tier 2: the losses per section, the quality class, saving a profile;
 --   * tier 3: the advice, which way to move which part;
+--     Its systems page is `systems` and takes this tier too;
 --   * tier 4: the harvest strategy, auto-trim and anti-slug. "Free Telemetry" does not lift these.
 -- It is worked out by the functions the window itself draws from, with the context the window builds, so
 -- the two always agree; names, units and the advice come from the mod in the game's language.
@@ -100,6 +100,46 @@
 ---@field canSave boolean? profiles can be saved
 ---@field profiles HarvesterProfileModel[]? the player's, then the factory's
 
+---@field field number? the farmland field the machine is on or was last on
+---@field width number? meters the header takes
+---@field engine number? HP the engine has to give
+---@field maxSpeed number? km/h the header allows
+---@field area number? hectares of the mod's trip counter
+---@field clogging HarvesterCloggingModel? absent where clogging is off
+
+---@class HarvesterCloggingModel the window's bar, which starts at nothing; `clog` is what the HUD warns of
+---@field level number 0..100
+---@field canReverse boolean the feeder can be run backwards right now
+---@field relief number? percent anti-slug takes off the speed right now
+
+---@class HarvesterPowerModel HP, by what takes it
+---@field base number
+---@field header number
+---@field process number
+---@field processName string localized by the mod; threshing on a combine
+---@field chopper number
+---@field soil number
+---@field available number what the engine has to give
+
+---@class HarvesterSystemsModel the window's systems page; the moisture half is absent with moisture off
+---@field condition string? OPTIMAL | DAMP | WET | DRY | FROZEN; absent while no moisture is measured
+---@field conditionName string? localized by the mod
+---@field forecast string? when the crop will be fit to harvest, in the mod's words
+---@field dew number? 0..100
+---@field soil number? percent moisture of the topsoil
+---@field frost number? 0..100
+---@field dryness number? 0..100
+---@field air number? degrees Celsius
+---@field power HarvesterPowerModel
+---@field fuel number l/h, smoothed by the mod
+---@field roll number degrees
+---@field pitch number degrees
+---@field autoLevel boolean the machine levels itself on a slope
+---@field headerWear number percent
+---@field headerWearLoss number percent of the crop it costs
+---@field machineWear number percent
+---@field machineWearLoss number percent of the crop it costs
+
 ---@class RealisticHarvestingModel
 ---@field tier number 1..4, the electronics package; what it has no sensor for is absent below
 ---@field load number? 1 is the engine's capacity, and it reads past 1 when overloaded
@@ -116,6 +156,7 @@
 ---@field weeds number? percent of weeds in what the header is taking
 ---@field clog RealisticHarvestingClogModel? absent while there is nothing the driver would see
 ---@field calibration HarvesterCalibrationModel?
+---@field systems HarvesterSystemsModel? from tier 3
 
 ---@class HarvestModel
 ---@field realisticHarvesting RealisticHarvestingModel?
@@ -292,7 +333,9 @@ VDT.RealisticHarvesting.STRATEGIES = STRATEGIES
 -- What a grade does to the price, in percent, where grainQualityMode is at its full setting.
 local GRADE_PRICES = { 5, 0, -8, -16 }
 local QUALITY_OFF, QUALITY_PRICED = 1, 3
-local CLOGGING_OFF = 1
+local CLOGGING_OFF, CLOGGING_ON_FOOT = 1, 3
+-- The window's button takes the feeder for clean up to here.
+local CLOG_CLEARED = 0.5
 
 ---A text of the mod's, or the fallback.
 ---@param key string
@@ -303,11 +346,26 @@ local function modText(key, fallback)
   return i18n ~= nil and i18n:hasText(key) and i18n:getText(key) or fallback
 end
 
--- The factory profiles per machine. The mod builds one per crop the machine takes, which is too much for
--- every export; what they depend on is the crops of the map and the header, so they are asked for again
--- every few seconds.
-local FACTORY_REFRESH_MS = 5000
+-- What costs the mod too much to be asked for with every export, per machine: its factory profiles, one
+-- per crop the machine takes, and the header's width, for which it searches the whole rig. Both hang on
+-- the header, so they are asked for again every few seconds.
+local SLOW_REFRESH_MS = 5000
 local factoryProfiles = setmetatable({}, { __mode = "k" })
+local headerWidths = setmetatable({}, { __mode = "k" })
+
+---@param store table one of the two above
+---@param object table
+---@param ask fun(): any
+---@return any
+local function slowly(store, object, ask)
+  local now = g_time or 0
+  local cached = store[object]
+  if cached == nil or now - cached.at >= SLOW_REFRESH_MS or now < cached.at then
+    cached = { at = now, value = ask() }
+    store[object] = cached
+  end
+  return cached.value
+end
 
 ---The profiles the mod's window lists for a machine: the player's own, then the factory's (`isFactory`).
 ---@param object table
@@ -318,14 +376,11 @@ function VDT.RealisticHarvesting.profilesFor(object, spec)
   if manager == nil then
     return {}
   end
-  local now = g_time or 0
-  local cached = factoryProfiles[object]
-  if cached == nil or now - cached.at >= FACTORY_REFRESH_MS or now < cached.at then
-    cached = { at = now, list = manager:getFactoryProfiles(spec.machineType or "grain", object) }
-    factoryProfiles[object] = cached
-  end
+  local factory = slowly(factoryProfiles, object, function()
+    return manager:getFactoryProfiles(spec.machineType or "grain", object)
+  end)
   local all = {}
-  for _, list in ipairs({ manager:getNamedProfiles(), cached.list }) do
+  for _, list in ipairs({ manager:getNamedProfiles(), factory }) do
     for _, profile in ipairs(list) do
       all[#all + 1] = profile
     end
@@ -418,6 +473,167 @@ local function collectAssists(spec, memory, context, result)
   end
 end
 
+---The first of these that is a number above zero: the window's own way of picking between what it was
+---streamed and what it works out itself.
+---@vararg any
+---@return number|nil
+local function positive(...)
+  for i = 1, select("#", ...) do
+    local value = number((select(i, ...)))
+    if value ~= nil and value > 0 then
+      return value
+    end
+  end
+  return nil
+end
+
+---HP the engine has to give.
+---@param object table
+---@param spec table
+---@return number|nil
+local function enginePower(object, spec)
+  local calc = spec.loadCalculator or {}
+  return positive(
+    spec.data.effectiveHp,
+    calc.lastEffectiveHp,
+    calc.getEnginePowerHp ~= nil and calc:getEnginePowerHp(object) or nil
+  )
+end
+
+---Whether the feeder can be run backwards right now, as the window's button asks: there is something in it,
+---it is not a jam that has to be cleared on foot, and the machine stands.
+---@param object table
+---@return boolean
+function VDT.RealisticHarvesting.canReverse(object)
+  local spec = specOf(object)
+  local data = spec ~= nil and spec.data or {}
+  local onFoot = data.clogState == STATE_BLOCKED and modSettings().cloggingMode == CLOGGING_ON_FOOT
+  return (data.clogLevel or 0) > CLOG_CLEARED
+    and not onFoot
+    and VDT.RealisticHarvesting.env().RH_Combine.canReverseFeederMotion(object) == true
+end
+
+---What the window's harvest page has beside the readouts.
+---@param object table
+---@param spec table
+---@param window table the mod's
+---@param result HarvesterCalibrationModel
+local function collectHarvestPage(object, spec, window, result)
+  local calc, trip = spec.loadCalculator or {}, spec.trip or {}
+  result.field = positive(trip.fieldId)
+  result.area = number(trip.harvestedAreaHa)
+  result.width = positive(slowly(headerWidths, object, function()
+    return window:getCutterWorkingWidth(object)
+  end))
+  result.engine = enginePower(object, spec)
+  result.maxSpeed = positive(
+    calc.vanillaWorkingSpeed,
+    calc.genuineSpeedLimit,
+    calc.getAttachedHeaderInfo ~= nil and select(2, calc:getAttachedHeaderInfo(object)) or nil
+  )
+  if (modSettings().cloggingMode or CLOGGING_OFF + 1) > CLOGGING_OFF then
+    local active, relief = false, nil
+    if calc.getAntiSlugRelief ~= nil then
+      active, _, _, relief = calc:getAntiSlugRelief(object)
+    end
+    result.clogging = {
+      level = number(spec.data.clogLevel) or 0,
+      canReverse = VDT.RealisticHarvesting.canReverse(object),
+      relief = active and number(relief) or nil,
+    }
+  end
+end
+
+-- The window's helpers keep their last forecast and the smoothed fuel use on the window. This stands in for
+-- it, for the machine last asked about.
+local systemsWindow = {}
+
+---How damp the crop is, on the window's thresholds.
+---@param value number
+---@param limit number
+---@param driest number
+---@param mode string
+---@param soilState string
+---@return string
+local function conditionOf(value, limit, driest, mode, soilState)
+  local soil = mode == "soil"
+  if soil and soilState == "frozen" then
+    return "FROZEN"
+  elseif value > limit + (soil and 6 or 4) then
+    return "WET"
+  elseif value > limit then
+    return "DAMP"
+  elseif driest > 0 and value < driest then
+    return "DRY"
+  end
+  return "OPTIMAL"
+end
+
+---The window's systems page.
+---@param object table
+---@param spec table
+---@param memory table
+---@return HarvesterSystemsModel|nil
+local function collectSystems(object, spec, memory)
+  local view = VDT.RealisticHarvesting.env().RH_CombineTerminalView
+  if view == nil then
+    return nil
+  end
+  if systemsWindow.activeVehicle ~= object then
+    systemsWindow = { activeVehicle = object }
+  end
+  local data, calc = spec.data, spec.loadCalculator or {}
+  local machineType = spec.machineType or memory.machineType or "grain"
+
+  local machineWear, headerWear, fuel = view.getMachineWearAndFuel(object)
+  if calc.calculateWearLoss ~= nil then
+    calc:calculateWearLoss(object)
+  end
+  local function tilt(live, own)
+    return number(live ~= 0 and live or own) or 0
+  end
+
+  ---@type HarvesterSystemsModel
+  local result = {
+    power = {
+      base = positive(data.powerBaseHp, calc.lastPowerBase) or 0,
+      header = positive(data.powerHeaderHp, calc.lastPowerHeader) or 0,
+      process = positive(data.powerProcessHp, calc.lastPowerProcess) or 0,
+      processName = view.getProcessLabel(machineType),
+      chopper = positive(data.chopperPowerHp, calc.lastPowerChopper) or 0,
+      soil = positive(data.powerSoilHp, calc.lastPowerSoil) or 0,
+      available = enginePower(object, spec) or 0,
+    },
+    fuel = number(view.getSmoothedFuelLh(systemsWindow, object, fuel)) or 0,
+    roll = tilt(data.bodyRollDeg, calc.smoothedBodyRollDeg),
+    pitch = tilt(data.bodyPitchDeg, calc.smoothedBodyPitchDeg),
+    autoLevel = calc.hasSlopeCompensation == true or object.spec_slopeCompensation ~= nil,
+    headerWear = number(headerWear) or 0,
+    headerWearLoss = number(calc.cutterWearLoss) or 0,
+    machineWear = number(machineWear) or 0,
+    machineWearLoss = number(calc.combineWearLoss) or 0,
+  }
+
+  if modSettings().enableMoisture ~= false then
+    local weather = modManager().moistureSystem or {}
+    -- The tier is asked before this is called, so the window's own gate stays open.
+    local _, value, limit, driest, mode, soilState, name = view.getMoistureDisplay(spec, machineType, false, 4)
+    if value > MOISTURE_SHOWN_FROM then
+      result.condition = conditionOf(value, limit, driest, mode, soilState)
+      result.conditionName = name
+    end
+    result.forecast = view.formatForecastText(
+      view.getCachedForecast(systemsWindow, object, memory.currentCrop, machineType, data.isPickup, value, limit)
+    )
+    result.dew = number(data.strawWetnessRatio or weather.strawWetness, 100)
+    result.soil = number(data.soilMoisturePct)
+    result.frost = number(data.soilFrost or weather.soilFrost, 100)
+    result.dryness = number(data.drynessIndex or weather.drynessIndex, 100)
+    result.air = number(weather.lastTempC)
+  end
+  return result
+end
+
 ---@param object table
 ---@param spec table the mod's spec on it
 ---@param memory table
@@ -479,6 +695,7 @@ local function collectCalibration(object, spec, memory)
     end
   end
   collectAssists(spec, memory, context, result)
+  collectHarvestPage(object, spec, window, result)
 
   local saved = VDT.RealisticHarvesting.profilesFor(object, spec)
   if #saved > 0 then
@@ -500,6 +717,28 @@ local function collectCalibration(object, spec, memory)
     end
   end
   return result
+end
+
+---What this collects, or nil when it fails. A good deal of the mod's own code runs in the window's pages, so
+---an update that changes it costs the page and not the readouts. Said once.
+---@param collect function
+---@param object table
+---@param spec table
+---@param memory table
+---@return table|nil
+local function guarded(collect, object, spec, memory)
+  local ok, result = pcall(collect, object, spec, memory)
+  if ok then
+    return result
+  end
+  if not VDT.RealisticHarvesting.calibrationFailed then
+    VDT.RealisticHarvesting.calibrationFailed = true
+    local debugger = g_vdTelemetry ~= nil and g_vdTelemetry.debugger or nil
+    if debugger ~= nil then
+      debugger:warn("RealisticHarvesting: settings incomplete, the mod may have changed: %s", tostring(result))
+    end
+  end
+  return nil
 end
 
 -- Object stage: runs per vehicle/implement during the walk (see registry.lua). No-ops for anything
@@ -532,17 +771,9 @@ function VDT.RealisticHarvesting.contributeObject(object, model)
   local memory = VDT.RealisticHarvesting.memoryOf(object)
   if memory ~= nil then
     result.targetLoad = number(memory.currentSettings.targetEngineLoad, 0.01)
-    -- A good deal of the mod's own code runs in here, so an update that changes it costs the settings
-    -- screen and not the readouts.
-    local ok, calibration = pcall(collectCalibration, object, spec, memory)
-    if ok then
-      result.calibration = calibration
-    elseif not VDT.RealisticHarvesting.calibrationFailed then
-      VDT.RealisticHarvesting.calibrationFailed = true
-      local debugger = g_vdTelemetry ~= nil and g_vdTelemetry.debugger or nil
-      if debugger ~= nil then
-        debugger:warn("RealisticHarvesting: no calibration, the mod may have changed: %s", tostring(calibration))
-      end
+    result.calibration = guarded(collectCalibration, object, spec, memory)
+    if telemetry then
+      result.systems = guarded(collectSystems, object, spec, memory)
     end
   end
 

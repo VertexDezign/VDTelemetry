@@ -36,10 +36,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Grass
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
@@ -79,7 +77,6 @@ import kotlinx.coroutines.delay
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
 import net.vertexdezign.vdt.HarvesterAction
-import net.vertexdezign.vdt.HarvesterAssist
 import net.vertexdezign.vdt.app.components.ConfirmDialog
 import net.vertexdezign.vdt.app.components.Panel
 import net.vertexdezign.vdt.app.components.SearchField
@@ -95,7 +92,6 @@ import net.vertexdezign.vdt.model.HarvesterParameter
 import net.vertexdezign.vdt.model.HarvesterProfile
 import net.vertexdezign.vdt.model.HarvesterQuality
 import net.vertexdezign.vdt.model.HarvesterSection
-import net.vertexdezign.vdt.model.HarvesterStrategy
 import net.vertexdezign.vdt.model.RealisticHarvesting
 import net.vertexdezign.vdt.model.Vehicle
 import kotlin.math.abs
@@ -136,7 +132,7 @@ private const val CARDS_PER_ROW = 3
 private const val LOSS_BAR_MAX = 3.0
 
 /** The window's pages, named and ordered as the mod's own. */
-private enum class Page { HARVEST, SETTINGS, PROFILES }
+private enum class Page { HARVEST, SETTINGS, SYSTEMS, PROFILES }
 
 /** How a figure on the settings stands: the mod's window turns amber at [HIGH] and red at [BAD]. */
 internal enum class LossLevel { FINE, HIGH, BAD }
@@ -195,11 +191,11 @@ internal fun stepped(parameter: HarvesterParameter, value: Int, direction: Int):
   return next.coerceIn(0, PARAMETER_MAX)
 }
 
-/** The harvester on the rig and how a command names it — null for one that neither place nor selection reaches. */
-internal fun harvesterOn(vehicle: Vehicle): Pair<RealisticHarvesting, ControlTarget?>? {
+/** The harvester's rig and how a command names it — null for one that neither place nor selection reaches. */
+internal fun harvesterOn(vehicle: Vehicle): Pair<CombineRig, ControlTarget?>? {
   val nodes = layoutRig(vehicle)
   val rig = combineRigOf(if (nodes.isEmpty()) rigMachines(vehicle) else nodes.map { it.machine }) ?: return null
-  val harvesting = rig.harvest?.realisticHarvesting?.takeIf { it.calibration != null } ?: return null
+  if (rig.harvest?.realisticHarvesting?.calibration == null) return null
   val machine = rig.combine ?: return null
   val target =
     if (nodes.isEmpty()) {
@@ -207,7 +203,7 @@ internal fun harvesterOn(vehicle: Vehicle): Pair<RealisticHarvesting, ControlTar
     } else {
       nodes.firstOrNull { it.machine === machine }?.let(::controlTargetOf)
     }
-  return harvesting to target
+  return rig to target
 }
 
 /** [HarvesterSettings] as a tile of its own, finding its harvester on the rig. */
@@ -232,7 +228,7 @@ fun HarvesterSettingsPanel(vehicle: Vehicle?, modifier: Modifier = Modifier, onC
  */
 @Composable
 internal fun HarvesterSettingsDialog(
-  harvesting: RealisticHarvesting,
+  rig: CombineRig,
   target: ControlTarget?,
   onCommand: (ClientMessage) -> Unit,
   onDismiss: () -> Unit,
@@ -253,7 +249,7 @@ internal fun HarvesterSettingsDialog(
           .clickable(interactionSource = null, indication = null) {},
         headerActions = { ToolButton(Icons.Filled.Close, s.close, onClick = onDismiss) },
       ) {
-        HarvesterSettings(harvesting, target, onCommand, Modifier.fillMaxSize(), readouts = true)
+        HarvesterSettings(rig, target, onCommand, Modifier.fillMaxSize(), readouts = true)
       }
     }
   }
@@ -286,18 +282,18 @@ private fun Readouts(harvesting: RealisticHarvesting, withLoss: Boolean, modifie
  * The electronics tier decides here what it decides there, mostly by what is absent from the export: losses and
  * quality below tier 2, the advice below 3, strategy and assists below 4. Auto-tune is offered at tier 4.
  *
- * Its pages are that window's, less the systems page, whose figures are not exported. With the room for it, the
- * settings are laid out as they are there: the loss monitor on the left, a card per part beside
- * it. Below [WIDE_FROM] everything is one column. [readouts] adds the figures a change is judged by.
+ * Its pages are that window's. With the room for it, they are laid out as they are there; the settings with
+ * the loss monitor on the left and a card per part beside it. Below [WIDE_FROM] everything is one column. [readouts] adds the figures a change is judged by.
  */
 @Composable
 internal fun HarvesterSettings(
-  harvesting: RealisticHarvesting,
+  rig: CombineRig,
   target: ControlTarget?,
   onCommand: (ClientMessage) -> Unit,
   modifier: Modifier = Modifier,
   readouts: Boolean = false,
 ) {
+  val harvesting = rig.harvest?.realisticHarvesting ?: return
   val calibration = harvesting.calibration ?: return
   val s = LocalStrings.current.harvester
   var page by remember { mutableStateOf(Page.SETTINGS) }
@@ -314,14 +310,15 @@ internal fun HarvesterSettings(
             for ((of, label) in listOf(
               Page.HARVEST to s.harvest,
               Page.SETTINGS to s.settings,
+              Page.SYSTEMS to s.systems,
               Page.PROFILES to s.profiles,
             )) {
               ViewTab(label, active = page == of, onClick = { page = of })
             }
           }
         }
-        // The harvest page is these figures itself.
-        val figures = readouts && page != Page.HARVEST
+        // The other two are these figures themselves.
+        val figures = readouts && (page == Page.SETTINGS || page == Page.PROFILES)
         if (wide) {
           Row(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -338,7 +335,10 @@ internal fun HarvesterSettings(
         if (target == null) Hint(s.selectHarvester)
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
           when (page) {
-            Page.HARVEST -> HarvestPage(harvesting, calibration, wide, target, onCommand)
+            Page.HARVEST ->
+              HarvestPage(rig, harvesting, calibration, wide, target, onCommand, onChange = { page = Page.SETTINGS })
+
+            Page.SYSTEMS -> SystemsPage(harvesting, wide)
 
             Page.PROFILES ->
               Profiles(calibration, if (wide) 2 else 1, target, onCommand, onDelete = { deleting = it })
@@ -423,91 +423,17 @@ private fun WideSettings(
   val s = LocalStrings.current.harvester
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Column(Modifier.width(MONITOR_WIDTH), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Card(Modifier.fillMaxWidth()) {
+      HarvesterCard(Modifier.fillMaxWidth()) {
         CropPicker(calibration, target, onCommand, Modifier.fillMaxWidth())
         TuneActions(harvesting, calibration, target, onCommand, onReset)
       }
       calibration.losses?.let { LossMonitor(harvesting.loss, it) }
-      calibration.quality?.let { Card(Modifier.fillMaxWidth()) { Quality(it) } }
+      calibration.quality?.let { HarvesterCard(Modifier.fillMaxWidth()) { Quality(it) } }
       Advice(calibration)
     }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       PartCards(s.separation, calibration, HarvesterSection.SEPARATION, target, onCommand)
       PartCards(s.cleaning, calibration, HarvesterSection.CLEANING, target, onCommand)
-    }
-  }
-}
-
-/** How the harvest runs, and what the machine makes of it by itself. */
-@Composable
-private fun HarvestPage(
-  harvesting: RealisticHarvesting,
-  calibration: HarvesterCalibration,
-  wide: Boolean,
-  target: ControlTarget?,
-  onCommand: (ClientMessage) -> Unit,
-) {
-  val controls = @Composable { modifier: Modifier ->
-    harvesting.targetLoad?.let { load ->
-      Card(modifier) {
-        TargetLoad((load * 100).roundToInt(), target, onCommand)
-        Assists(calibration, target, onCommand)
-      }
-    }
-  }
-  if (wide) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      HarvestMonitor(harvesting, Modifier.weight(1f))
-      controls(Modifier.weight(1f))
-    }
-  } else {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      HarvestMonitor(harvesting, Modifier.fillMaxWidth())
-      controls(Modifier.fillMaxWidth())
-    }
-  }
-}
-
-/** The engine load against its target, and under it what comes of it. */
-@Composable
-private fun HarvestMonitor(harvesting: RealisticHarvesting, modifier: Modifier = Modifier) {
-  val s = LocalStrings.current.combine
-  val numbers = LocalStrings.current.numbers
-  Card(modifier) {
-    harvesting.load?.let { load ->
-      TotalLine(s.engine, "${(load * 100).roundToInt()}%")
-      val track = VdtColors.TrackGray
-      val fill = VdtColors.Green
-      val edge = VdtColors.TextDark
-      Canvas(Modifier.fillMaxWidth().height(TRACK_HEIGHT * 2)) {
-        val bar = TRACK_HEIGHT.toPx()
-        val top = (size.height - bar) / 2
-        val corner = CornerRadius(bar / 2)
-        drawRoundRect(track, Offset(0f, top), Size(size.width, bar), corner)
-        drawRoundRect(fill, Offset(0f, top), Size(size.width * load.coerceIn(0.0, 1.0).toFloat(), bar), corner)
-        harvesting.targetLoad?.let { target ->
-          val line = 2.dp.toPx()
-          val x = size.width * target.coerceIn(0.0, 1.0).toFloat()
-          drawRect(edge, Offset((x - line / 2).coerceAtMost(size.width - line), 0f), Size(line, size.height))
-        }
-      }
-    }
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(24.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-      itemVerticalAlignment = Alignment.Top,
-    ) {
-      harvesting.yield?.let { Figure(s.yield, "${numbers.fixed(it.toFloat(), 2)} t/ha", null) }
-      harvesting.throughput?.let { Figure(s.throughput, "${numbers.fixed(it.toFloat(), 2)} t/h", null) }
-      harvesting.loss?.let { Figure(s.loss, "${numbers.fixed(it, 1)}%", null) }
-      MoistureFigure(harvesting)
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      ClogChip(harvesting.clog)
-      harvesting.speedLimit?.let {
-        Chip(Icons.Filled.Speed, s.limit(numbers.fixed(it.toFloat(), 2)), VdtColors.DarkGray)
-      }
-      harvesting.weeds?.let { Chip(Icons.Filled.Grass, s.weeds(it.roundToInt()), VdtColors.DarkGray) }
     }
   }
 }
@@ -527,7 +453,7 @@ private fun MoistureFigure(harvesting: RealisticHarvesting) {
 @Composable
 private fun TotalLine(title: String, value: String?) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f)) { SectionTitle(title) }
+    Box(Modifier.weight(1f)) { HarvesterTitle(title) }
     value?.let {
       Text(it, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = VdtColors.TextDark)
     }
@@ -535,7 +461,7 @@ private fun TotalLine(title: String, value: String?) {
 }
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun HarvesterCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
   val shape = RoundedCornerShape(8.dp)
   Column(
     modifier
@@ -553,7 +479,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope
 private fun LossMonitor(total: Double?, losses: HarvesterLosses) {
   val s = LocalStrings.current.harvester
   val numbers = LocalStrings.current.numbers
-  Card(Modifier.fillMaxWidth()) {
+  HarvesterCard(Modifier.fillMaxWidth()) {
     TotalLine(LocalStrings.current.combine.loss, total?.let { "${numbers.fixed(it, 1)}%" })
     LossBar(s.separation, losses.separation, 2, LOSS_BAR_MAX, lossLevel(losses.separation))
     LossBar(s.cleaning, losses.cleaning, 2, LOSS_BAR_MAX, lossLevel(losses.cleaning))
@@ -591,7 +517,7 @@ private fun LossBar(name: String, percent: Double, decimals: Int, full: Double, 
 
 /** The crop the machine is set for, between the mod's two arrows. */
 @Composable
-private fun CropPicker(
+internal fun CropPicker(
   calibration: HarvesterCalibration,
   target: ControlTarget?,
   onCommand: (ClientMessage) -> Unit,
@@ -676,7 +602,7 @@ private fun Parts(
 ) {
   val parts = calibration.partsOf(section)
   if (parts.isEmpty()) return
-  SectionTitle(title, marks)
+  HarvesterTitle(title, marks)
   for (part in parts) Part(part, target, onCommand)
 }
 
@@ -692,17 +618,23 @@ private fun PartCards(
   val parts = calibration.partsOf(section)
   if (parts.isEmpty()) return
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SectionTitle(title)
+    HarvesterTitle(title)
     for (row in parts.chunked(CARDS_PER_ROW)) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (part in row) Card(Modifier.weight(1f)) { Part(part, target, onCommand, card = true) }
+        for (part in row) HarvesterCard(Modifier.weight(1f)) { Part(part, target, onCommand, card = true) }
       }
     }
   }
 }
 
+/** The way the crop goes through a combine, which is how the mod's window lists the parts; its export does not. */
+private val PART_ORDER = listOf("feeder", "rotor", "fan", "upperSieve", "lowerSieve")
+
+internal val HarvesterCalibration.partsInOrder: List<HarvesterParameter>
+  get() = parameters.sortedBy { PART_ORDER.indexOf(it.id) }
+
 private fun HarvesterCalibration.partsOf(section: HarvesterSection): List<HarvesterParameter> =
-  parameters.filter { (it.section ?: HarvesterSection.SEPARATION) == section }
+  partsInOrder.filter { (it.section ?: HarvesterSection.SEPARATION) == section }
 
 @Composable
 private fun Part(
@@ -729,7 +661,7 @@ private fun Part(
 }
 
 @Composable
-private fun TargetLoad(value: Int, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
+internal fun TargetLoad(value: Int, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
   val parameter = ClientMessage.SetHarvesterParameter.TARGET_ENGINE_LOAD
   SettingRow(
     name = LocalStrings.current.harvester.targetLoad,
@@ -747,7 +679,7 @@ private fun TargetLoad(value: Int, target: ControlTarget?, onCommand: (ClientMes
 }
 
 @Composable
-private fun SectionTitle(title: String, marks: @Composable () -> Unit = {}) {
+internal fun HarvesterTitle(title: String, marks: @Composable () -> Unit = {}) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(title.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = VdtColors.DarkGray, maxLines = 1)
     marks()
@@ -907,17 +839,23 @@ private fun SettingRow(
 
 /** Which way the mod's advisor would move the part: an arrow and the word. */
 @Composable
-private fun AdviceMark(advice: HarvesterAdvice) {
+internal fun AdviceMark(advice: HarvesterAdvice) {
   val s = LocalStrings.current.harvester
   val (icon, word) = when (advice) {
     HarvesterAdvice.RAISE -> Icons.Filled.ArrowUpward to s.raiseIt
     HarvesterAdvice.LOWER -> Icons.Filled.ArrowDownward to s.lowerIt
   }
-  Mark(icon, word, VdtColors.TextDark, bold = true)
+  HarvesterMark(icon, word, VdtColors.TextDark, bold = true)
 }
 
 @Composable
-private fun Mark(icon: ImageVector, text: String, ink: Color, modifier: Modifier = Modifier, bold: Boolean = false) {
+internal fun HarvesterMark(
+  icon: ImageVector,
+  text: String,
+  ink: Color,
+  modifier: Modifier = Modifier,
+  bold: Boolean = false,
+) {
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
     Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
     Text(
@@ -933,11 +871,11 @@ private fun Mark(icon: ImageVector, text: String, ink: Color, modifier: Modifier
 
 /** A figure with its verdict: a check while it is fine, a warning past it, and bold when it is bad. */
 @Composable
-private fun LevelMark(text: String, level: LossLevel) {
+internal fun LevelMark(text: String, level: LossLevel) {
   if (level == LossLevel.FINE) {
-    Mark(Icons.Filled.Check, text, VdtColors.AccentText)
+    HarvesterMark(Icons.Filled.Check, text, VdtColors.AccentText)
   } else {
-    Mark(Icons.Filled.Warning, text, VdtColors.TextDark, bold = level == LossLevel.BAD)
+    HarvesterMark(Icons.Filled.Warning, text, VdtColors.TextDark, bold = level == LossLevel.BAD)
   }
 }
 
@@ -946,9 +884,9 @@ private fun LevelMark(text: String, level: LossLevel) {
 private fun Advice(calibration: HarvesterCalibration) {
   val text = calibration.advice ?: return
   if (calibration.parameters.all { it.advice == null }) {
-    Mark(Icons.Filled.Check, text, VdtColors.AccentText)
+    HarvesterMark(Icons.Filled.Check, text, VdtColors.AccentText)
   } else {
-    Mark(Icons.Filled.Build, text, VdtColors.TextDark, bold = true)
+    HarvesterMark(Icons.Filled.Build, text, VdtColors.TextDark, bold = true)
   }
 }
 
@@ -957,7 +895,7 @@ private fun Quality(quality: HarvesterQuality) {
   val s = LocalStrings.current.harvester
   val numbers = LocalStrings.current.numbers
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionTitle(s.quality)
+    HarvesterTitle(s.quality)
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -973,43 +911,21 @@ private fun Quality(quality: HarvesterQuality) {
       )) {
         Text("$name ${numbers.fixed(percent, 1)}%", fontSize = 12.sp, color = VdtColors.TextDark)
       }
-      if (quality.damp) Mark(Icons.Filled.Warning, s.dampCrop, VdtColors.TextDark, bold = true)
-    }
-  }
-}
-
-/** What the top electronics package does by itself; nothing below it. */
-@Composable
-private fun Assists(calibration: HarvesterCalibration, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
-  val current = calibration.strategy ?: return
-  val s = LocalStrings.current.harvester
-  val set = { assist: HarvesterAssist, on: Boolean ->
-    target?.let { onCommand(ClientMessage.SetHarvesterAssist(it, assist, on)) }
-  }
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      for (strategy in HarvesterStrategy.entries) {
-        Choice(s.strategy(strategy), strategy == current, target != null, Role.RadioButton) {
-          target?.let { onCommand(ClientMessage.SetHarvesterStrategy(it, strategy)) }
-        }
-      }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      calibration.autoTrim?.let { on ->
-        Choice(s.autoTrim(on, calibration.trimming == true), on, target != null, Role.Switch) {
-          val _ = set(HarvesterAssist.AUTO_TRIM, !on)
-        }
-      }
-      calibration.antiSlug?.let { on ->
-        Choice(s.antiSlug(on), on, target != null, Role.Switch) { val _ = set(HarvesterAssist.ANTI_SLUG, !on) }
-      }
+      if (quality.damp) HarvesterMark(Icons.Filled.Warning, s.dampCrop, VdtColors.TextDark, bold = true)
     }
   }
 }
 
 /** One of several, or a thing that is on: filled and checked when it is. */
 @Composable
-private fun Choice(label: String, selected: Boolean, enabled: Boolean, role: Role, onClick: () -> Unit) {
+internal fun Choice(
+  label: String,
+  selected: Boolean,
+  enabled: Boolean,
+  role: Role,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val shape = RoundedCornerShape(6.dp)
   val ink = when {
     selected -> VdtColors.OnFill
@@ -1017,17 +933,25 @@ private fun Choice(label: String, selected: Boolean, enabled: Boolean, role: Rol
     else -> VdtColors.TextDisabled
   }
   Row(
-    Modifier
+    modifier
       .clip(shape)
       .background(if (selected) VdtColors.Green else VdtColors.Surface)
       .border(1.dp, VdtColors.PanelBorder, shape)
       .selectable(selected = selected, enabled = enabled, role = role, onClick = onClick)
-      .padding(horizontal = 12.dp, vertical = 9.dp),
+      .padding(horizontal = 8.dp, vertical = 7.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
   ) {
     if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = ink, modifier = Modifier.size(12.dp))
-    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 1)
+    Text(
+      label,
+      fontSize = 12.sp,
+      lineHeight = 16.sp,
+      fontWeight = FontWeight.Bold,
+      color = ink,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
@@ -1070,7 +994,7 @@ private fun Profiles(
       }
     }
     if (factory.isNotEmpty()) {
-      SectionTitle(s.factoryProfiles)
+      HarvesterTitle(s.factoryProfiles)
       ProfileGrid(factory.sortedByDescending { it.crop == calibration.crop }, columns) { profile ->
         ProfileRow(profile, target, onCommand)
       }
@@ -1087,7 +1011,7 @@ private fun ProfileGrid(
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     for (row in profiles.chunked(columns)) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (profile in row) Card(Modifier.weight(1f)) { content(profile) }
+        for (profile in row) HarvesterCard(Modifier.weight(1f)) { content(profile) }
         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
       }
     }
@@ -1109,7 +1033,7 @@ private fun ProfileRow(
         Text(it, fontSize = 10.sp, color = VdtColors.DarkGray, maxLines = 1)
       }
     }
-    if (profile.active) Mark(Icons.Filled.Check, s.active, VdtColors.AccentText, bold = true)
+    if (profile.active) HarvesterMark(Icons.Filled.Check, s.active, VdtColors.AccentText, bold = true)
     Action(null, s.load, target != null && !profile.active, onClick = {
       target?.let { onCommand(ClientMessage.LoadHarvesterProfile(it, profile.id)) }
     })

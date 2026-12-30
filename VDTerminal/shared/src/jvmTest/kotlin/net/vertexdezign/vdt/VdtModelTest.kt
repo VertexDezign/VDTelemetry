@@ -3,6 +3,7 @@ package net.vertexdezign.vdt
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.model.ClogCause
 import net.vertexdezign.vdt.model.ClogState
+import net.vertexdezign.vdt.model.CropCondition
 import net.vertexdezign.vdt.model.DischargeReason
 import net.vertexdezign.vdt.model.DischargeState
 import net.vertexdezign.vdt.model.DriveDirection
@@ -10,7 +11,9 @@ import net.vertexdezign.vdt.model.FillDisplayType
 import net.vertexdezign.vdt.model.FoldableState
 import net.vertexdezign.vdt.model.HarvesterAdvice
 import net.vertexdezign.vdt.model.HarvesterClog
+import net.vertexdezign.vdt.model.HarvesterClogging
 import net.vertexdezign.vdt.model.HarvesterLosses
+import net.vertexdezign.vdt.model.HarvesterPower
 import net.vertexdezign.vdt.model.HarvesterProfile
 import net.vertexdezign.vdt.model.HarvesterQuality
 import net.vertexdezign.vdt.model.HarvesterSection
@@ -951,7 +954,7 @@ class VdtModelTest {
 
   @Test
   fun decodesTheHarvesterCalibration() {
-    // Mod version 41. Inline until there is a capture of version 1.6.6.0 of Realistic Harvesting.
+    // Mod version 41. Inline for what the capture of version 1.6.6.0 of Realistic Harvesting does not show.
     val text =
       """{"version":"41","vehicle":{"harvest":{"realisticHarvesting":{"tier":4,"moistureMin":10.5,"calibration":{""" +
         """"machine":4711,"crop":"Weizen","advice":"Gebläse erhöhen",""" +
@@ -962,7 +965,13 @@ class VdtModelTest {
         """"parameters":[{"id":"rotor","name":"Rotordrehzahl","section":"SEPARATION","value":60,"min":200,""" +
         """"max":1100,"step":10,"unit":"RPM","base":56},{"id":"fan","section":"CLEANING","advice":"RAISE"}],""" +
         """"profiles":[{"id":"1234_277","name":"Trocken","crop":"Weizen","active":true},""" +
-        """{"id":"FACTORY_OAT","name":"Hafer","crop":"Hafer","active":false,"factory":true}]}}}}}"""
+        """{"id":"FACTORY_OAT","name":"Hafer","crop":"Hafer","active":false,"factory":true}],""" +
+        """"field":2,"width":10.8,"engine":507,"maxSpeed":10,"area":0.24,""" +
+        """"clogging":{"level":24,"canReverse":true,"relief":10}},""" +
+        """"systems":{"condition":"DAMP","conditionName":"FEUCHT","forecast":"Optimal um ~13:42 (1.5 h)","dew":8,""" +
+        """"soil":18,"frost":0,"dryness":0,"air":15,"power":{"base":41,"header":55,"process":284,""" +
+        """"processName":"Dreschen","chopper":67,"soil":0,"available":507},"fuel":25.2,"roll":0.1,"pitch":0.2,""" +
+        """"autoLevel":true,"headerWear":30,"headerWearLoss":0.5,"machineWear":3,"machineWearLoss":0}}}}}"""
     val data = VdtParser.parseJson(text)
     assertJsonRoundTrips(data)
     val harvesting = assertNotNull(data.vehicle?.harvest?.realisticHarvesting)
@@ -991,6 +1000,13 @@ class VdtModelTest {
       ),
       calibration.profiles,
     )
+    assertEquals(2, calibration.field)
+    assertEquals(HarvesterClogging(24.0, canReverse = true, relief = 10.0), calibration.clogging)
+    val systems = assertNotNull(harvesting.systems)
+    assertEquals(CropCondition.DAMP, systems.condition)
+    assertEquals(15.0, systems.air)
+    assertEquals(HarvesterPower(41.0, 55.0, 284.0, "Dreschen", 67.0, 0.0, 507.0), systems.power)
+    assertEquals(30.0, systems.headerWear)
   }
 
   @Test
@@ -1050,23 +1066,35 @@ class VdtModelTest {
 
   @Test
   fun decodesTheRealisticHarvesting166Capture() {
-    // A Lexion mid-pass in damp wheat with version 1.6.6.0 of the mod, tier 4 and tuned for quality.
+    // A Lexion mid-pass in damp wheat with version 1.6.6.0 of the mod, tier 4.
     val data = model("realisticHarvesting/combine_tier4_1.6.6.0.json")
     assertJsonRoundTrips(data)
     val harvesting = assertNotNull(data.vehicle?.harvest?.realisticHarvesting)
     assertEquals(10.5, harvesting.moistureMin)
     assertEquals(14.5, harvesting.moistureLimit)
     val calibration = assertNotNull(harvesting.calibration)
-    assertEquals(HarvesterLosses(separation = 0.2, cleaning = 0.25, tailings = 23.17), calibration.losses)
-    assertEquals(HarvesterQuality(2, 1.14, "Besatz", 0.72, "Bruch", damp = true, priceChange = 0), calibration.quality)
-    assertEquals(HarvesterStrategy.QUALITY, calibration.strategy)
-    assertEquals(listOf(true, false, true), listOf(calibration.autoTrim, calibration.trimming, calibration.antiSlug))
+    assertEquals(HarvesterLosses(separation = 0.3, cleaning = 0.19, tailings = 15.22), calibration.losses)
+    assertEquals(HarvesterQuality(2, 1.12, "Besatz", 0.7, "Bruch", damp = true, priceChange = 0), calibration.quality)
+    assertEquals(HarvesterStrategy.BALANCED, calibration.strategy)
+    assertEquals(listOf(false, null, false), listOf(calibration.autoTrim, calibration.trimming, calibration.antiSlug))
     // Away from the factory setting, and the advisor has nothing against it.
     assertEquals(listOf(68.0, 65.0, 49.0, 32.0, 23.0), calibration.parameters.map { it.base })
     assertTrue(calibration.parameters.all { it.advice == null })
     val (factory, own) = calibration.profiles.partition { it.factory }
     assertEquals(3, own.size)
     assertEquals(HarvesterProfile("FACTORY_WHEAT", "Weizen", "Weizen", factory = true), factory.last())
+
+    assertEquals(listOf(10.8, 507.0, 10.0, 0.26), calibration.run { listOf(width, engine, maxSpeed, area) })
+    assertEquals(2, calibration.field)
+    assertEquals(HarvesterClogging(), calibration.clogging)
+    val systems = assertNotNull(harvesting.systems)
+    assertEquals(CropCondition.DAMP, systems.condition)
+    assertEquals("FEUCHT", systems.conditionName)
+    val power = systems.power
+    assertEquals(HarvesterPower(40.56, 54.66, 284.99, "Dreschen", 67.4, 0.0, 507.0), power)
+    // The takers add up to the engine load the readouts have.
+    val taken = power.run { base + header + process + chopper + soil }
+    assertEquals(assertNotNull(harvesting.load), taken / power.available, 0.01)
   }
 
   @Test

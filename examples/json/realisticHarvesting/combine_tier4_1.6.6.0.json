@@ -13,12 +13,12 @@
         "processing": false,
         "unit": "m",
         "shape": [
-          0.33572,
-          0.51527,
-          0.33556,
-          0.51573,
-          0.33556,
-          0.51521
+          0.36107,
+          0.52079,
+          0.36095,
+          0.52126,
+          0.3609,
+          0.52074
         ],
         "width": 1
       },
@@ -29,12 +29,12 @@
         "processing": true,
         "unit": "m",
         "shape": [
-          0.33427,
-          0.51502,
-          0.33177,
-          0.51771,
-          0.33401,
-          0.51135
+          0.35959,
+          0.52067,
+          0.35736,
+          0.52359,
+          0.35898,
+          0.51705
         ],
         "width": 13.8
       }
@@ -44,20 +44,20 @@
         {
           "type": "WHEAT",
           "title": "Weizen",
-          "fillLevelPercentage": 23,
-          "value": 3153.454,
+          "fillLevelPercentage": 30,
+          "value": 4109.217,
           "capacity": 13500,
           "unit": "l"
         }
       ]
     },
     "odometer": {
-      "value": 0.2,
+      "value": 0.3,
       "unit": "km"
     },
     "selection": {
       "selectable": true,
-      "selected": true
+      "selected": false
     },
     "implement": [
       {
@@ -74,12 +74,12 @@
             "processing": true,
             "unit": "m",
             "shape": [
-              0.3412,
-              0.51466,
-              0.33944,
-              0.51963,
-              0.34083,
-              0.51453
+              0.36646,
+              0.51966,
+              0.36519,
+              0.52477,
+              0.36608,
+              0.51956
             ],
             "width": 10.8
           }
@@ -109,12 +109,12 @@
         "jointDescIndex": 1,
         "selection": {
           "selectable": true,
-          "selected": false
+          "selected": true
         },
         "wearable": {
           "wear": 0,
           "damage": 0,
-          "dirt": 5,
+          "dirt": 6,
           "unit": "%"
         },
         "schema": {
@@ -127,9 +127,9 @@
       }
     ],
     "speed": {
-      "value": 6,
+      "value": 6.26,
       "direction": "FORWARD",
-      "limit": 6.1,
+      "limit": 6.4,
       "unit": "km/h"
     },
     "discharge": {
@@ -144,11 +144,11 @@
     "wearable": {
       "wear": 2,
       "damage": 0,
-      "dirt": 5,
+      "dirt": 6,
       "unit": "%"
     },
     "harvest": {
-      "hectares": 0.2,
+      "hectares": 0.26,
       "canToggleSwath": true,
       "chopperAvailable": true,
       "swathActive": false,
@@ -157,15 +157,28 @@
       "realisticHarvesting": {
         "targetLoad": 0.9,
         "moistureLimit": 14.5,
-        "loss": 0.36,
+        "loss": 0.41,
+        "weeds": 0,
         "calibration": {
+          "strategy": "BALANCED",
+          "engine": 507,
+          "crop": "Weizen",
+          "autoTrim": false,
+          "quality": {
+            "damp": true,
+            "impurityName": "Besatz",
+            "impurity": 1.12,
+            "damageName": "Bruch",
+            "priceChange": 0,
+            "grade": 2,
+            "damage": 0.7
+          },
           "advice": "Einstellungen für dieses Feld ausgewogen",
           "canSave": true,
-          "machine": 286,
           "losses": {
-            "cleaning": 0.25,
-            "tailings": 23.17,
-            "separation": 0.2
+            "cleaning": 0.19,
+            "tailings": 15.22,
+            "separation": 0.3
           },
           "parameters": [
             {
@@ -175,7 +188,7 @@
               "min": 300,
               "name": "Gebläsedrehzahl",
               "section": "CLEANING",
-              "value": 79,
+              "value": 76,
               "base": 68,
               "max": 1200
             },
@@ -186,7 +199,7 @@
               "min": 200,
               "name": "Rotordrehzahl",
               "section": "SEPARATION",
-              "value": 67,
+              "value": 68,
               "base": 65,
               "max": 1100
             },
@@ -197,7 +210,7 @@
               "min": 0,
               "name": "Obersieb",
               "section": "CLEANING",
-              "value": 48,
+              "value": 51,
               "base": 49,
               "max": 30
             },
@@ -208,7 +221,7 @@
               "min": 0,
               "name": "Untersieb",
               "section": "CLEANING",
-              "value": 27,
+              "value": 31,
               "base": 32,
               "max": 25
             },
@@ -219,13 +232,11 @@
               "min": 0,
               "name": "Dreschkorbabstand",
               "section": "SEPARATION",
-              "value": 21,
+              "value": 19,
               "base": 23,
               "max": 50
             }
           ],
-          "crop": "Weizen",
-          "autoTrim": true,
           "profiles": [
             {
               "crop": "Winterwheat",
@@ -309,34 +320,58 @@
               "factory": true
             }
           ],
-          "antiSlug": true,
-          "trimming": false,
-          "strategy": "QUALITY",
-          "quality": {
-            "damp": true,
-            "impurityName": "Besatz",
-            "impurity": 1.14,
-            "damageName": "Bruch",
-            "priceChange": 0,
-            "grade": 2,
-            "damage": 0.72
-          }
+          "clogging": {
+            "level": 0,
+            "canReverse": false
+          },
+          "maxSpeed": 10,
+          "width": 10.8,
+          "machine": 286,
+          "area": 0.26,
+          "antiSlug": false,
+          "field": 2
         },
-        "weeds": 0,
+        "systems": {
+          "autoLevel": true,
+          "fuel": 214.78,
+          "machineWear": 0.28,
+          "forecast": "Optimal um ~14:03 (1.8 h)",
+          "condition": "DAMP",
+          "frost": 0,
+          "roll": 0.06,
+          "air": 15.3,
+          "power": {
+            "chopper": 67.4,
+            "header": 54.66,
+            "process": 284.99,
+            "soil": 0,
+            "available": 507,
+            "base": 40.56,
+            "processName": "Dreschen"
+          },
+          "soil": 28.32,
+          "machineWearLoss": 0,
+          "dew": 7.9,
+          "headerWear": 0.16,
+          "headerWearLoss": 0,
+          "pitch": 0.2,
+          "conditionName": "FEUCHT",
+          "dryness": 0
+        },
         "moistureMin": 10.5,
         "highMoisture": true,
         "moistureMode": "GRAIN",
-        "yield": 12.12,
-        "speedLimit": 6.09,
-        "moisture": 15.26,
-        "throughput": 84.07,
-        "load": 0.86,
-        "tier": 4
+        "yield": 12.09,
+        "tier": 4,
+        "moisture": 15.61,
+        "throughput": 86.87,
+        "load": 0.89,
+        "speedLimit": 6.4
       },
       "title": "Weizen",
       "rainWarning": false,
       "bufferCombine": false,
-      "hectaresSession": 0.03,
+      "hectaresSession": 0.09,
       "filling": true,
       "rainBlocked": false
     },
@@ -358,7 +393,7 @@
     },
     "type": "combineDrivable",
     "operatingTime": {
-      "value": "0.26",
+      "value": "0.21",
       "unit": "h"
     },
     "ai": {
@@ -384,8 +419,8 @@
           "type": "diesel",
           "title": "Diesel",
           "fillLevelPercentage": 99,
-          "value": 943,
-          "usage": 223.96,
+          "value": 942,
+          "usage": 203.79,
           "capacity": 950,
           "unit": "l"
         }
@@ -400,20 +435,20 @@
         "min": 0
       },
       "load": {
-        "value": 69.46,
+        "value": 62.08,
         "min": 0,
         "max": 100,
         "unit": "%"
       },
       "temperatur": {
-        "value": 87,
+        "value": 93,
         "min": 20,
         "max": 120,
         "unit": "°C"
       }
     },
     "mass": {
-      "value": 26.009,
+      "value": 26.754,
       "empty": 17
     },
     "pipe": {
@@ -429,7 +464,7 @@
     },
     "gps": {
       "enabled": false,
-      "heading": 109,
+      "heading": 103,
       "linesVisible": false,
       "active": false,
       "headingUnit": "°"
@@ -463,14 +498,14 @@
   },
   "version": "41",
   "environment": {
-    "time": "12:21",
+    "time": "12:18",
     "pda": {
       "filename": "S:/steamapps/common/Farming Simulator 25/data/maps/mapAS/textures/ui/overview.png",
       "player": {
-        "heading": 109,
-        "posX": 0.3378092944622,
+        "heading": 103,
+        "posX": 0.36323720216751,
         "farmId": 1,
-        "posZ": 0.51626350171864,
+        "posZ": 0.52157571539283,
         "headingUnit": "°"
       }
     },

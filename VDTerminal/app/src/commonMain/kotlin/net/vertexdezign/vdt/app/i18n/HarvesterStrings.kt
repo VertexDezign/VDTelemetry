@@ -50,4 +50,42 @@ interface HarvesterStrings {
   val deleteTitle: String
   fun deleteMessage(profile: String): String
   val deleteConfirm: String
+
+  /** The harvest page. */
+  val systems: String
+  val currentSettings: String
+  val change: String
+  val speedOfMax: String
+  val clogging: String
+  val reverseFeeder: String
+  val stopReversing: String
+  fun field(number: Int): String
+
+  /** Horsepower, a figure or two of them. */
+  fun horsepower(value: String): String
+  fun tank(percent: Int): String
+
+  /** Percent Anti-Slug takes off the speed. */
+  fun slowedBy(percent: Int): String
+
+  /** The systems page. */
+  val weather: String
+  val moistureScale: String
+  val dew: String
+  val soil: String
+  val frost: String
+  val air: String
+  val dryness: String
+  val forecast: String
+  val powerBalance: String
+  val basePower: String
+  val headerPower: String
+  val chopperPower: String
+  val fuelUse: String
+  val slopeAndWear: String
+  val rollPitch: String
+  val weeds: String
+  val headerWear: String
+  val machineWear: String
+  val needsTelemetry: String
 }

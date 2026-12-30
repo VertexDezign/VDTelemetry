@@ -62,25 +62,60 @@ local function harvester(tier, over)
       data = {
         load = 80,
         moistureLimit = 14.5,
+        moistureMinDry = 10.5,
         tailingsRatio = 15,
         hasQualitySupport = true,
         grainGrade = 2,
         impurityPct = 1.3,
         crackedPct = 0.8,
+        moisture = 15.5,
+        clogLevel = 24,
+        clogState = 1,
+        effectiveHp = 507,
+        powerBaseHp = 41,
+        powerHeaderHp = 55,
+        powerProcessHp = 284,
+        chopperPowerHp = 0,
+        powerSoilHp = 0,
+        bodyRollDeg = 0.1,
+        bodyPitchDeg = 0,
+        strawWetnessRatio = 0.08,
+        soilMoisturePct = 18,
+        soilFrost = 0,
+        drynessIndex = 0,
+      },
+      trip = { fieldId = 2, harvestedAreaHa = 0.24 },
+      loadCalculator = {
+        vanillaWorkingSpeed = 10,
+        lastPowerChopper = 67,
+        smoothedBodyPitchDeg = 0.2,
+        getAntiSlugRelief = function()
+          return true, 0.1, 0.9, 10
+        end,
+        calculateWearLoss = function(self)
+          self.cutterWearLoss, self.combineWearLoss = 0.5, 0
+        end,
       },
     },
   }
 end
 
-local function calibration(object)
+local function collect(object)
   local model = { harvest = {} }
   VDT.RealisticHarvesting.contributeObject(object, model)
-  return model.harvest.realisticHarvesting.calibration
+  return model.harvest.realisticHarvesting
 end
+
+local function calibration(object)
+  return collect(object).calibration
+end
+
+local standing
 
 describe("Harvester settings", function()
   before_each(function()
     calls = {}
+    standing = true
     profiles = {
       { id = "7", name = "Dry wheat", cropName = "WHEAT", settings = { rotor = 60, fan = 41 } },
       { id = "8", name = "Wet wheat", cropName = "WHEAT", settings = { rotor = 80, fan = 41 } },
@@ -148,10 +183,44 @@ describe("Harvester settings", function()
           memory.instantImpurityPct, memory.instantCrackedPct, memory.instantGrainGrade = 5, 1, 3
           return false, 100, 0, 1, 0, 2, "C", {}, 1, 1
         end,
+        getMachineWearAndFuel = function()
+          return 3, 30, 26
+        end,
+        getSmoothedFuelLh = function(_, _, raw)
+          return raw - 0.8
+        end,
+        getProcessLabel = function()
+          return "Dreschen"
+        end,
+        getMoistureDisplay = function(spec)
+          return true, spec.data.moisture, 14.5, 10.5, "grain", "optimal", "FEUCHT"
+        end,
+        getCachedForecast = function(window)
+          return { window = window }
+        end,
+        formatForecastText = function(forecast)
+          return forecast.window.activeVehicle ~= nil and "Optimal um ~13:42 (1.5 h)" or "?"
+        end,
+      },
+      RH_ClogActionEvent = {
+        ACTION_SET_REVERSING = 3,
+        new = function(object, action, on)
+          return {
+            run = function(_, connection)
+              assert(connection == nil and object ~= nil)
+              calls[#calls + 1] = { "run", action, on }
+            end,
+            name = "clog",
+            on = on,
+          }
+        end,
       },
       RH_Combine = {
         hasBunkerCrop = function()
           return true
+        end,
+        canReverseFeederMotion = function()
+          return standing
         end,
       },
       RH_CombineMemory = {
@@ -175,6 +244,9 @@ describe("Harvester settings", function()
         end,
       },
       RH_CombineTerminalController = {
+        getCutterWorkingWidth = function()
+          return 10.8
+        end,
         getHarvestContext = function(self)
           assert(self.activeVehicle ~= nil)
           return {}
@@ -192,6 +264,8 @@ describe("Harvester settings", function()
     rawset(_G, MOD, nil)
     rawset(_G, "NetworkUtil", nil)
     rawset(_G, "g_vdTelemetry", nil)
+    rawset(_G, "g_server", nil)
+    rawset(_G, "g_client", nil)
     VDT.RealisticHarvesting.modName = nil
   end)
 
@@ -288,6 +362,75 @@ describe("Harvester settings", function()
       assert.is_nil(result.profiles[1].factory)
     end)
 
+    it("has what the window's harvest page shows on every tier", function()
+      local result = calibration(harvester(1))
+      assert.are.same(
+        { 2, 0.24, 10.8, 507, 10 },
+        { result.field, result.area, result.width, result.engine, result.maxSpeed }
+      )
+      assert.are.same({ level = 24, canReverse = true, relief = 10 }, result.clogging)
+      standing = false
+      assert.is_false(calibration(harvester(1)).clogging.canReverse)
+      _G[MOD].g_realisticHarvestManager.settings.cloggingMode = 1
+      assert.is_nil(calibration(harvester(1)).clogging)
+    end)
+
+    it("cannot reverse a clean feeder, or a jam that has to be cleared on foot", function()
+      local object = harvester(1)
+      object.spec_rh_Combine.data.clogLevel = 0.4
+      assert.is_false(calibration(object).clogging.canReverse)
+      object.spec_rh_Combine.data.clogLevel, object.spec_rh_Combine.data.clogState = 100, 3
+      assert.is_true(calibration(object).clogging.canReverse)
+      _G[MOD].g_realisticHarvestManager.settings.cloggingMode = 3
+      assert.is_false(calibration(object).clogging.canReverse)
+    end)
+
+    it("has the systems page from tier 3", function()
+      assert.is_nil(collect(harvester(2)).systems)
+      local result = collect(harvester(3)).systems
+      -- The chopper and the pitch are not in the live values, and come from the calculator.
+      assert.are.same({
+        base = 41,
+        header = 55,
+        process = 284,
+        processName = "Dreschen",
+        chopper = 67,
+        soil = 0,
+        available = 507,
+      }, result.power)
+      assert.are.same({ 25.2, 0.1, 0.2 }, { result.fuel, result.roll, result.pitch })
+      assert.are.same(
+        { 30, 0.5, 3, 0 },
+        { result.headerWear, result.headerWearLoss, result.machineWear, result.machineWearLoss }
+      )
+      assert.are.same({ "DAMP", "FEUCHT" }, { result.condition, result.conditionName })
+      assert.are.equal("Optimal um ~13:42 (1.5 h)", result.forecast)
+      assert.are.same({ 8, 18, 0, 0 }, { result.dew, result.soil, result.frost, result.dryness })
+      assert.is_false(result.autoLevel)
+    end)
+
+    it("judges the moisture on the window's thresholds", function()
+      local function condition(moisture)
+        local object = harvester(3)
+        object.spec_rh_Combine.data.moisture = moisture
+        return collect(object).systems.condition
+      end
+      assert.are.same(
+        { "DRY", "OPTIMAL", "DAMP", "WET" },
+        { condition(10), condition(14.5), condition(18.5), condition(18.6) }
+      )
+      assert.is_nil(condition(0))
+    end)
+
+    it("keeps the power and loses the weather where the server switches moisture off", function()
+      _G[MOD].g_realisticHarvestManager.settings.enableMoisture = false
+      local result = collect(harvester(3)).systems
+      assert.is_nil(result.condition)
+      assert.is_nil(result.forecast)
+      assert.is_nil(result.dew)
+      assert.are.equal(41, result.power.base)
+    end)
+
     it("still has the parts of a machine that has not met a crop", function()
       local object = harvester(4)
       object.spec_rh_Combine.combineMemory.currentCrop = nil
@@ -374,6 +517,32 @@ describe("Harvester settings", function()
         { "requestSetPlayerAutoTrim", true },
         { "requestSetAntiSlug", false },
       }, calls)
+    end)
+
+    it("reverses the feeder where the window's button would, and always stops it", function()
+      rawset(_G, "g_server", {})
+      control.setReversing(harvester(1), "vehicle", true, debugger)
+      standing = false
+      control.setReversing(harvester(1), "vehicle", true, debugger)
+      control.setReversing(harvester(1), "vehicle", false, debugger)
+      assert.are.same({ { "run", 3, true }, { "run", 3, false } }, calls)
+    end)
+
+    it("asks the server to reverse from a client", function()
+      local sent = {}
+      rawset(_G, "g_client", {
+        getServerConnection = function()
+          return {
+            sendEvent = function(_, event)
+              sent[#sent + 1] = event
+            end,
+          }
+        end,
+      })
+      control.setReversing(harvester(1), "vehicle", true, debugger)
+      assert.are.same({}, calls)
+      assert.are.equal(1, #sent)
+      assert.is_true(sent[1].on)
     end)
 
     it("steps the crop through the window's own list", function()
