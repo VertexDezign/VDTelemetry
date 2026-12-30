@@ -2,7 +2,7 @@
 -- for how a session settles on it rather than on Combine XP.
 --
 -- Run with `busted` from the vdTelemetry/ directory. The objects are shaped like the mod's own spec
--- table (1.6.5.5): the integration is a read of it, so what is worth testing is what is NOT a copy --
+-- table (1.6.6.0): the integration is a read of it, so what is worth testing is what is NOT a copy --
 -- the electronics tiers, the server settings, the units and the "nothing to say" values.
 
 if ValueMapper == nil then
@@ -35,7 +35,7 @@ local function harvester(data, spec)
     live[k] = v
   end
   local result = {
-    isRhmCombine = true,
+    isRhCombine = true,
     packageLevel = 4,
     machineType = "grain",
     combineMemory = { currentSettings = { targetEngineLoad = 90 } },
@@ -44,7 +44,7 @@ local function harvester(data, spec)
   for k, v in pairs(spec or {}) do
     result[k] = v
   end
-  return { spec_rhm_Combine = result }
+  return { spec_rh_Combine = result }
 end
 
 local function collect(object)
@@ -108,7 +108,7 @@ describe("RealisticHarvesting", function()
 
     it("does nothing without the mod, without a harvest aspect, or where the mod stands down", function()
       assert.is_nil(collect({}))
-      assert.is_nil(collect(harvester(nil, { isRhmCombine = false })))
+      assert.is_nil(collect(harvester(nil, { isRhCombine = false })))
       local model = {}
       VDT.RealisticHarvesting.contributeObject(harvester(), model)
       assert.are.same({}, model)
@@ -129,18 +129,48 @@ describe("RealisticHarvesting", function()
   end)
 
   describe("the electronics tier", function()
-    it("withholds the grain loss below tier 2, and nothing else the HUD shows", function()
+    it("withholds the grain loss below tier 2", function()
       local result = collect(harvester(nil, { packageLevel = 1 }))
       assert.is_nil(result.loss)
       assert.are.equal(1, result.tier)
       assert.are.equal(0.85, result.load)
-      assert.are.equal(13.1, result.moisture)
       assert.are.equal(1.26, collect(harvester(nil, { packageLevel = 2 })).loss)
+    end)
+
+    it("withholds moisture, weeds, yield and throughput below tier 3", function()
+      local result = collect(harvester(nil, { packageLevel = 2 }))
+      for _, field in ipairs({
+        "moisture",
+        "moistureLimit",
+        "moistureMode",
+        "highMoisture",
+        "weeds",
+        "yield",
+        "throughput",
+      }) do
+        assert.is_nil(result[field], field)
+      end
+      assert.are.equal(6.4, result.speedLimit)
+      result = collect(harvester(nil, { packageLevel = 3 }))
+      assert.are.equal(13.1, result.moisture)
+      assert.are.equal(12, result.weeds)
+      assert.are.equal(8.2, result.yield)
+      assert.are.equal(43.8, result.throughput)
+    end)
+
+    it("withholds nothing where the server shows every readout, and still names the package", function()
+      settings({ tierProgressionMode = 2 })
+      local result = collect(harvester({ clogLevel = 40, clogState = 1 }, { packageLevel = 1 }))
+      assert.are.equal(1, result.tier)
+      assert.are.equal(1.26, result.loss)
+      assert.are.equal(13.1, result.moisture)
+      assert.are.equal("BUILDING", result.clog.state)
+      assert.is_nil(collect(harvester(nil, { packageLevel = 1, machineType = "forage" })).loss)
     end)
 
     it("reads a machine without a package as tier 1", function()
       local object = harvester()
-      object.spec_rhm_Combine.packageLevel = nil
+      object.spec_rh_Combine.packageLevel = nil
       assert.is_nil(collect(object).loss)
     end)
 
@@ -169,6 +199,17 @@ describe("RealisticHarvesting", function()
         clog({ clogState = 0, clogLevel = 20, isClogReversing = true })
       )
     end)
+  end)
+
+  -- Before 1.6.6.0 the names were others, and the HUD showed all but the loss and the clog on every tier.
+  it("reads 1.6.5.5 as that version's HUD did", function()
+    local spec = harvester(nil, { packageLevel = 1 }).spec_rh_Combine
+    spec.isRhCombine, spec.isRhmCombine = nil, true
+    local result = collect({ spec_rhm_Combine = spec })
+    assert.are.equal(13.1, result.moisture)
+    assert.are.equal(12, result.weeds)
+    assert.are.equal(8.2, result.yield)
+    assert.is_nil(result.loss)
   end)
 
   it("shows a clog from the HUD's own threshold, before the warning state", function()
@@ -207,7 +248,7 @@ describe("RealisticHarvesting", function()
     end)
 
     it("finds the mod under a renamed zip, and its settings with it", function()
-      install("FS25_RHM_test.rhm_Combine")
+      install("FS25_RHM_test.rh_Combine")
       assert.is_true(active().RealisticHarvesting)
       assert.are.equal("FS25_RHM_test", VDT.RealisticHarvesting.modName)
     end)
@@ -215,7 +256,7 @@ describe("RealisticHarvesting", function()
     -- Realistic Harvesting puts an imitation of Combine XP's spec on the machine, with the load on
     -- another scale: read as the real thing it came out as 8500 %.
     it("does not read Realistic Harvesting's imitation of Combine XP", function()
-      install(MOD .. ".rhm_Combine")
+      install(MOD .. ".rh_Combine")
       VDT.Integrations.resolve()
       local object = harvester()
       object.spec_xpCombine = {
@@ -228,9 +269,16 @@ describe("RealisticHarvesting", function()
     end)
 
     it("leaves the machine to Realistic Harvesting where both are installed", function()
+      install("FS25_CombineXP.xpCombine", MOD .. ".rh_Combine")
+      assert.is_nil(active().CombineXP)
+      assert.is_true(active().RealisticHarvesting)
+    end)
+
+    it("knows the mod by its name before 1.6.6.0 as well", function()
       install("FS25_CombineXP.xpCombine", MOD .. ".rhm_Combine")
       assert.is_nil(active().CombineXP)
       assert.is_true(active().RealisticHarvesting)
+      assert.are.equal(MOD, VDT.RealisticHarvesting.modName)
     end)
   end)
 end)

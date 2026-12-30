@@ -2,7 +2,7 @@
 -- src/integrations/RealisticHarvesting.lua and the commands writing to it, src/command/HarvesterControl.lua.
 --
 -- Run with `busted` from the vdTelemetry/ directory. The fakes are shaped like FS25_RealisticHarvesting
--- 1.6.5.5: its settings memory, its database, its unit table and its window. What is worth testing is
+-- 1.6.6.0: its settings memory, its database, its unit table and its window. What is worth testing is
 -- what the mod's own methods do NOT check -- the tiers, the parameter names -- and that each command
 -- reaches the method the window's button calls.
 
@@ -48,8 +48,8 @@ local function harvester(tier, over)
     memory[k] = v
   end
   return {
-    spec_rhm_Combine = {
-      isRhmCombine = true,
+    spec_rh_Combine = {
+      isRhCombine = true,
       packageLevel = tier,
       machineType = "grain",
       combineMemory = memory,
@@ -85,7 +85,7 @@ describe("Harvester settings", function()
     rawset(_G, MOD, {
       g_i18n = {
         hasText = function(_, key)
-          return key == "rhm_ui_rotor"
+          return key == "rh_ui_rotor"
         end,
         getText = function()
           return "Rotordrehzahl"
@@ -102,12 +102,12 @@ describe("Harvester settings", function()
           end,
         },
       },
-      RHM_CombineSettingsDatabase = {
+      RH_CombineSettingsDatabase = {
         getParamsForMachineType = function()
           return { "rotor", "fan" }
         end,
         getParamLabel = function(_, _, id)
-          return "rhm_ui_" .. id
+          return "rh_ui_" .. id
         end,
         getCropDisplayName = function()
           return "Weizen"
@@ -116,12 +116,12 @@ describe("Harvester settings", function()
           return { rotor = { optimal = 58, tolerance = 5 }, fan = { optimal = 70, tolerance = 6 } }
         end,
       },
-      RHM_UnitConverter = {
+      RH_UnitConverter = {
         getPhysicalRange = function(id)
           return id == "rotor" and { min = 200, max = 1100, step = 10, unit = "RPM" } or nil
         end,
       },
-      RHMCombineCalibrationGUI = {
+      RH_CombineTerminalController = {
         getHarvestContext = function(self)
           assert(self.activeVehicle ~= nil)
           return {}
@@ -164,16 +164,36 @@ describe("Harvester settings", function()
       assert.are.same({ text = "LOW AIRFLOW", severity = 2 }, result.cleaning)
     end)
 
-    it("keeps the ideal range from a mechanical machine, and the diagnosis with it", function()
+    it("keeps the ideal range from a mechanical machine, and the diagnosis below tier 3", function()
       local result = calibration(harvester(1))
       assert.is_nil(result.parameters[1].optimal)
       assert.is_nil(result.parameters[1].tolerance)
+      assert.is_nil(result.separation)
+      result = calibration(harvester(2))
+      assert.are.equal(58, result.parameters[1].optimal)
+      assert.is_nil(result.cleaning)
+      assert.are.equal(0, calibration(harvester(3)).separation.severity)
+    end)
+
+    it("still reads and drives 1.6.5.5, under its names", function()
+      local env = _G[MOD]
+      env.RHM_CombineSettingsDatabase, env.RH_CombineSettingsDatabase = env.RH_CombineSettingsDatabase, nil
+      env.RHM_UnitConverter, env.RH_UnitConverter = env.RH_UnitConverter, nil
+      env.RHMCombineCalibrationGUI, env.RH_CombineTerminalController = env.RH_CombineTerminalController, nil
+      local spec = harvester(1).spec_rh_Combine
+      spec.isRhCombine, spec.isRhmCombine = nil, true
+      local object = { spec_rhm_Combine = spec }
+      local result = calibration(object)
+      assert.are.equal(1100, result.parameters[1].max)
       assert.are.equal(0, result.separation.severity)
+      VDT.HarvesterControl.tune(object, "vehicle", "nextCrop", debugger)
+      VDT.HarvesterControl.setParameter(object, "vehicle", "rotor", 65, debugger)
+      assert.are.same({ { "cycleCrop", true, 1 }, { "updateSetting", "rotor", 65 } }, calls)
     end)
 
     it("still has the parts of a machine that has not met a crop", function()
       local object = harvester(4)
-      object.spec_rhm_Combine.combineMemory.currentCrop = nil
+      object.spec_rh_Combine.combineMemory.currentCrop = nil
       local result = calibration(object)
       assert.is_nil(result.crop)
       assert.is_nil(result.separation)
@@ -208,7 +228,7 @@ describe("Harvester settings", function()
           end,
         },
       })
-      _G[MOD].RHM_CombineSettingsDatabase.getParamLabel = nil
+      _G[MOD].RH_CombineSettingsDatabase.getParamLabel = nil
       local model = { harvest = {} }
       VDT.RealisticHarvesting.contributeObject(harvester(4), model)
       assert.is_nil(model.harvest.realisticHarvesting.calibration)
@@ -265,6 +285,13 @@ describe("Harvester settings", function()
         { "applySettingsProfile", profiles[1].settings, "WHEAT" },
         { "saveCurrentProfileNamed", "Mine", "WHEAT" },
       }, calls)
+    end)
+
+    it("has profiles on every package where the server shows every readout, but no auto-tune", function()
+      _G[MOD].g_realisticHarvestManager.settings.tierProgressionMode = 2
+      control.saveProfile(harvester(1), "vehicle", "Mine", debugger)
+      control.tune(harvester(1), "vehicle", "auto", debugger)
+      assert.are.same({ { "saveCurrentProfileNamed", "Mine", "WHEAT" } }, calls)
     end)
 
     it("deletes a profile that is still there", function()

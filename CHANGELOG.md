@@ -13,6 +13,10 @@ How this file is used (README.md, "Changelog"):
 
 ## [Unreleased]
 
+### Fixed
+
+- Realistic Harvesting 1.6.6.0: its readouts and settings work again, and moisture, weeds, yield and throughput now need the tier 3 electronics package, as in the game. Version 1.6.5.5 still works.
+
 ## [0.6.0-beta.1] - 2026-12-28
 
 ### Added

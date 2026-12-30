@@ -24,7 +24,7 @@ internal object DeHarvester : HarvesterStrings {
   override val auto = "Automatik"
   override val reset = "Zurücksetzen"
   override val resetTitle = "Einstellungen zurücksetzen?"
-  override val resetMessage = "Alles geht zurück auf die Mitte und die Soll-Motorlast auf 90%."
+  override val resetMessage = "Alles geht zurück auf den Standard des Mods und die Soll-Motorlast auf 90%."
   override val selectHarvester = "Den Drescher im Spiel anwählen, um ihn einzustellen"
   override val profileName = "Profilname"
   override val save = "Speichern"

@@ -14,7 +14,7 @@ import kotlin.test.assertNull
 
 /** Realistic Harvesting's settings screen: the numbers it prints and steps through, and whom it addresses. */
 class HarvesterSettingsTest {
-  // The mod's own ranges for a grain combine (RHM_UnitConverter.PHYSICAL_RANGES).
+  // The mod's own ranges for a grain combine (RH_UnitConverter.PHYSICAL_RANGES).
   private val rotor =
     HarvesterParameter("rotor", min = 200.0, max = 1100.0, step = 10.0, unit = "RPM", optimal = 65.0, tolerance = 6.0)
   private val sieve = HarvesterParameter("lowerSieve", min = 0.0, max = 25.0, step = 1.0, unit = "mm")

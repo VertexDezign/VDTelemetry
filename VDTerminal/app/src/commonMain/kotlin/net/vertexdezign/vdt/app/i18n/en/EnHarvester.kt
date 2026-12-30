@@ -24,7 +24,7 @@ internal object EnHarvester : HarvesterStrings {
   override val auto = "Auto-tune"
   override val reset = "Reset"
   override val resetTitle = "Reset the settings?"
-  override val resetMessage = "Every part goes back to the middle and the target load to 90%."
+  override val resetMessage = "Every part goes back to the mod's default and the target load to 90%."
   override val selectHarvester = "Select the harvester in the game to change its settings"
   override val profileName = "Profile name"
   override val save = "Save"

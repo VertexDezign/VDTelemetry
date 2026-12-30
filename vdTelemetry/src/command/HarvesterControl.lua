@@ -29,15 +29,21 @@ local TARGET_LOAD_MIN = 70
 ---@param label string the command, for the log
 ---@param debugger GrisuDebug
 ---@return table|nil memory
----@return number tier
+---@return table|nil spec the mod's spec on it
 ---@return table|nil object
 local function resolve(vehicle, target, label, debugger)
   local object = VDT.TargetResolver.resolve(vehicle, target, debugger)
-  local memory, tier = VDT.RealisticHarvesting.memoryOf(object)
+  local memory, spec = VDT.RealisticHarvesting.memoryOf(object)
   if memory == nil then
     debugger:debug("%s: %s is not a harvester Realistic Harvesting manages, ignoring", label, tostring(target))
   end
-  return memory, tier, object
+  return memory, spec, object
+end
+
+---@param spec table
+---@return boolean
+local function hasProfiles(spec)
+  return VDT.RealisticHarvesting.hasSensors(spec, VDT.RealisticHarvesting.TIER_SENSORS)
 end
 
 ---The saved profile with this id.
@@ -60,13 +66,13 @@ end
 ---@param value number|nil
 ---@param debugger GrisuDebug
 function VDT.HarvesterControl.setParameter(vehicle, target, parameter, value, debugger)
-  local memory, _, object = resolve(vehicle, target, "setHarvesterParameter", debugger)
+  local memory, spec = resolve(vehicle, target, "setHarvesterParameter", debugger)
   if memory == nil then
     return
   end
   -- Only what the window has a slider for: the mod would take any field of its settings table.
   local known = parameter == TARGET_LOAD
-  for _, id in ipairs(VDT.RealisticHarvesting.parametersOf(object.spec_rhm_Combine.machineType or "grain")) do
+  for _, id in ipairs(VDT.RealisticHarvesting.parametersOf(spec.machineType or "grain")) do
     known = known or id == parameter
   end
   if not known or value == nil then
@@ -83,12 +89,12 @@ end
 ---@param action string|nil auto | reset | nextCrop | previousCrop
 ---@param debugger GrisuDebug
 function VDT.HarvesterControl.tune(vehicle, target, action, debugger)
-  local memory, tier, object = resolve(vehicle, target, "tuneHarvester", debugger)
+  local memory, spec, object = resolve(vehicle, target, "tuneHarvester", debugger)
   if memory == nil then
     return
   end
   if action == "auto" then
-    if tier < VDT.RealisticHarvesting.TIER_AUTO then
+    if (spec.packageLevel or 1) < VDT.RealisticHarvesting.TIER_AUTO then
       debugger:debug("tuneHarvester: auto-tune needs electronics tier 4, ignoring")
       return
     end
@@ -96,7 +102,7 @@ function VDT.HarvesterControl.tune(vehicle, target, action, debugger)
   elseif action == "reset" then
     memory:requestResetSettings()
   elseif action == "nextCrop" or action == "previousCrop" then
-    local window = VDT.RealisticHarvesting.env().RHMCombineCalibrationGUI
+    local window = VDT.RealisticHarvesting.window()
     if window == nil or type(window.cycleCrop) ~= "function" then
       debugger:warn("tuneHarvester: Realistic Harvesting has no crop step any more, ignoring")
       return
@@ -116,13 +122,16 @@ end
 ---@param id string|nil
 ---@param debugger GrisuDebug
 function VDT.HarvesterControl.loadProfile(vehicle, target, id, debugger)
-  local memory, tier = resolve(vehicle, target, "loadHarvesterProfile", debugger)
+  local memory, spec = resolve(vehicle, target, "loadHarvesterProfile", debugger)
   if memory == nil then
     return
   end
   local profile = profileOf(id)
-  if tier < VDT.RealisticHarvesting.TIER_SENSORS or profile == nil then
-    debugger:debug("loadHarvesterProfile: electronics tier %s, profile '%s', ignoring", tostring(tier), tostring(id))
+  if not hasProfiles(spec) or profile == nil then
+    debugger:debug(
+      "loadHarvesterProfile: no profiles on this electronics package, or no profile '%s', ignoring",
+      tostring(id)
+    )
     return
   end
   memory:applySettingsProfile(profile.settings, profile.cropName)
@@ -135,12 +144,12 @@ end
 ---@param name string|nil
 ---@param debugger GrisuDebug
 function VDT.HarvesterControl.saveProfile(vehicle, target, name, debugger)
-  local memory, tier = resolve(vehicle, target, "saveHarvesterProfile", debugger)
+  local memory, spec = resolve(vehicle, target, "saveHarvesterProfile", debugger)
   if memory == nil then
     return
   end
-  if tier < VDT.RealisticHarvesting.TIER_SENSORS or memory.currentCrop == nil or name == nil or name == "" then
-    debugger:debug("saveHarvesterProfile: electronics tier %s, no crop or no name, ignoring", tostring(tier))
+  if not hasProfiles(spec) or memory.currentCrop == nil or name == nil or name == "" then
+    debugger:debug("saveHarvesterProfile: no profiles on this electronics package, no crop or no name, ignoring")
     return
   end
   memory:saveCurrentProfileNamed(name, memory.currentCrop)

@@ -637,8 +637,19 @@ integration's header; bringing any of it back waits on ADS settling. What it did
   foot. The engine load matches the game's displays. Still to see: a tier 1 machine keeping a clog to itself until the
   clutch slips, and the speed limit on a multiplayer client. And with CombineXP alone, that its figures still arrive:
   whether it is installed is now settled at map load instead of read off the machine.
-- **The tiers follow the HUD's code, not the shop's text.** The shop lists the moisture sensor under tier 3; the HUD
-  shows moisture on every tier, and so does the export. Worth another look if a later version of the mod gates it.
+- **Version 1.6.6.0 of the mod is seen in a game as the host**: readouts and settings on a tier 4 combine, the tier 3
+  readouts withheld below it and back with the server's "Free Telemetry". The captures are still of 1.6.5.5; a tier 4
+  combine mid-pass on the new version is wanted.
+- **The ideal range is not in the mod's window any more** (1.6.6.0): it draws the factory setting as a "Base" tick, and
+  from tier 3 an advisor that says per part which way to go (`RH_CombineMemory:computeAdvisorHints`). The terminal still
+  draws the ideal band from tier 2, which says more than the driver is shown and can differ from what auto-tune sets.
+  Following it changes the export and `HarvesterSettings.kt`.
+- **"Free Telemetry" and the profiles**: the mod side allows them on every package then, but the terminal goes by the
+  tier alone and keeps them locked on tier 1. It needs the setting in the export. 1.6.6.0 also loads (not saves)
+  profiles on tier 1 regardless, which neither side follows.
+- **New in 1.6.6.0**: the crop quality class with impurity and cracked grain, the tier 4 strategy, auto-trim and
+  anti-slug (`requestSetHarvestStrategy`, `requestSetPlayerAutoTrim`, `requestSetAntiSlug`), the separation, cleaning
+  and tailings figures, and the read-only factory profiles.
 - **The trip counter** (area, tonnes, fuel, loss by cause), which the mod streams per machine.
 - **Calibration from the terminal** (export v40, `HarvesterSettings.kt`, `HarvesterControl.lua`) works in a game, and
   follows a switch to another combine. Still to see: the same from a multiplayer client, and a machine other than a

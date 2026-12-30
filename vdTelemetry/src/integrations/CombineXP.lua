@@ -55,8 +55,7 @@ local SPEC_KEY = "spec_" .. MOD_NAME .. ".xpCombine"
 ---this one asks for the mod itself, and leaves the machine to the other where both are installed.
 ---@return boolean
 function VDT.CombineXP.isInstalled()
-  return VDT.Integrations.findSpecializationOwner("xpCombine") ~= nil
-    and VDT.Integrations.findSpecializationOwner("rhm_Combine") == nil
+  return VDT.Integrations.findSpecializationOwner("xpCombine") ~= nil and not VDT.RealisticHarvesting.isInstalled()
 end
 
 ---A number worth exporting: the mod divides by measured quantities that can be zero, so NaN reaches

@@ -836,7 +836,8 @@ data class CombineXp(
  *
  * **An absent field is one the driver cannot see either.** The mod sells its readouts as electronics
  * packages ([tier]) and its HUD leaves out what the installed one has no sensor for; the export follows
- * it. The server can switch loss, moisture and weeds off as well.
+ * it. The server can switch loss, moisture and weeds off as well, or show every readout on every package.
+ * Since version 1.6.6.0 of the mod [throughput], [yield], [moisture] and [weeds] take tier 3.
  */
 @Serializable
 data class RealisticHarvesting(
