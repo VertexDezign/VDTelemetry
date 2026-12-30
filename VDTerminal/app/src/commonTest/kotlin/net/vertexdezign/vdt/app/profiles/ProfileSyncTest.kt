@@ -544,4 +544,21 @@ class ProfileSyncTest {
     assertEquals("p1", phone.sync.inUse.value)
     assertTrue("Phone 3" in api.titleOf("p3"))
   }
+
+  @Test
+  fun aLostAnswerFoundIsRememberedWhenTheNextSaveFails() = test {
+    val device = linked()
+    api.loseAnswer = true
+    device.edit("Two")
+    // The save meets "Two", knows it for its own, and the server goes away before "Three" is written.
+    api.duringLoad = { api.away = true }
+    device.edit("Three")
+    assertEquals(ProfileNotice.NotSaved("away"), device.sync.notice.value)
+    api.away = false
+    // Even by the page opened next.
+    device.open()
+    device.receive()
+    assertNull(device.sync.notice.value)
+    assertTrue("Three" in api.titleOf("p1"))
+  }
 }

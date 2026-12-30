@@ -201,12 +201,7 @@ class ProfileSync(
   /** The answer to a [ProfileNotice.Conflict] that this device wins. */
   suspend fun keepMine(): Unit = exchange.withLock {
     val link = linked?.takeIf { it.following } ?: return@withLock
-    val theirs = listing(link.id) ?: return@withLock
-    // Remembered before it is saved: tried again, it must go over the version the user decided about.
-    val mine = link.copy(revision = theirs.revision, dirty = true)
-    synced = null
-    setLink(mine)
-    save(mine)
+    listing(link.id)?.let { saveOver(link, it.revision) }
   }
 
   /**
@@ -276,6 +271,17 @@ class ProfileSync(
     }
   }
 
+  /**
+   * Saves over [revision], which is known not to need asking about. Remembered before it is saved: tried
+   * again, by the next page even, it goes over that version and no later one.
+   */
+  private suspend fun saveOver(link: ProfileLink, revision: Long): Boolean {
+    val mine = link.copy(revision = revision, dirty = true)
+    synced = null
+    setLink(mine)
+    return save(mine)
+  }
+
   /** Saves over [link]'s revision. False when it was not saved, with the notice saying why. */
   private suspend fun save(link: ProfileLink): Boolean {
     val layout = layout()
@@ -311,7 +317,7 @@ class ProfileSync(
 
           // This device's own earlier save, whose answer never came: carry on from there.
           lost.any { theirs.content.sameLayout(it.content) } ->
-            save(link.copy(revision = theirs.revision))
+            saveOver(link, theirs.revision)
 
           else -> {
             _notice.value = ProfileNotice.Conflict(outcome.current.name)
