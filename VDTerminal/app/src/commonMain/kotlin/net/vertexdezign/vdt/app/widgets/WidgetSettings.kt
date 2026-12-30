@@ -50,7 +50,27 @@ class WidgetSettings(private val settings: Settings, instanceId: String) {
   fun putString(name: String, value: String): Unit = settings.putString(prefix + name, value)
 
   companion object {
-    private fun prefixFor(instanceId: String) = "vdt.widget.$instanceId."
+    private const val ROOT = "vdt.widget."
+
+    private fun prefixFor(instanceId: String) = "$ROOT$instanceId."
+
+    /**
+     * Every instance's view state, for a profile (see [net.vertexdezign.vdt.ProfileContent.widgets]). As
+     * strings, which is all a browser's storage holds whatever type was put in.
+     */
+    fun export(settings: Settings): Map<String, String> = settings.keys
+      .filter { it.startsWith(ROOT) }
+      .mapNotNull { key -> settings.getStringOrNull(key)?.let { key.removePrefix(ROOT) to it } }
+      .toMap()
+
+    /**
+     * Takes a profile's view state. With [keepOwn] only what this device has none of: a new version of
+     * the layout it already uses should not move the map it is looking at.
+     */
+    fun restore(settings: Settings, widgets: Map<String, String>, keepOwn: Boolean) {
+      if (!keepOwn) for (key in settings.keys.filter { it.startsWith(ROOT) }) settings.remove(key)
+      for ((name, value) in widgets) if (!settings.hasKey(ROOT + name)) settings.putString(ROOT + name, value)
+    }
 
     /**
      * Forgets everything scoped to [instanceId] — what a removed tile leaves behind.

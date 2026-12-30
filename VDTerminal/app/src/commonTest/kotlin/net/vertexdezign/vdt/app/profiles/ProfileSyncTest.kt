@@ -1,0 +1,374 @@
+package net.vertexdezign.vdt.app.profiles
+
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import net.vertexdezign.vdt.Profile
+import net.vertexdezign.vdt.ProfileContent
+import net.vertexdezign.vdt.ProfileInfo
+import net.vertexdezign.vdt.ServerMessage
+import net.vertexdezign.vdt.app.pages.PageStore
+import net.vertexdezign.vdt.app.state.Favourite
+import net.vertexdezign.vdt.app.state.FavouritesStore
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The server's side, in memory, with the ways it can fail to answer. */
+private class FakeApi : ProfileApi {
+  val stored = mutableMapOf<String, Profile>()
+  var away = false
+
+  /** The next save is written, but its answer gets lost on the way. */
+  var loseAnswer = false
+
+  /** Runs once, while the next load's answer is on its way. */
+  var duringLoad: (() -> Unit)? = null
+
+  private fun info(id: String) = stored.getValue(id).let { ProfileInfo(id, it.name, it.revision, 0) }
+
+  fun list() = ServerMessage.Profiles(stored.keys.map(::info))
+
+  /** Another device's save. */
+  fun saveElsewhere(id: String, content: ProfileContent) {
+    stored[id] = stored.getValue(id).let { it.copy(revision = it.revision + 1, content = content) }
+  }
+
+  override suspend fun load(id: String): Profile? {
+    if (away) error("away")
+    duringLoad?.also { duringLoad = null }?.invoke()
+    return stored[id]
+  }
+
+  override suspend fun save(id: String, baseRevision: Long, content: ProfileContent): SaveOutcome {
+    if (away) error("away")
+    val there = stored[id] ?: return SaveOutcome.Missing
+    if (there.revision != baseRevision) return SaveOutcome.Conflict(info(id))
+    saveElsewhere(id, content)
+    if (loseAnswer) {
+      loseAnswer = false
+      error("lost")
+    }
+    return SaveOutcome.Saved(info(id))
+  }
+
+  override suspend fun create(name: String, content: ProfileContent): ProfileInfo {
+    if (away) error("away")
+    val id = "p${stored.size + 1}"
+    stored[id] = Profile(name = name, content = content)
+    return info(id)
+  }
+}
+
+/** One browser: its storage outlives [open], which is the page being loaded. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private class Device(private val test: TestScope, private val api: FakeApi) {
+  val settings = MapSettings()
+  lateinit var pages: PageStore
+  lateinit var favourites: FavouritesStore
+  lateinit var sync: ProfileSync
+  private lateinit var messages: Channel<ServerMessage>
+
+  init {
+    open()
+  }
+
+  fun open() {
+    pages = PageStore(settings)
+    favourites = FavouritesStore(settings)
+    messages = Channel(Channel.UNLIMITED)
+    sync = ProfileSync(test.backgroundScope, settings, pages, favourites, api, { "Saved layout" })
+    sync.start(messages.receiveAsFlow())
+    test.runCurrent()
+  }
+
+  fun receive(message: ServerMessage = api.list()) {
+    messages.trySend(message)
+    test.runCurrent()
+  }
+
+  /** A change to the layout, and the pause after which it is saved. */
+  fun edit(title: String) {
+    rename(title)
+    settle()
+  }
+
+  fun rename(title: String) {
+    pages.update(pages.pages.value.first().copy(title = title))
+    test.runCurrent()
+  }
+
+  fun settle() {
+    test.advanceTimeBy(3_000)
+    test.runCurrent()
+  }
+
+  val title get() = pages.pages.value.first().title
+}
+
+private fun FakeApi.titleOf(id: String) = stored.getValue(id).content.pages.first().toString()
+
+class ProfileSyncTest {
+  private val api = FakeApi()
+
+  private fun test(block: suspend TestScope.() -> Unit) = runTest { block() }
+
+  /** A device whose layout "One" was saved as the profile `p1`. */
+  private suspend fun TestScope.linked(): Device = Device(this, api).apply {
+    receive()
+    rename("One")
+    sync.saveAsNew("Tablet")
+    receive()
+  }
+
+  /** What another device on the profile would save: this one's layout with the first page renamed. */
+  private fun TestScope.elsewhere(title: String): ProfileContent {
+    val other = Device(this, FakeApi())
+    other.rename(title)
+    return ProfileContent(other.pages.export(), other.favourites.export())
+  }
+
+  @Test
+  fun aDeviceWithoutAProfileKeepsToItself() = test {
+    val device = Device(this, api)
+    device.receive()
+    device.edit("Mine")
+    assertTrue(api.stored.isEmpty())
+    assertNull(device.sync.inUse.value)
+  }
+
+  @Test
+  fun anEditIsSavedAfterAPause() = test {
+    val device = linked()
+    assertEquals("p1", device.sync.inUse.value)
+    device.rename("Two")
+    assertEquals(1, api.stored.getValue("p1").revision)
+    device.settle()
+    assertEquals(2, api.stored.getValue("p1").revision)
+    assertTrue("Two" in api.titleOf("p1"))
+    // Its own save, come back in the list, is no news.
+    device.receive()
+    assertNull(device.sync.notice.value)
+  }
+
+  @Test
+  fun aPinIsAnEditAndAZoomIsNot() = test {
+    val device = linked()
+    device.settings.putString("vdt.widget.veh-map.zoom", "2.0")
+    device.settle()
+    assertEquals(1, api.stored.getValue("p1").revision)
+    device.favourites.toggle(Favourite(Favourite.Kind.App, "map"))
+    device.settle()
+    assertEquals(2, api.stored.getValue("p1").revision)
+    // The zoom goes along with it.
+    assertEquals("2.0", api.stored.getValue("p1").content.widgets["veh-map.zoom"])
+  }
+
+  @Test
+  fun aNewerVersionIsTakenOnOpeningAndOfferedAfterwards() = test {
+    val device = linked()
+    api.saveElsewhere("p1", elsewhere("Two"))
+    device.open()
+    device.receive()
+    assertEquals("Two", device.title)
+    assertNull(device.sync.notice.value)
+
+    api.saveElsewhere("p1", elsewhere("Three"))
+    device.receive()
+    assertEquals("Two", device.title)
+    assertEquals(ProfileNotice.Changed("Tablet"), device.sync.notice.value)
+    device.sync.takeTheirs()
+    assertEquals("Three", device.title)
+    assertNull(device.sync.notice.value)
+    // Taking it is not a change to be saved again.
+    device.settle()
+    assertEquals(3, api.stored.getValue("p1").revision)
+  }
+
+  @Test
+  fun aDismissedVersionIsNotOfferedAgain() = test {
+    val device = linked()
+    api.saveElsewhere("p1", elsewhere("Two"))
+    device.receive()
+    device.sync.dismiss()
+    device.receive()
+    assertNull(device.sync.notice.value)
+    api.saveElsewhere("p1", elsewhere("Three"))
+    device.receive()
+    assertIs<ProfileNotice.Changed>(device.sync.notice.value)
+  }
+
+  @Test
+  fun aNewerVersionLeavesThisDevicesZoomAlone() = test {
+    val device = linked()
+    device.settings.putString("vdt.widget.veh-map.zoom", "2.0")
+    val theirs = elsewhere("Two").copy(widgets = mapOf("veh-map.zoom" to "4.0", "farm-map.zoom" to "3.0"))
+    api.saveElsewhere("p1", theirs)
+    device.receive()
+    device.sync.takeTheirs()
+    assertEquals("2.0", device.settings.getStringOrNull("vdt.widget.veh-map.zoom"))
+    assertEquals("3.0", device.settings.getStringOrNull("vdt.widget.farm-map.zoom"))
+  }
+
+  @Test
+  fun changedOnBothSidesTheUserDecides() = test {
+    val device = linked()
+    api.saveElsewhere("p1", elsewhere("Theirs"))
+    device.edit("Mine")
+    assertEquals(ProfileNotice.Conflict("Tablet"), device.sync.notice.value)
+    assertTrue("Theirs" in api.titleOf("p1"))
+
+    device.sync.keepMine()
+    assertTrue("Mine" in api.titleOf("p1"))
+    assertNull(device.sync.notice.value)
+
+    api.saveElsewhere("p1", elsewhere("Theirs"))
+    device.edit("Mine again")
+    device.sync.takeTheirs()
+    assertEquals("Theirs", device.title)
+    assertNull(device.sync.notice.value)
+  }
+
+  @Test
+  fun anEditMadeWhileTheServerWasAwayIsSavedWhenItIsBack() = test {
+    val device = linked()
+    api.away = true
+    device.edit("Two")
+    assertEquals(ProfileNotice.NotSaved, device.sync.notice.value)
+    // Even by the page opened next.
+    api.away = false
+    device.open()
+    device.receive()
+    assertEquals("Two", device.title)
+    assertTrue("Two" in api.titleOf("p1"))
+    assertNull(device.sync.notice.value)
+  }
+
+  @Test
+  fun aSaveWhoseAnswerWasLostIsNotTakenForSomeoneElses() = test {
+    val device = linked()
+    api.loseAnswer = true
+    device.edit("Two")
+    device.edit("Three")
+    assertNull(device.sync.notice.value)
+    assertTrue("Three" in api.titleOf("p1"))
+    assertEquals(3, api.stored.getValue("p1").revision)
+  }
+
+  @Test
+  fun aLayoutThatIsNowhereElseIsSavedBeforeAnotherTakesItsPlace() = test {
+    linked()
+    val phone = Device(this, api)
+    phone.receive()
+    phone.rename("Phone")
+    // As the desktop app asks for it.
+    phone.receive(ServerMessage.UseProfile("p1"))
+    assertEquals("One", phone.title)
+    assertEquals("p1", phone.sync.inUse.value)
+    assertEquals("Saved layout", api.stored.getValue("p2").name)
+    assertTrue("Phone" in api.titleOf("p2"))
+  }
+
+  @Test
+  fun theStarterPagesAreNotWorthSaving() = test {
+    linked()
+    val phone = Device(this, api)
+    phone.receive()
+    phone.sync.use("p1")
+    assertEquals("One", phone.title)
+    assertEquals(setOf("p1"), api.stored.keys)
+  }
+
+  @Test
+  fun aLayoutThatCanNotBeSavedStays() = test {
+    linked()
+    val phone = Device(this, api)
+    phone.receive()
+    phone.rename("Phone")
+    api.away = true
+    phone.sync.use("p1")
+    assertEquals("Phone", phone.title)
+    assertNull(phone.sync.inUse.value)
+    assertEquals(ProfileNotice.NotSaved, phone.sync.notice.value)
+  }
+
+  @Test
+  fun aDeviceThatStoppedFollowingComesBackWithoutLeavingACopy() = test {
+    val device = linked()
+    device.receive(ServerMessage.UseProfile(null))
+    assertNull(device.sync.inUse.value)
+    device.sync.use("p1")
+    assertEquals("p1", device.sync.inUse.value)
+    assertEquals(setOf("p1"), api.stored.keys)
+
+    // Changed in between it is a layout of its own, and worth one.
+    device.sync.stopFollowing()
+    device.edit("Mine")
+    assertEquals(1, api.stored.getValue("p1").revision)
+    device.sync.use("p1")
+    assertEquals("One", device.title)
+    assertTrue("Mine" in api.titleOf("p2"))
+  }
+
+  @Test
+  fun aDeletedProfileLeavesTheLayoutToTheDevice() = test {
+    val device = linked()
+    api.stored.clear()
+    device.receive()
+    device.edit("Two")
+    assertEquals("Two", device.title)
+    assertNull(device.sync.notice.value)
+    assertTrue(api.stored.isEmpty())
+  }
+
+  @Test
+  fun anEditMadeWhileAProfileLoadsIsKept() = test {
+    val device = linked()
+    api.saveElsewhere("p1", elsewhere("Theirs"))
+    device.receive()
+    api.duringLoad = { device.pages.update(device.pages.pages.value.first().copy(title = "Mine")) }
+    device.sync.takeTheirs()
+    assertEquals("Mine", device.title)
+    device.settle()
+    assertIs<ProfileNotice.Conflict>(device.sync.notice.value)
+  }
+
+  @Test
+  fun aPageFromBeforeAnUpdateNoLongerSaves() = test {
+    val device = Device(this, api)
+    device.receive(api.list().copy(terminal = "1.0"))
+    device.sync.saveAsNew("Tablet")
+    device.receive(api.list().copy(terminal = "1.1"))
+    assertEquals(ProfileNotice.Outdated, device.sync.notice.value)
+    device.edit("Two")
+    assertEquals(1, api.stored.getValue("p1").revision)
+
+    // Loaded anew it saves what was held back.
+    device.open()
+    device.receive(api.list().copy(terminal = "1.1"))
+    assertTrue("Two" in api.titleOf("p1"))
+    assertNull(device.sync.notice.value)
+  }
+
+  @Test
+  fun takingALayoutCountsAGeneration() = test {
+    val device = linked()
+    val before = device.sync.generation.value
+    device.edit("Two")
+    assertEquals(before, device.sync.generation.value)
+    api.saveElsewhere("p1", elsewhere("Three"))
+    device.receive()
+    device.sync.takeTheirs()
+    assertNotEquals(before, device.sync.generation.value)
+    assertFalse(device.settings.keys.isEmpty())
+  }
+}

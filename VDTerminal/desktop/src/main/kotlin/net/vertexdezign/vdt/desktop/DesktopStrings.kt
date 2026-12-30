@@ -55,6 +55,46 @@ interface DesktopStrings {
   /** Said in a window of its own ([showStartRefused]): the environment holds a value no server can be built from. */
   fun environmentRefused(reason: String): String
 
+  // Profiles
+  val navProfiles: String
+  val profilesTitle: String
+  val profilesIntro: String
+  val profilesCaption: String
+  val noProfiles: String
+  val importProfile: String
+  val rename: String
+  val duplicate: String
+  val export: String
+  val delete: String
+
+  /** Under a profile's name: how many connected dashboards use it, and when it was last saved. */
+  fun profileDetail(devices: Int, savedAgoMs: Long): String
+  val renameTitle: String
+  val profileName: String
+  val save: String
+
+  fun deleteTitle(name: String): String
+
+  fun deleteMessage(devices: Int): String
+  val keep: String
+
+  fun profileExported(path: String): String
+
+  fun profileExportExists(path: String): String
+
+  fun profileImported(name: String): String
+
+  /** The dialogs' own titles, in the desktop's file chooser. */
+  val exportTitle: String
+  val importTitle: String
+  val profileNotOne: String
+  val profileTooNew: String
+  val profileFailed: String
+  val devicesCaption: String
+  val devicesHelp: String
+  val colProfile: String
+  val ownLayout: String
+
   // Logs
   val logsTitle: String
   val logsIntro: String

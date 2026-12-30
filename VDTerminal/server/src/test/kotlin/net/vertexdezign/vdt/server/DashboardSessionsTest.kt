@@ -92,4 +92,20 @@ class DashboardSessionsTest {
     assertTrue('\n' !in error)
     assertTrue(error.length < 300, "kept to ${error.length} chars")
   }
+
+  @Test
+  fun `the profile a page uses goes to its session, and stays for the socket it opens again`() {
+    val sessions = DashboardSessions()
+    sessions.open(1, "192.168.1.20", chrome, page = "a")
+    sessions.open(2, "192.168.1.20", chrome, page = "b")
+    sessions.usesProfile("192.168.1.20", "a", "tablet")
+    assertEquals(listOf("tablet", null), sessions.sessions.value.map { it.profile })
+
+    sessions.close(1)
+    sessions.open(3, "192.168.1.20", chrome, page = "a")
+    assertEquals("tablet", sessions.sessions.value.last().profile)
+
+    sessions.usesProfile("192.168.1.20", "a", null)
+    assertNull(sessions.sessions.value.last().profile)
+  }
 }

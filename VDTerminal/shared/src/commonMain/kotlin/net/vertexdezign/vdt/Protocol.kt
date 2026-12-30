@@ -301,6 +301,25 @@ sealed interface ServerMessage {
   @SerialName("fieldStatus")
   data class FieldStatus(val data: FieldStatuses? = null) : ServerMessage
 
+  /**
+   * The saved layouts ([Profile]) the server keeps, sent on connect and whenever one is saved, renamed,
+   * added or deleted. Only the list: a layout itself is fetched when a device takes it.
+   *
+   * [terminal] is the server's version. A page still open from before an update sees it change, and stops
+   * saving: it would turn the widgets it doesn't know into empty space for every device on the profile.
+   */
+  @Serializable
+  @SerialName("profiles")
+  data class Profiles(val data: List<ProfileInfo>, val terminal: String? = null) : ServerMessage
+
+  /**
+   * Asks this one dashboard to change to [profile], or to a layout of its own when null: the desktop
+   * app's choice for a device, which on a phone in display mode has no menu to make it in.
+   */
+  @Serializable
+  @SerialName("useProfile")
+  data class UseProfile(val profile: String? = null) : ServerMessage
+
   @Serializable
   @SerialName("error")
   data class Error(val message: String) : ServerMessage

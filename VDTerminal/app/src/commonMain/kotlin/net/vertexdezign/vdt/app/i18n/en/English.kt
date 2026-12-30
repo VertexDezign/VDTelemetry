@@ -26,6 +26,7 @@ import net.vertexdezign.vdt.app.i18n.MarketStrings
 import net.vertexdezign.vdt.app.i18n.MissionsStrings
 import net.vertexdezign.vdt.app.i18n.Numbers
 import net.vertexdezign.vdt.app.i18n.ProductionStrings
+import net.vertexdezign.vdt.app.i18n.ProfilesStrings
 import net.vertexdezign.vdt.app.i18n.RealisticRotationStrings
 import net.vertexdezign.vdt.app.i18n.RotationStrings
 import net.vertexdezign.vdt.app.i18n.SectionStrings
@@ -44,6 +45,7 @@ object English : Strings {
   override val language = Language.En
   override val shell: ShellStrings = EnShell
   override val settings: SettingsStrings = EnSettings
+  override val profiles: ProfilesStrings = EnProfiles
   override val launcher: LauncherStrings = EnLauncher
   override val display: DisplayStrings = EnDisplay
   override val apps: AppTitles = EnApps

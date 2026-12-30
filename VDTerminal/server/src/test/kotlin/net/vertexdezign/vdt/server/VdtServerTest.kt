@@ -6,11 +6,14 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.WebSocket
 import java.nio.file.Path
+import java.util.concurrent.CompletionStage
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 /**
@@ -144,5 +147,63 @@ class VdtServerTest {
       starter.join()
       assertFree(settings.port)
     }
+  }
+
+  /** The desktop app's way to a device: only the one asked hears it, and what it answers shows in the list. */
+  @Test
+  fun aProfileRequestReachesTheOneDashboardItIsFor() {
+    val dir = createTempDirectory("vdt-server")
+    val settings = settings(dir, freePort(), httpsPort = null)
+    val server = VdtServer(settings)
+    server.start()
+    try {
+      val tablet = Dashboard(settings.port, "tablet")
+      val phone = Dashboard(settings.port, "phone")
+      awaitTrue { server.dashboards.value.size == 2 }
+      // A session listens for requests before it sends the list.
+      awaitTrue { listOf(tablet, phone).all { it.heard("\"type\":\"profiles\"") } }
+
+      server.requestProfile(server.dashboards.value.single { it.page == "phone" }.id, "p1")
+      awaitTrue { phone.heard("\"type\":\"useProfile\",\"profile\":\"p1\"") }
+      assertFalse(tablet.heard("useProfile"))
+
+      post(settings.port, "/api/profile-in-use?page=phone", """{"profile":"p1"}""")
+      assertEquals("p1", server.dashboards.value.single { it.page == "phone" }.profile)
+      assertNull(server.dashboards.value.single { it.page == "tablet" }.profile)
+    } finally {
+      server.stop()
+    }
+  }
+
+  /** A connected dashboard, as far as the server can tell. */
+  private inner class Dashboard(port: Int, page: String) : WebSocket.Listener {
+    private val messages = StringBuffer()
+
+    init {
+      client.newWebSocketBuilder().buildAsync(URI("ws://127.0.0.1:$port/ws?page=$page"), this).join()
+    }
+
+    fun heard(text: String) = text in messages.toString()
+
+    override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
+      messages.append(data)
+      webSocket.request(1)
+      return null
+    }
+  }
+
+  private fun awaitTrue(condition: () -> Boolean) {
+    val deadline = System.nanoTime() + 5_000_000_000
+    while (!condition()) {
+      check(System.nanoTime() < deadline) { "Did not happen within 5 s" }
+      Thread.sleep(20)
+    }
+  }
+
+  private fun post(port: Int, path: String, body: String) {
+    val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path"))
+      .POST(HttpRequest.BodyPublishers.ofString(body))
+      .build()
+    assertEquals(204, client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
   }
 }

@@ -3,6 +3,67 @@ package net.vertexdezign.vdt.desktop
 /** The desktop window in German, see [DesktopStrings]. */
 object GermanDesktop : DesktopStrings {
   override val navConnect = "Verbinden"
+  override val navProfiles = "Profile"
+  override val profilesTitle = "Layout-Profile"
+  override val profilesIntro =
+    "Ein Profil bewahrt die Seiten eines Dashboards auf diesem PC auf. " +
+      "Jedes Gerät, das es verwendet, zeigt dasselbe Layout."
+  override val profilesCaption = "Profile"
+  override val noProfiles =
+    "Noch keine Profile. Öffne auf einem Dashboard oben die Anzeige-Einstellungen und wähle Layout-Profil, " +
+      "um sein Layout als Profil zu speichern, oder importiere hier eines."
+  override val importProfile = "Importieren"
+  override val rename = "Umbenennen"
+  override val duplicate = "Duplizieren"
+  override val export = "Exportieren"
+  override val delete = "Löschen"
+
+  override fun profileDetail(devices: Int, savedAgoMs: Long): String {
+    val used = when (devices) {
+      0 -> "Nicht in Verwendung"
+      1 -> "Von 1 verbundenen Gerät verwendet"
+      else -> "Von $devices verbundenen Geräten verwendet"
+    }
+    return "$used \u00b7 gespeichert ${ago(savedAgoMs)}"
+  }
+
+  override val renameTitle = "Profil umbenennen"
+  override val profileName = "Name"
+  override val save = "Speichern"
+
+  override fun deleteTitle(name: String) = "\u201e$name\u201c löschen?"
+
+  override fun deleteMessage(devices: Int) = when (devices) {
+    0 -> "Das Profil wird endgültig gelöscht. Ein Gerät, das es verwendet hat, behält sein Layout."
+
+    1 -> "Das Profil wird endgültig gelöscht. Das Gerät, das es gerade verwendet, behält sein Layout als eigenes."
+
+    else ->
+      "Das Profil wird endgültig gelöscht. Die $devices Geräte, die es gerade verwenden, " +
+        "behalten ihr Layout als eigenes."
+  }
+
+  override val keep = "Behalten"
+
+  override fun profileExported(path: String) = "Exportiert nach $path"
+
+  override fun profileExportExists(path: String) =
+    "$path gibt es schon und wurde nicht verändert. Exportiere unter einem anderen Namen."
+
+  override fun profileImported(name: String) = "\u201e$name\u201c hinzugefügt"
+
+  override val exportTitle = "Profil exportieren"
+  override val importTitle = "Profil importieren"
+  override val profileNotOne = "Diese Datei ist kein VDTerminal-Profil."
+  override val profileTooNew =
+    "Dieses Profil stammt aus einem neueren VDTerminal. Aktualisiere dieses hier, um es zu importieren."
+  override val profileFailed = "Das hat nicht geklappt; das Protokoll sagt, warum."
+  override val devicesCaption = "Verbundene Geräte"
+  override val devicesHelp =
+    "Ein Gerät wechselt, sobald du wählst. Ein Layout, das es nur auf dem Gerät gab, wird vorher als Profil gespeichert."
+  override val colProfile = "Profil"
+  override val ownLayout = "Keines (eigenes Layout)"
+
   override val navLogs = "Protokoll"
   override val serverRunning = "Server läuft"
   override val serverStarting = "Server startet"

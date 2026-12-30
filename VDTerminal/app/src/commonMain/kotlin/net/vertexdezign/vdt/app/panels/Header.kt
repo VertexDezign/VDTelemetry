@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Edit
@@ -83,6 +85,9 @@ fun Header(
   onLanguageChange: (Language?) -> Unit = {},
   numberStyle: NumberStyle? = null,
   onNumberStyleChange: (NumberStyle?) -> Unit = {},
+  /** The layout profile in use, or null for this device's own layout. */
+  profileName: String? = null,
+  onOpenProfiles: () -> Unit = {},
   brandLogo: ImageBitmap? = null,
 ) {
   val strings = LocalStrings.current
@@ -162,6 +167,8 @@ fun Header(
           onLanguageChange,
           numberStyle,
           onNumberStyleChange,
+          profileName,
+          onOpenProfiles,
           accent.text,
         )
         WakeLockButton(wakeLock, onToggleWakeLock, accent.text)
@@ -274,6 +281,8 @@ private fun DisplaySettings(
   onLanguageChange: (Language?) -> Unit,
   numberStyle: NumberStyle?,
   onNumberStyleChange: (NumberStyle?) -> Unit,
+  profileName: String?,
+  onOpenProfiles: () -> Unit,
   tint: Color,
 ) {
   val strings = LocalStrings.current.settings
@@ -311,8 +320,43 @@ private fun DisplaySettings(
             ViewTab(option.example, numberStyle == option, { onNumberStyleChange(option) })
           }
         }
+        // Not one of this device's own settings like the rest, but where a layout is set once and left.
+        // Only the way to the picker: there can be any number of profiles, and one can be added there.
+        val profiles = LocalStrings.current.profiles
+        SettingRow(profiles.title) {
+          MenuButton(profileName ?: profiles.thisDeviceOnly) {
+            open = false
+            onOpenProfiles()
+          }
+        }
       }
     }
+  }
+}
+
+/** A value in the settings menu that opens something to change it, as the chevron says. */
+@Composable
+private fun MenuButton(label: String, onClick: () -> Unit) {
+  Row(
+    Modifier
+      .heightIn(min = 32.dp)
+      .clip(RoundedCornerShape(4.dp))
+      .background(VdtColors.TrackGray)
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(start = 8.dp, end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(
+      label,
+      fontSize = 11.sp,
+      fontWeight = FontWeight.Bold,
+      color = VdtColors.TextDark,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.widthIn(max = 220.dp),
+    )
+    Icon(Icons.Filled.ChevronRight, null, tint = VdtColors.DarkGray, modifier = Modifier.size(16.dp))
   }
 }
 

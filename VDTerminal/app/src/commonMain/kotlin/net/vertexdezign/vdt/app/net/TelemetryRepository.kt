@@ -5,10 +5,13 @@ import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -212,6 +215,12 @@ class TelemetryRepository(private val scope: CoroutineScope, private val wsUrl: 
     _formatVersions.value = if (version.isNullOrBlank()) current - channel else current + (channel to version)
   }
 
+  // The saved layouts, and the desktop app's request to change to one, for ProfileSync. Events rather
+  // than a state: the list sent on every connect is also the cue to save what an outage held up, and an
+  // unchanged list would never leave a StateFlow. A channel, so nothing is lost before it is collected.
+  private val _profileMessages = Channel<ServerMessage>(Channel.UNLIMITED)
+  val profileMessages: Flow<ServerMessage> = _profileMessages.receiveAsFlow()
+
   private val _connection = MutableStateFlow(ConnectionState.Connecting)
   val connection: StateFlow<ConnectionState> = _connection.asStateFlow()
 
@@ -365,6 +374,10 @@ class TelemetryRepository(private val scope: CoroutineScope, private val wsUrl: 
 
                     is ServerMessage.MapLayers -> {
                       _mapLayers.value = msg.data
+                    }
+
+                    is ServerMessage.Profiles, is ServerMessage.UseProfile -> {
+                      _profileMessages.trySend(msg)
                     }
 
                     is ServerMessage.Error -> {

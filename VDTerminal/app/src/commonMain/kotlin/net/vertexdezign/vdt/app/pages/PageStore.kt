@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
 import net.vertexdezign.vdt.app.layout.Axis
 import net.vertexdezign.vdt.app.layout.Child
 import net.vertexdezign.vdt.app.layout.Empty
@@ -94,6 +96,19 @@ class PageStore(private val settings: Settings) {
       )
     persist(_pages.value + page)
     return page
+  }
+
+  /** Whether the pages were ever changed on this device; false while they are still the seeds. */
+  val customized: Boolean get() = settings.hasKey(KEY) || settings.hasKey(LEGACY_KEY)
+
+  /** The pages as they are stored, for a profile (see [net.vertexdezign.vdt.ProfileContent.pages]). */
+  fun export(): JsonArray = json.encodeToJsonElement(ListSerializer, _pages.value).jsonArray
+
+  /** Replaces every page with a profile's; false, changing nothing, when [stored] is no list of pages. */
+  fun replaceAll(stored: JsonArray): Boolean {
+    val list = runCatching { json.decodeFromJsonElement(ListSerializer, stored) }.getOrNull() ?: return false
+    persist(list.map(::sanitize))
+    return true
   }
 
   /**

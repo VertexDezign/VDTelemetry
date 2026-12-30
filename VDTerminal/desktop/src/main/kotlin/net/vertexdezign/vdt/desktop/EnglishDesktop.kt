@@ -3,6 +3,61 @@ package net.vertexdezign.vdt.desktop
 /** The desktop window in English — the catalogue outside a German system, see [DesktopStrings]. */
 object EnglishDesktop : DesktopStrings {
   override val navConnect = "Connect"
+  override val navProfiles = "Profiles"
+  override val profilesTitle = "Layout profiles"
+  override val profilesIntro =
+    "A profile keeps a dashboard\u2019s pages on this PC. Every device that uses it shows the same layout."
+  override val profilesCaption = "Profiles"
+  override val noProfiles =
+    "No profiles yet. On a dashboard, open the display settings in the header and choose Layout profile " +
+      "to save its layout as one, or import one here."
+  override val importProfile = "Import"
+  override val rename = "Rename"
+  override val duplicate = "Duplicate"
+  override val export = "Export"
+  override val delete = "Delete"
+
+  override fun profileDetail(devices: Int, savedAgoMs: Long): String {
+    val used = when (devices) {
+      0 -> "Not in use"
+      1 -> "Used by 1 connected device"
+      else -> "Used by $devices connected devices"
+    }
+    return "$used \u00b7 saved ${ago(savedAgoMs)}"
+  }
+
+  override val renameTitle = "Rename profile"
+  override val profileName = "Name"
+  override val save = "Save"
+
+  override fun deleteTitle(name: String) = "Delete \u201c$name\u201d?"
+
+  override fun deleteMessage(devices: Int) = when (devices) {
+    0 -> "The profile is gone for good. A device that used it keeps the layout it has."
+    1 -> "The profile is gone for good. The device using it now keeps the layout it has, as its own."
+    else -> "The profile is gone for good. The $devices devices using it now keep the layout they have, as their own."
+  }
+
+  override val keep = "Keep it"
+
+  override fun profileExported(path: String) = "Exported to $path"
+
+  override fun profileExportExists(path: String) =
+    "$path already exists and was left as it is. Export under another name."
+
+  override fun profileImported(name: String) = "\u201c$name\u201d added"
+
+  override val exportTitle = "Export profile"
+  override val importTitle = "Import profile"
+  override val profileNotOne = "That file is not a VDTerminal profile."
+  override val profileTooNew = "That profile is from a newer VDTerminal. Update this one to import it."
+  override val profileFailed = "That did not work; the log says why."
+  override val devicesCaption = "Connected devices"
+  override val devicesHelp =
+    "A device changes as soon as you choose. A layout that was only on the device is saved as a profile first."
+  override val colProfile = "Profile"
+  override val ownLayout = "None (own layout)"
+
   override val navLogs = "Logs"
   override val serverRunning = "Server running"
   override val serverStarting = "Server starting"

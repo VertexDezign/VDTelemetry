@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
 import net.vertexdezign.vdt.app.Screen
 
 /**
@@ -68,6 +70,17 @@ class FavouritesStore(private val settings: Settings) {
         else -> current + favourite
       },
     )
+  }
+
+  /** Whether the pins were ever changed on this device; false while they are still the seeds. */
+  val customized: Boolean get() = settings.hasKey(KEY)
+
+  /** The pins as they are stored, for a profile (see [net.vertexdezign.vdt.ProfileContent.favourites]). */
+  fun export(): JsonArray = json.encodeToJsonElement(Serializer, _favourites.value).jsonArray
+
+  /** Replaces the pins with a profile's; ones that can't be read leave the row as it is. */
+  fun replaceAll(stored: JsonArray) {
+    runCatching { json.decodeFromJsonElement(Serializer, stored) }.getOrNull()?.let { persist(it.take(MAX)) }
   }
 
   private fun persist(list: List<Favourite>) {

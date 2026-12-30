@@ -24,10 +24,12 @@ import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -151,7 +153,7 @@ private const val STOP_JOIN_MS = 3000L
  * coverage trail and the course progress live here.
  *
  * Run headless by [main]; the desktop app runs one in-process and reads its state flows ([addresses],
- * [dashboards], [formatVersions], [channelStats], [update]).
+ * [dashboards], [profiles], [formatVersions], [channelStats], [update]).
  */
 class VdtServer(private val settings: ServerSettings) {
   private val log = LoggerFactory.getLogger("VDTerminal")
@@ -189,6 +191,21 @@ class VdtServer(private val settings: ServerSettings) {
 
   /** The dashboards connected right now (open WebSocket sessions), with how each keeps its screen on. */
   val dashboards: StateFlow<List<DashboardSession>> = dashboardSessions.sessions
+
+  /** The dashboards' saved layouts. The desktop app's Profiles page works on it directly. */
+  val profiles = ProfileStore(settings.dataDir)
+
+  // Which dashboard (its session's id) is asked to change to which profile. Collected by every session,
+  // each taking its own; buffered so a click in the window never waits on a slow socket.
+  private val profileRequests = MutableSharedFlow<Pair<Long, String?>>(extraBufferCapacity = 64)
+
+  /**
+   * Asks the dashboard with this session [id] to change to [profile], or to a layout of its own when
+   * null. It shows in [dashboards] once the dashboard has done so.
+   */
+  fun requestProfile(id: Long, profile: String?) {
+    profileRequests.tryEmit(id to profile)
+  }
 
   private val formatVersionsState = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -718,6 +735,23 @@ class VdtServer(private val settings: ServerSettings) {
                 send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
               }
             }
+          // Undispatched, so it listens before the dashboard is told anything: a request is not kept for
+          // whoever comes later.
+          val profileRequestJob =
+            launch(start = CoroutineStart.UNDISPATCHED) {
+              profileRequests.collect { (id, profile) ->
+                if (id != sessionId) return@collect
+                val message: ServerMessage = ServerMessage.UseProfile(profile)
+                send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
+              }
+            }
+          val profilesJob =
+            launch {
+              profiles.profiles.collect { data ->
+                val message: ServerMessage = ServerMessage.Profiles(data, TerminalVersion.raw)
+                send(Frame.Text(json.encodeToString(ServerMessage.serializer(), message)))
+              }
+            }
           // The raster rows never cross the WebSocket -- only legends + a content-derived version, so
           // the app knows when to refetch the PNG from /api/map-layer/{id}.
           val mapLayersJob =
@@ -781,6 +815,8 @@ class VdtServer(private val settings: ServerSettings) {
             channelStatsJob.cancel()
             fieldStatusJob.cancel()
             mapLayersJob.cancel()
+            profilesJob.cancel()
+            profileRequestJob.cancel()
             // This dashboard is gone, so its planes stop counting toward the union: the last one to
             // leave takes the mod's sweep with it. Last, because it can throw: a changed union is
             // written straight to commands.xml, and a failed write must not leave the session counted.
@@ -866,6 +902,8 @@ class VdtServer(private val settings: ServerSettings) {
         }
 
         wakeLockLogRoute(dashboardSessions::report)
+
+        profileRoutes(profiles, dashboardSessions::usesProfile)
 
         // The built wasm dashboard. Declared last so /health, /ws and /api take precedence.
         dashboardRoute()

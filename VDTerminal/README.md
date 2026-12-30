@@ -114,7 +114,7 @@ that does not parse is set aside as `settings.yml.broken` and the defaults used.
 | `VDT_PORT`          | `3001`                                                              | server port                                                                                                                                |
 | `VDT_UPDATE_CHECK`  | `on`                                                                | `off` stops the daily look at GitHub for a newer release (see "Update check" below)                                                        |
 | `VDT_HTTPS_PORT`    | `3443`                                                              | HTTPS listener beside `VDT_PORT`, for a tablet's wake lock (self-signed; see display mode below); `0` switches it off                      |
-| `VDT_DATA_DIR`      | `%APPDATA%\VDTerminal` (Windows), `~/.config/VDTerminal`            | where the terminal keeps what it makes for itself — `settings.yml`, the HTTPS certificate, the log; honours `XDG_CONFIG_HOME`              |
+| `VDT_DATA_DIR`      | `%APPDATA%\VDTerminal` (Windows), `~/.config/VDTerminal`            | where the terminal keeps what it makes for itself — `settings.yml`, the HTTPS certificate, the log, the layout profiles; honours `XDG_CONFIG_HOME` |
 | `VDT_GAME_DIR`      | OS-specific FS25 profile dir (Windows / Linux+Proton)               | game directory                                                                                                                             |
 | `VDT_FILE`          | `<gameDir>/modSettings/FS25_vdTelemetry/telemetry/vdTelemetry.json` | telemetry file to watch; its folder is where every other channel file is read from, and where the command file is derived from — see below |
 | `VDT_COMMAND_FILE`  | `<the same mod folder>/commands/commands.xml`                       | command file the server writes; derived from `VDT_FILE` unless set                                                                         |
@@ -228,8 +228,8 @@ http://<host>:3001/?display=off       # back to the normal shell
 The parameter is applied once and then remembered per browser, so the bare address keeps working on
 that device — a reload, a crash, or a home-screen shortcut all come back to the same screen. The
 seeded pages are `vehicle`, `farm` and `pillar`; a page you made yourself shows its own `?display=…` address in
-the page edit toolbar. Nothing is shared between devices: pages, favourites and widget state are
-per-browser `localStorage`, so the phone's layout is its own.
+the page edit toolbar. Pages, favourites and widget state are per-browser `localStorage`, so the
+phone's layout is its own — unless it follows a [layout profile](#layout-profiles).
 
 A display drops the header, the bottom bar, the launcher, the notification centre, the page's own
 settings, page swipe, and the auto-switch to the Farm page when you step out of the tractor. It keeps the loading and
@@ -439,6 +439,31 @@ only where you make them.
 
 Pages from before this (the 12 × 7 cell grid, `vdt.pages.v2`) are converted to trees on first load
 and saved under `vdt.pages.v3`; the old key is left in storage untouched.
+
+## Layout profiles
+
+A device can follow a **profile**: its pages, bottom-bar pins and widget state, kept on the server as
+`<VDT_DATA_DIR>/profiles/<id>.json`, so they outlive the browser's storage and several devices can
+share them (issue #243). Theme, size, language and number style are not in it; those belong to the device.
+
+- **On a dashboard**, the header's display settings open the picker: follow a profile, go back to a
+  layout of the device's own, or save the current one as a new profile.
+- **In the desktop app**, the Profiles page renames, duplicates, deletes, exports and imports them, and
+  shows which connected device follows which — and changes it, which is the only way for a phone in
+  display mode. An import is always a new profile.
+- **Headless**, `profiles/` is the interface: an exported profile and a stored one are the same file.
+  Copy one in, whatever it is called, and restart the server.
+
+The browser's storage stays what the app runs on (`ProfileSync.kt`). A change to a page or a pin is saved
+two seconds later; a zoom or a filter only goes along with one. A newer version is taken when the page
+opens and offered while it is open, so tiles never move under a driver's thumb. Every save names the
+revision it is based on, and the server refuses an old one (`ProfileStore.kt`): if two devices changed
+the layout, the second is asked which one stays. A layout that exists only on a device is saved as a
+profile before another replaces it. A page left open across a server update stops saving until it is
+reloaded, since it would blank out widgets it doesn't know.
+
+`PROFILE_FORMAT` (`shared/.../Profile.kt`) goes up when the stored pages change in a way an older
+terminal can't read — with `PageStore`'s key, that is — and a profile from a newer format is refused.
 
 ## Languages
 
