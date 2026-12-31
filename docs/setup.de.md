@@ -199,6 +199,19 @@ Einstellungen, die das Feld gesperrt anzeigen. Beende VDTerminal, bevor du es mi
 startest: Ein erneuter Start, während es läuft, holt nur sein Fenster nach vorne, und die Variable
 würde nicht verwendet.)
 
+## Dein Layout behalten und teilen
+
+Die Seiten, die du einrichtest, liegen im Browser dieses einen Geräts. Um sie auf dem PC aufzubewahren,
+speicherst du sie als **Profil**: Tippe oben im Dashboard auf die Anzeige-Einstellungen, dann auf
+**Layout-Profil**, gib einen Namen ein und drücke **SPEICHERN**. Ab dann wird jede Änderung an einer Seite
+oder an den angehefteten Knöpfen von selbst gespeichert; Zoom und Filter einer Kachel erst zusammen mit der
+nächsten solchen Änderung. Jedes andere Gerät kann dasselbe Profil verwenden — oder ein eigenes, eines fürs
+Tablet und eines fürs Handy.
+
+Die Seite **Profile** in VDTerminal auf dem PC zeigt sie alle. Dort benennst du sie um, duplizierst und
+löschst sie, wählst, welches verbundene Gerät welches verwendet, und gibst eines mit **Exportieren** als
+Datei weiter. Wer sie bekommt, fügt sie mit **Importieren** hinzu.
+
 ## Einstellungen, die sich lohnen
 
 Im Spiel unter *Einstellungen → Allgemeine Einstellungen → VDTelemetry*:

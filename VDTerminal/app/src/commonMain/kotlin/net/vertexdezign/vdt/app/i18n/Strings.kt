@@ -23,6 +23,7 @@ interface Strings {
   val numbers: Numbers
   val shell: ShellStrings
   val settings: SettingsStrings
+  val profiles: ProfilesStrings
   val launcher: LauncherStrings
   val display: DisplayStrings
   val apps: AppTitles

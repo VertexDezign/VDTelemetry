@@ -6,7 +6,7 @@ import net.vertexdezign.vdt.ServerMessage
 /**
  * The channel name and format version [msg] carries, for [ModFormat]'s comparison: null for a message
  * that is not a mod channel (the server's own diagnostics, its derived field status and course
- * progress), and a null version for a channel that has just gone away -- which drops it from the
+ * progress, the saved profiles), and a null version for a channel that has just gone away -- which drops it from the
  * comparison rather than leaving the last file's version standing.
  */
 internal fun formatVersionOf(msg: ServerMessage): Pair<String, String?>? = when (msg) {
@@ -51,6 +51,6 @@ internal fun formatVersionOf(msg: ServerMessage): Pair<String, String?>? = when 
   is ServerMessage.Weather -> "weather" to msg.data?.version
 
   is ServerMessage.GpsCourseProgress, is ServerMessage.FieldStatus, is ServerMessage.ChannelStats,
-  is ServerMessage.Error,
+  is ServerMessage.Profiles, is ServerMessage.UseProfile, is ServerMessage.Error,
   -> null
 }

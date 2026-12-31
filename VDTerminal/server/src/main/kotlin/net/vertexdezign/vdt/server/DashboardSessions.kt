@@ -18,13 +18,15 @@ data class DashboardSession(
   val page: String? = null,
   /** How it last said it keeps its screen on; null until it reported. */
   val wakeLock: WakeLockReport? = null,
+  /** The profile it last said it uses, by id; null for a layout of its own, or before it said. */
+  val profile: String? = null,
 )
 
 /**
- * The dashboards connected right now, and how each keeps its screen on.
+ * The dashboards connected right now, how each keeps its screen on, and which profile it uses.
  *
- * A wake-lock report arrives over plain HTTP (`/api/wake-lock`), not over the dashboard's WebSocket,
- * so the two are joined by the page: a dashboard makes up an id when it loads and sends it with both
+ * Both reports arrive over plain HTTP (`/api/wake-lock`, `/api/profile-in-use`), not over the
+ * dashboard's WebSocket, so the two are joined by the page: a dashboard makes up an id when it loads and sends it with both
  * (`?page=`). An address would not do — two browsers on one PC, or two tablets behind one router,
  * share it, and the one that never asked for the lock would show the other's. The latest report per
  * page is kept, for the socket a page opens again after a dropped connection.
@@ -36,18 +38,25 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   private val state = MutableStateFlow<List<DashboardSession>>(emptyList())
 
   // Anything on the LAN can post a report, so the addresses remembered are capped: the oldest goes.
-  private val lastReport =
-    object : LinkedHashMap<String, WakeLockReport>() {
-      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, WakeLockReport>) =
-        size > MAX_REMEMBERED_REPORTS
+  private val lastReport = Remembered<WakeLockReport>()
+  private val lastProfile = Remembered<String?>()
+
+  private class Remembered<T> : LinkedHashMap<String, T>() {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>) = size > MAX_REMEMBERED_REPORTS
+
+    fun remember(key: String, value: T) {
+      remove(key) // re-inserted last, so it is the newest
+      put(key, value)
     }
+  }
 
   val sessions: StateFlow<List<DashboardSession>> = state.asStateFlow()
 
   @Synchronized
   fun open(id: Long, address: String, userAgent: String?, page: String? = null) {
+    val key = key(address, page)
     val session =
-      DashboardSession(id, address, browserSummary(userAgent), now(), page, lastReport[key(address, page)])
+      DashboardSession(id, address, browserSummary(userAgent), now(), page, lastReport[key], lastProfile[key])
     state.update { it + session }
   }
 
@@ -65,19 +74,20 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   fun report(address: String, page: String?, incoming: WakeLockReport) {
     val report = incoming.copy(error = incoming.error?.let(::loggable))
     val key = key(address, page)
-    lastReport.remove(key) // re-inserted last, so it is the newest
-    lastReport[key] = report
-    state.update { sessions ->
-      sessions.map {
-        if (key(it.address, it.page) ==
-          key
-        ) {
-          it.copy(wakeLock = report)
-        } else {
-          it
-        }
-      }
-    }
+    lastReport.remember(key, report)
+    updateSessions(key) { it.copy(wakeLock = report) }
+  }
+
+  /** Notes that the sessions of [page] use [profile], joined the way [report] is. */
+  @Synchronized
+  fun usesProfile(address: String, page: String?, profile: String?) {
+    val key = key(address, page)
+    lastProfile.remember(key, profile)
+    updateSessions(key) { it.copy(profile = profile) }
+  }
+
+  private fun updateSessions(key: String, change: (DashboardSession) -> DashboardSession) {
+    state.update { sessions -> sessions.map { if (key(it.address, it.page) == key) change(it) else it } }
   }
 
   private fun key(address: String, page: String?) = if (page != null) "page:$page" else "address:$address"

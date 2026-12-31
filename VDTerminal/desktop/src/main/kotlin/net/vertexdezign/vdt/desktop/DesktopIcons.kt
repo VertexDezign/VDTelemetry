@@ -8,8 +8,11 @@ import net.vertexdezign.vdt.desktop.resources.check_circle
 import net.vertexdezign.vdt.desktop.resources.coffee
 import net.vertexdezign.vdt.desktop.resources.computer
 import net.vertexdezign.vdt.desktop.resources.content_copy
+import net.vertexdezign.vdt.desktop.resources.dashboard_customize
+import net.vertexdezign.vdt.desktop.resources.delete
 import net.vertexdezign.vdt.desktop.resources.do_not_disturb_on
 import net.vertexdezign.vdt.desktop.resources.download
+import net.vertexdezign.vdt.desktop.resources.edit
 import net.vertexdezign.vdt.desktop.resources.error
 import net.vertexdezign.vdt.desktop.resources.folder_open
 import net.vertexdezign.vdt.desktop.resources.hourglass_top
@@ -27,6 +30,7 @@ import net.vertexdezign.vdt.desktop.resources.search
 import net.vertexdezign.vdt.desktop.resources.settings
 import net.vertexdezign.vdt.desktop.resources.stop_circle
 import net.vertexdezign.vdt.desktop.resources.tablet_android
+import net.vertexdezign.vdt.desktop.resources.upload
 import net.vertexdezign.vdt.desktop.resources.warning
 import org.jetbrains.compose.resources.vectorResource
 
@@ -48,8 +52,11 @@ object DesktopIcons {
   val Coffee: ImageVector @Composable get() = vectorResource(Res.drawable.coffee)
   val Computer: ImageVector @Composable get() = vectorResource(Res.drawable.computer)
   val ContentCopy: ImageVector @Composable get() = vectorResource(Res.drawable.content_copy)
+  val DashboardCustomize: ImageVector @Composable get() = vectorResource(Res.drawable.dashboard_customize)
+  val Delete: ImageVector @Composable get() = vectorResource(Res.drawable.delete)
   val DoNotDisturbOn: ImageVector @Composable get() = vectorResource(Res.drawable.do_not_disturb_on)
   val Download: ImageVector @Composable get() = vectorResource(Res.drawable.download)
+  val Edit: ImageVector @Composable get() = vectorResource(Res.drawable.edit)
   val ErrorOutline: ImageVector @Composable get() = vectorResource(Res.drawable.error)
   val FolderOpen: ImageVector @Composable get() = vectorResource(Res.drawable.folder_open)
   val HourglassTop: ImageVector @Composable get() = vectorResource(Res.drawable.hourglass_top)
@@ -67,5 +74,6 @@ object DesktopIcons {
   val Settings: ImageVector @Composable get() = vectorResource(Res.drawable.settings)
   val StopCircle: ImageVector @Composable get() = vectorResource(Res.drawable.stop_circle)
   val TabletAndroid: ImageVector @Composable get() = vectorResource(Res.drawable.tablet_android)
+  val Upload: ImageVector @Composable get() = vectorResource(Res.drawable.upload)
   val Warning: ImageVector @Composable get() = vectorResource(Res.drawable.warning)
 }

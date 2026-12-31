@@ -15,6 +15,8 @@ How this file is used (README.md, "Changelog"):
 
 ### Added
 
+- Layout profiles: save a dashboard's pages on the PC under a name, use them on any device, and have changes saved by themselves. (#243)
+- VDTerminal has a Profiles page: rename, copy and delete profiles, export and import them to share with friends, and choose which connected device uses which. (#243)
 - Realistic Harvesting: harvest strategy, Auto-Trim and Anti-Slug can be switched from the tablet on a tier 4 machine. (#219)
 - Realistic Harvesting: the settings show the loss from separation and cleaning, the tailings, the crop's quality class and its best moisture range, and a poor quality class shows on the combine screen. (#219)
 - Realistic Harvesting: the Systems page shows moisture, dew and the drying forecast, where the engine power goes, fuel use, slope and wear on a machine of tier 3. (#219)

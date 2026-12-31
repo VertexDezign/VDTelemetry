@@ -17,12 +17,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import net.vertexdezign.vdt.ProfileInUse
 import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.app.alerts.AlertEngine
 import net.vertexdezign.vdt.app.alerts.AlertInputs
@@ -32,6 +34,8 @@ import net.vertexdezign.vdt.app.apps.AppRegistry
 import net.vertexdezign.vdt.app.net.ConnectionState
 import net.vertexdezign.vdt.app.net.TelemetryRepository
 import net.vertexdezign.vdt.app.pages.PageStore
+import net.vertexdezign.vdt.app.profiles.HttpProfileApi
+import net.vertexdezign.vdt.app.profiles.ProfileSync
 import net.vertexdezign.vdt.app.state.DisplayRequest
 import net.vertexdezign.vdt.app.state.DisplayStore
 import net.vertexdezign.vdt.app.state.FavouritesStore
@@ -157,6 +161,20 @@ fun main() {
     }
   }
 
+  // The layout, and the profile on the server it may follow.
+  val pages = PageStore(settings)
+  val favourites = FavouritesStore(settings)
+  val profileApi = HttpProfileApi("${location.protocol}//${location.host}")
+  val profiles =
+    ProfileSync(scope, settings, pages, favourites, profileApi, { language.currentStrings().profiles.ownLayoutName })
+  profiles.start(repository.profileMessages)
+  // Said again on every connect, since a restarted server has not heard it.
+  scope.launch {
+    combine(repository.connection, profiles.inUse) { connection, inUse ->
+      if (connection == ConnectionState.Connected) ProfileInUse(inUse) else null
+    }.distinctUntilChanged().collect { report -> report?.let { profileApi.reportInUse(page, it.profile) } }
+  }
+
   val store =
     VdtStore(
       telemetry = repository.telemetry,
@@ -191,9 +209,10 @@ fun main() {
       brandImageUrl = brandImageUrl,
       coverageResetUrl = coverageResetUrl,
       settings = settings,
-      pages = PageStore(settings),
+      pages = pages,
+      profiles = profiles,
       alerts = alerts,
-      favourites = FavouritesStore(settings),
+      favourites = favourites,
       display = display,
       theme = ThemeStore(settings, systemPrefersDark()),
       uiScale = UiScaleStore(settings),
@@ -203,6 +222,14 @@ fun main() {
         wakeLock.value = currentWakeStatus()
       },
       onOpenSecureAddress = { httpsPort.value?.let(SecureOrigin::open) },
+      onReload = {
+        // Without the query once display mode was left: `?display=` would pin the device again.
+        if (display.target.value == null && location.search.isNotEmpty()) {
+          location.assign(location.pathname)
+        } else {
+          location.reload()
+        }
+      },
       onCommand = repository::send,
     )
 

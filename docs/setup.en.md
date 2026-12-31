@@ -186,6 +186,17 @@ off, so an old time there points back to step 1 above. *Where VDTerminal looks* 
 page, which shows the field locked. Quit VDTerminal before starting it with the variable: starting it
 again while it runs only brings its window forward, and the variable would not be used.)
 
+## Keep your layout, and share it
+
+The pages you arrange are stored in the browser of that one device. To keep them on the PC, save them as
+a **profile**: tap the display settings in the dashboard's header, then **Layout profile**, enter a name
+and press **SAVE**. From then on every change to a page or to the pinned buttons is saved by itself; the
+zoom and filters of a tile are only saved along with the next such change. Any other device can use the
+same profile — or its own, one for the tablet and one for the phone.
+
+VDTerminal's **Profiles** page on the PC lists them all. There you rename, copy and delete them, choose
+which connected device uses which, and **Export** one to a file for a friend, who adds it with **Import**.
+
 ## Settings worth knowing
 
 In game, under *Settings → General Settings → VDTelemetry*:

@@ -6,23 +6,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import net.vertexdezign.vdt.app.alerts.AlertBannerHost
 import net.vertexdezign.vdt.app.alerts.NotificationCenter
 import net.vertexdezign.vdt.app.apps.AppRegistry
@@ -34,6 +39,8 @@ import net.vertexdezign.vdt.app.pages.Page
 import net.vertexdezign.vdt.app.panels.Footer
 import net.vertexdezign.vdt.app.panels.Header
 import net.vertexdezign.vdt.app.panels.rememberBrandLogo
+import net.vertexdezign.vdt.app.profiles.ProfileNoticeBar
+import net.vertexdezign.vdt.app.profiles.ProfilePicker
 import net.vertexdezign.vdt.app.state.Favourite
 import net.vertexdezign.vdt.app.state.FavouritesStore
 import net.vertexdezign.vdt.app.state.LocalVdtStore
@@ -84,6 +91,9 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
 
     var launcherOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
+    var profilesOpen by remember { mutableStateOf(false) }
+    val layoutGeneration by store.profiles.generation.collectAsState()
+    val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
 
     // The one way into a screen change, shared by the shell, the launcher and any widget that
@@ -124,36 +134,49 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
         // the one part of the picture that isn't the instrument. Leaving display mode restores it.
         Box(modifier.fillMaxSize().background(if (pinned != null) VdtColors.Black else VdtColors.Light)) {
           val data = telemetry
-          when {
-            // A display owns the whole viewport, including the pre-first-frame state — see [DisplayShell].
-            // Navigation is inert there: the device is pinned to one screen, so a widget that would
-            // otherwise open an app has nowhere to go, and the way to change what's shown is the URL.
-            pinned != null ->
-              CompositionLocalProvider(LocalNavigator provides NoNavigation) {
-                DisplayShell(
-                  screen = resolveDisplay(pinned, pages),
-                  target = pinned,
-                  pages = pages,
-                  ready = data != null,
-                  onExit = store.display::clear,
-                )
-              }
+          // A layout taken from a profile starts its screen afresh: a tile reads its view state once, and
+          // would go on with the zoom and filters it had before.
+          key(layoutGeneration) {
+            when {
+              // A display owns the whole viewport, including the pre-first-frame state — see [DisplayShell].
+              // Navigation is inert there: the device is pinned to one screen, so a widget that would
+              // otherwise open an app has nowhere to go, and the way to change what's shown is the URL.
+              pinned != null ->
+                CompositionLocalProvider(LocalNavigator provides NoNavigation) {
+                  DisplayShell(
+                    screen = resolveDisplay(pinned, pages),
+                    target = pinned,
+                    pages = pages,
+                    ready = data != null,
+                    onExit = store.display::clear,
+                  )
+                }
 
-            data == null -> LoadingScreen()
+              data == null -> LoadingScreen()
 
-            else ->
-              CompositionLocalProvider(LocalNavigator provides openScreen) {
-                Shell(
-                  data,
-                  screen,
-                  pages,
-                  editing = editing,
-                  onOpenScreen = openScreen,
-                  onToggleEdit = { editing = !editing },
-                  onOpenLauncher = { launcherOpen = true },
-                  onOpenNotifications = { notificationsOpen = true },
-                )
-              }
+              else ->
+                CompositionLocalProvider(LocalNavigator provides openScreen) {
+                  Shell(
+                    data,
+                    screen,
+                    pages,
+                    editing = editing,
+                    onOpenScreen = openScreen,
+                    onToggleEdit = { editing = !editing },
+                    onOpenLauncher = { launcherOpen = true },
+                    onOpenNotifications = { notificationsOpen = true },
+                    onOpenProfiles = { profilesOpen = true },
+                  )
+                }
+            }
+          }
+
+          // Over the display's screen, at the foot: it has no header to go under. The shell has its own.
+          // Dark whatever the theme, like the screen it covers: this is in the driver's eyeline at night.
+          if (pinned != null) {
+            VdtTheme(VdtPalette.Dark) {
+              ProfileNoticeBar(Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(10.dp)))
+            }
           }
 
           // Shell-level, so banners survive navigation; below the header so they don't cover its
@@ -177,6 +200,22 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
               activeIds = store.alerts.active.collectAsState().value.mapTo(mutableSetOf()) { it.rule.id },
               onClear = store.alerts::clearHistory,
               onDismiss = { notificationsOpen = false },
+            )
+          }
+
+          if (profilesOpen) {
+            ProfilePicker(
+              profiles = store.profiles.profiles.collectAsState().value,
+              inUse = store.profiles.inUse.collectAsState().value,
+              onUse = { id ->
+                profilesOpen = false
+                scope.launch { if (id == null) store.profiles.stopFollowing() else store.profiles.use(id) }
+              },
+              onSaveAsNew = { name ->
+                profilesOpen = false
+                scope.launch { store.profiles.saveAsNew(name) }
+              },
+              onDismiss = { profilesOpen = false },
             )
           }
 
@@ -259,8 +298,11 @@ private fun Shell(
   onToggleEdit: () -> Unit,
   onOpenLauncher: () -> Unit,
   onOpenNotifications: () -> Unit,
+  onOpenProfiles: () -> Unit,
 ) {
   val store = LocalVdtStore.current
+  val profiles by store.profiles.profiles.collectAsState()
+  val profileInUse by store.profiles.inUse.collectAsState()
   val wakeLock by store.wakeLock.collectAsState()
   val theme by store.theme.mode.collectAsState()
   val uiScale by store.uiScale.percent.collectAsState()
@@ -287,6 +329,8 @@ private fun Shell(
       onLanguageChange = store.language::set,
       numberStyle = numberStyle,
       onNumberStyleChange = store.language::setNumbers,
+      profileName = profiles.firstOrNull { it.id == profileInUse }?.name,
+      onOpenProfiles = onOpenProfiles,
       brandLogo = rememberBrandLogo(store.brandImageUrl, data.vehicle?.brand),
     )
 
@@ -299,6 +343,8 @@ private fun Shell(
         },
       )
     }
+
+    ProfileNoticeBar()
 
     when (screen) {
       is Screen.OpenPage ->

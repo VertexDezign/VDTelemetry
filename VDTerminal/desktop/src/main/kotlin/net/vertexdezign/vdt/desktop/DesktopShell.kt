@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.vertexdezign.vdt.app.theme.VdtColors
@@ -52,7 +53,7 @@ import net.vertexdezign.vdt.server.UpdateCheck
 import java.awt.Window
 
 /** The window's pages, in rail order. */
-enum class Page { Connect, Status, Logs, Settings }
+enum class Page { Connect, Profiles, Status, Logs, Settings }
 
 /** The whole window: the rail on the left, the chosen page beside it. */
 @Composable
@@ -108,6 +109,8 @@ private fun PageContent(
       onRetry = { if (!settingsApply.applying) controller.restart(controller.settings.value) },
     )
 
+    Page.Profiles -> ProfilesPage(state, parent = window)
+
     Page.Status -> StatusPage(controller, store, parent = window)
 
     Page.Logs -> LogsPage(log, logFolder = DesktopLogging.logFolder(controller.dataDir))
@@ -140,6 +143,9 @@ private fun Rail(
       Text(strings.appName, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = VdtColors.TextDark)
     }
     NavItem(strings.navConnect, DesktopIcons.Link, selected = page == Page.Connect) { onPage(Page.Connect) }
+    NavItem(strings.navProfiles, DesktopIcons.DashboardCustomize, selected = page == Page.Profiles) {
+      onPage(Page.Profiles)
+    }
     NavItem(strings.navStatus, DesktopIcons.MonitorHeart, selected = page == Page.Status) { onPage(Page.Status) }
     NavItem(strings.navLogs, DesktopIcons.ListAlt, selected = page == Page.Logs) { onPage(Page.Logs) }
     NavItem(strings.navSettings, DesktopIcons.Settings, selected = page == Page.Settings) { onPage(Page.Settings) }
@@ -305,7 +311,13 @@ fun ActionButton(
       Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
       Spacer(Modifier.width(6.dp))
     }
-    Text(label, fontSize = 13.sp, fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium)
+    Text(
+      label,
+      fontSize = 13.sp,
+      fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
   if (primary) {
     Button(

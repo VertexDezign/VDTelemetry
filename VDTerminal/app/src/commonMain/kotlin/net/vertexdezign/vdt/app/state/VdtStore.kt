@@ -9,6 +9,7 @@ import net.vertexdezign.vdt.app.WakeLockStatus
 import net.vertexdezign.vdt.app.alerts.AlertEngine
 import net.vertexdezign.vdt.app.net.ConnectionState
 import net.vertexdezign.vdt.app.pages.PageStore
+import net.vertexdezign.vdt.app.profiles.ProfileSync
 import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.CourseProgress
 import net.vertexdezign.vdt.model.CropCalendarData
@@ -129,6 +130,8 @@ class VdtStore(
   val favourites: FavouritesStore,
   /** Whether this device is a chrome-free display, and what it is pinned to; see [DisplayStore]. */
   val display: DisplayStore,
+  /** Which saved layout this device follows; see [ProfileSync]. */
+  val profiles: ProfileSync,
   /** Light or dark on this device; see [ThemeStore]. */
   val theme: ThemeStore,
   /** How big this device draws everything; see [UiScaleStore]. */
@@ -137,6 +140,8 @@ class VdtStore(
   val language: LanguageStore,
   val onToggleWakeLock: () -> Unit,
   val onOpenSecureAddress: () -> Unit,
+  /** Loads the page anew, for one left open across an update of the server. */
+  val onReload: () -> Unit,
   val onCommand: (ClientMessage) -> Unit,
 )
 

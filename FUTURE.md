@@ -861,6 +861,16 @@ bundled-JRE app image per OS with jpackage, and publishes a prerelease. What it 
   the export, so the symptom is an empty dashboard. `VDTelemetry:loadMap` carries the `TODO display warning in ui`.
   Both setup guides currently route around it by telling the player to read `log.txt`, which is not a fix.
 
+## Layout profiles (#243)
+
+Built 2026-12-29. What nobody has checked yet:
+
+- **On real devices.** Driven in two desktop browsers against a captured telemetry file, never on a tablet or
+  a phone in the cab.
+- **The Profiles page's dialogs.** The page was only rendered offscreen: import and export through the system's
+  file dialogs are untried on Windows and Linux, and so is changing a device's profile by clicking there (the
+  request itself is covered by `VdtServerTest`).
+
 ## The Safari 27.2 skiko workaround
 
 Safari 27.2 (iOS and macOS) left the app a white page: a JIT bug turns a float argument of a JS *tail call* into wasm
