@@ -104,7 +104,8 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
     // A machine that folds through a middle position can report the change late, so its silence proves nothing.
     if (switch.name == SwitchName.FOLD) return
     setTimeout({
-      if (tile.press === press) {
+      // A tile replaced by new settings no longer sees the answer, so it cannot say there was none.
+      if (tile.press === press && tiles[context] === tile) {
         tile.press = null
         log("${switch.id} did not change")
         deck.showAlert(context)

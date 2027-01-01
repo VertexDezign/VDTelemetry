@@ -227,7 +227,7 @@ Doppelklick; Node.js brauchst du dafür nicht. In **OpenDeck**:
 2. Lade `VDTerminal-….streamDeckPlugin` von den
    [Releases](https://github.com/VertexDezign/VDTelemetry/releases) herunter.
 3. Öffne in OpenDeck **Plugins → Aus Datei installieren** und wähle die Datei. Die Tasten stehen danach rechts in der
-   Liste unter *VDTerminal*. Ihre Namen dort sind englisch; auf dem Deck folgen sie der Sprache des Spiels.
+   Liste unter *VDTerminal*. Ihre Namen dort sind englisch; auf dem Deck sind sie deutsch, wenn das Spiel deutsch ist.
 4. Zieh die gewünschten Tasten auf das Deck. VDTerminal muss laufen, und du musst in einem Fahrzeug sitzen.
 
 Das gibt es:
@@ -240,7 +240,7 @@ Das gibt es:
   schaltet sie durch.
 
 Eine Taste zeigt `--`, wenn die Maschine diese Funktion nicht hat, und **Offline**, wenn VDTerminal nicht antwortet. Ein
-Warnzeichen nach einem Druck heisst, dass das Spiel ihn nicht ausgeführt hat. Läuft VDTerminal auf einem anderen PC,
+Warnzeichen nach einem Druck heisst, dass er nichts bewirkt hat. Läuft VDTerminal auf einem anderen PC,
 klicke in OpenDeck eine seiner Tasten an und trage die `http://`-Adresse von der Seite **Verbinden** ein; die mit
 `https://` funktioniert hier nicht.
 

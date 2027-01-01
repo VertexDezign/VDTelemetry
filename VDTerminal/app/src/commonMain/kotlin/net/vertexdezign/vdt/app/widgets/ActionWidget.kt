@@ -135,6 +135,8 @@ object ActionWidget : Widget {
       background = if (state.on) VdtColors.Green else VdtColors.Panel,
       border = if (state.on) VdtColors.Green else VdtColors.PanelBorder,
       caption = word,
+      // A bale size or work mode is only in the word: neither the fill nor the icon changes with it.
+      captionOverLabel = state.choice,
     )
   }
 }

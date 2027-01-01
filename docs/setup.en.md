@@ -224,7 +224,7 @@ What is there:
 - **Display:** speed, fuel or a fill level, on a key or on the Neo's infobar. **Next view** steps through them.
 
 A key reads `--` when the machine does not have that function, and **Offline** when VDTerminal does not answer. A warning
-mark after a press means the game did not do it. If VDTerminal runs on another PC, click any of its keys in OpenDeck and
+mark after a press means it did nothing. If VDTerminal runs on another PC, click any of its keys in OpenDeck and
 enter the `http://` address from the **Connect** page; the `https://` one does not work here.
 
 **All keys dead?** Usually Node.js is missing or too old. **Open logs** in OpenDeck's settings shows the folder; the

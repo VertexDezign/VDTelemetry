@@ -35,7 +35,7 @@ Retired plans, if the full reasoning is wanted (`git show <sha>:<file>`):
 | `baler-plan.md`        | `b925d2a` (2026-09-29)                             | the baler and bale-wrapper ISOBUS screen        |
 | `bga-control-plan.md`  | `bf8a8b7` (2026-11-07)                             | PnH BGA Control — the biogas plant page         |
 | `desktop-plan.md`      | the parent of its removal (2026-12-19)¹            | issue #225 — the desktop app around the server  |
-| `streamdeck-plan.md`   | `0dbbe52` (2027-01-01)                             | the Stream Deck plugin                          |
+| `streamdeck-plan.md`   | `3e78937` (2027-01-01)                             | the Stream Deck plugin                          |
 
 ¹ The stacked pull requests of #225 were rebased while in review, so no hash is given:
 `git log --diff-filter=D -- desktop-plan.md` finds the commit that removed it.
