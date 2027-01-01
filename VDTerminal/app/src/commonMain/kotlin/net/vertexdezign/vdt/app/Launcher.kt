@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -322,6 +323,8 @@ private fun ReorderablePageGrid(
   val centers = remember { mutableStateMapOf<Int, Offset>() }
   var dragIndex by remember { mutableStateOf<Int?>(null) }
   var dragOffset by remember { mutableStateOf(Offset.Zero) }
+  // The drag handler outlives a reorder, and [onReorder] knows the pages by the order they had before it.
+  val currentOnReorder by rememberUpdatedState(onReorder)
 
   fun nearest(point: Offset): Int? = pages.indices
     .filter { centers[it] != null }
@@ -357,15 +360,8 @@ private fun ReorderablePageGrid(
             modifier =
             Modifier
               .zIndex(if (dragging) 1f else 0f)
-              .graphicsLayer {
-                if (dragging) {
-                  translationX = dragOffset.x
-                  translationY = dragOffset.y
-                  scaleX = 1.05f
-                  scaleY = 1.05f
-                  shadowElevation = 8f
-                }
-              }
+              // Measured and dragged outside the layer below, in the slot's own space: inside it the centre
+              // moves along with the tile, and the distance dragged would count twice.
               .onGloballyPositioned { c ->
                 gridCoords?.let { grid -> centers[i] = grid.localBoundingBoxOf(c).center }
               }
@@ -380,7 +376,7 @@ private fun ReorderablePageGrid(
                     dragOffset += delta
                   },
                   onDragEnd = {
-                    centers[i]?.let { origin -> nearest(origin + dragOffset)?.let { onReorder(i, it) } }
+                    centers[i]?.let { origin -> nearest(origin + dragOffset)?.let { currentOnReorder(i, it) } }
                     dragIndex = null
                     dragOffset = Offset.Zero
                   },
@@ -389,6 +385,15 @@ private fun ReorderablePageGrid(
                     dragOffset = Offset.Zero
                   },
                 )
+              }
+              .graphicsLayer {
+                if (dragging) {
+                  translationX = dragOffset.x
+                  translationY = dragOffset.y
+                  scaleX = 1.05f
+                  scaleY = 1.05f
+                  shadowElevation = 8f
+                }
               },
           )
         }
