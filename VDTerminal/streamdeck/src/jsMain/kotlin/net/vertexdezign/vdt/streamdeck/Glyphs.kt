@@ -30,7 +30,7 @@ val SwitchIcon.glyph: Glyph
   }
 
 /** Google's Material icons (Apache 2.0, licence packed with the plugin), as the app's `Icons.Filled` draws them. */
-private object MaterialGlyphs {
+object MaterialGlyphs {
   /** `key` */
   val Engine =
     Glyph(
@@ -125,4 +125,7 @@ private object MaterialGlyphs {
     Glyph(
       "m4 12 1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
     )
+
+  /** `double_arrow` */
+  val DoubleArrow = Glyph("M15.5 5H11l5 7-5 7h4.5l5-7zM8.5 5H4l5 7-5 7h4.5l5-7z")
 }

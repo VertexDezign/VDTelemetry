@@ -6,6 +6,13 @@ import net.vertexdezign.vdt.control.StateWord
 /** The words on the keys, short enough for one. They follow the game's language, as the dashboard does. */
 interface DeckWords {
   val offline: String
+
+  /** On the key that steps through the views. */
+  val view: String
+
+  /** Said where the game has no name for what a tank holds: no vehicle, or an empty tank. */
+  val fuel: String
+  val fillLevel: String
   fun state(word: StateWord): String
   fun slot(slot: MachineSlot): String
 
@@ -17,6 +24,9 @@ interface DeckWords {
 
 private object English : DeckWords {
   override val offline = "Offline"
+  override val view = "View"
+  override val fuel = "Fuel"
+  override val fillLevel = "Fill level"
 
   override fun state(word: StateWord) = when (word) {
     StateWord.ON -> "On"
@@ -40,6 +50,9 @@ private object English : DeckWords {
 
 private object German : DeckWords {
   override val offline = "Offline"
+  override val view = "Ansicht"
+  override val fuel = "Kraftstoff"
+  override val fillLevel = "Füllstand"
 
   override fun state(word: StateWord) = when (word) {
     StateWord.ON -> "An"

@@ -1,6 +1,8 @@
 package net.vertexdezign.vdt.control
 
 import net.vertexdezign.vdt.ControlTarget
+import net.vertexdezign.vdt.model.FillUnit
+import net.vertexdezign.vdt.model.FillUnits
 import net.vertexdezign.vdt.model.FoldableState
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.Vehicle
@@ -33,11 +35,23 @@ private fun find(list: List<Implement>, wanted: (Implement) -> Boolean): Impleme
   return null
 }
 
-/** The three aspects a machine switch reads. The vehicle and an implement both have them. */
-internal class MachineAspects(val foldable: FoldableState?, val isTurnedOn: Boolean?, val lowered: Boolean?)
+/** The aspects read off a machine by its position. The vehicle and an implement both have them. */
+internal class MachineAspects(
+  val foldable: FoldableState?,
+  val isTurnedOn: Boolean?,
+  val lowered: Boolean?,
+  val fillUnits: FillUnits?,
+)
 
-private fun Vehicle.aspects() = MachineAspects(foldable, isTurnedOn, lowered)
-private fun Implement.aspects() = MachineAspects(foldable, isTurnedOn, lowered)
+private fun Vehicle.aspects() = MachineAspects(foldable, isTurnedOn, lowered, fillUnits)
+private fun Implement.aspects() = MachineAspects(foldable, isTurnedOn, lowered, fillUnits)
+
+/**
+ * What the machine at [slot] can hold, empty tanks included, so that one running dry does not move the others up. Units
+ * without a capacity are left out: some machines have one only to pass material through.
+ */
+fun Vehicle.fillUnitsAt(slot: MachineSlot): List<FillUnit> =
+  machineAt(slot)?.fillUnits?.fillUnit.orEmpty().filter { it.capacity > 0 }
 
 /**
  * The machine at [slot], or null when nothing is there. The selection is the one node the game has flagged, and that can

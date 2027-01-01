@@ -5,9 +5,8 @@ import kotlin.math.roundToInt
 
 data class SpeedReading(val value: String, val unit: String, val cruiseTarget: Int?, val cruiseActive: Boolean)
 
-/** Null without telemetry. On foot there is telemetry but no speed, which reads as dashes. */
-fun speedReading(data: VdtData?): SpeedReading? {
-  if (data == null) return null
+/** On foot there is no speed, which reads as dashes. */
+fun speedReading(data: VdtData): SpeedReading {
   val speed = data.vehicle?.speed
   val cruise = data.vehicle?.cruiseControl
   return SpeedReading(

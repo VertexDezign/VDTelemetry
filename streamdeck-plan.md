@@ -5,8 +5,8 @@ came from StarDeck, Star Citizen's plugin. The first target is a Stream Deck Neo
 [OpenDeck](https://github.com/nekename/OpenDeck) on Linux; the plugin format is Elgato's, so Windows and macOS should
 follow.
 
-Status: **step 1 is built and works in the game** on the real device (2027-01-01). The order of the
-steps is settled. Which keys belong on a Neo's eight is not, and is best decided by driving with step 1.
+Status: **steps 1 and 2 are built and work in the game** on the real device (2027-01-01). The order of the steps is
+settled. Which keys belong on a Neo's eight is not, and is best decided by driving with step 1.
 
 ## What the test version settled
 
@@ -47,10 +47,11 @@ indicators were added to it, so the dashboard has them too.
   out of the second: a machine that folds through a middle position can report the change late.
 - The manifest and the icons are written from the same list while the plugin is packed.
 
-### 2. Infobar views
+### 2. Display views (built)
 
-Speed and cruise target, fuel, and the fill level of the selected machine, with a key that steps through them. The chosen
-view is saved in the action's settings. The same views work on a normal key, for decks without an infobar.
+"Display" goes on the infobar or on a key and shows speed and cruise control, fuel, or a fill level of the selected
+machine: one view for each thing it holds. "Next view" steps every display not fixed to a view in its settings; on a
+key, pressing the display steps it too. The view reached is saved with the display.
 
 ### 3. Keys that follow the machine
 

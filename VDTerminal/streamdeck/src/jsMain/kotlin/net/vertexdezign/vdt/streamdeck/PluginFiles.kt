@@ -19,7 +19,7 @@ object PluginFiles {
   fun write(folder: String) {
     Fs.mkdirSync("$folder/icons", MkdirOptions(recursive = true))
     Fs.writeFileSync("$folder/manifest.json", manifest())
-    Fs.writeFileSync("$folder/$PLUGIN_ICON.svg", KeyArt.icon(SpeedAction.icon))
+    Fs.writeFileSync("$folder/$PLUGIN_ICON.svg", KeyArt.icon(DisplayAction.icon))
     for (action in DeckActions.all) Fs.writeFileSync("$folder/${iconOf(action)}.svg", KeyArt.icon(action.icon))
   }
 
@@ -27,7 +27,7 @@ object PluginFiles {
     put("Name", "VDTerminal")
     put("Author", "VertexDezign")
     put("Description", "Farming Simulator 25 on your Stream Deck, through VDTerminal.")
-    put("Version", "0.2.0")
+    put("Version", "0.3.0")
     put("SDKVersion", 2)
     putJsonObject("Software") { put("MinimumVersion", "6.6") }
     put("Icon", PLUGIN_ICON)

@@ -14,10 +14,19 @@ private class Tile(val action: DeckAction, val controller: String, settings: Dec
     when (action) {
       is SwitchAction -> action.switch
       is MachineAction -> action.switchFor(settings.slot)
-      SpeedAction -> null
+      DisplayAction, NextViewAction -> null
     }
+
+  /** The view a display is fixed to, null on one that is stepped. */
+  val fixedView: DisplayView? = settings.view?.let(DisplayView::byId)
+
+  /** The view a display that is not fixed is at. */
+  var steppedView: DisplayView = settings.current?.let(DisplayView::byId) ?: DisplayView.Speed
+
   var drawn: String? = null
   var press: Press? = null
+
+  val isStepped get() = action == DisplayAction && fixedView == null
 }
 
 /** A press the game has not answered yet, and what the switch showed at the time. */
@@ -85,7 +94,7 @@ class Plugin(port: String, registerEvent: String, pluginId: String, terminalUrl:
    * cannot be sent, or that the game does not act on, gets the deck software's warning mark.
    */
   private fun press(context: String, tile: Tile) {
-    val switch = tile.switch ?: return
+    val switch = tile.switch ?: return step(context, tile)
     val state = stateOf(tile)
     val command = state?.command
     if (command == null || !terminal.send(command)) {
@@ -105,6 +114,18 @@ class Plugin(port: String, registerEvent: String, pluginId: String, terminalUrl:
     }, ANSWER_MS)
   }
 
+  /** A display steps itself, the "Next view" key every display that is not fixed to a view. */
+  private fun step(context: String, pressed: Tile) {
+    val displays = if (pressed.action == NextViewAction) tiles else mapOf(context to pressed)
+    val stepped = displays.filterValues { it.isStepped }
+    if (stepped.isEmpty() && pressed.action == NextViewAction) deck.showAlert(context)
+    for ((display, tile) in stepped) {
+      tile.steppedView = tile.steppedView.next(data)
+      deck.setSettings(display, DeckEvent.Settings(current = tile.steppedView.id))
+      draw(display, tile)
+    }
+  }
+
   private fun stateOf(tile: Tile): SwitchState? = tile.switch?.stateOf(data?.vehicle, autoDrive)
 
   private fun draw(context: String, tile: Tile) {
@@ -115,17 +136,26 @@ class Plugin(port: String, registerEvent: String, pluginId: String, terminalUrl:
   }
 
   private fun image(tile: Tile): String {
-    val words = DeckWords.of(data?.environment?.language)
+    val now = data
+    val words = DeckWords.of(now?.environment?.language)
     val switch = tile.switch
     return when {
-      switch == null ->
-        speedReading(data).let {
-          if (tile.controller == "Infobar") KeyArt.speedInfobar(it, words) else KeyArt.speedKey(it, words)
-        }
-
-      data == null -> KeyArt.switchOffline(switch.icon, switch.slot, words)
-
+      tile.action == NextViewAction -> KeyArt.nextView(words)
+      switch == null -> display(now, tile, words)
+      now == null -> KeyArt.switchOffline(switch.icon, switch.slot, words)
       else -> KeyArt.switch(switch.icon, stateOf(tile), switch.slot, words)
+    }
+  }
+
+  private fun display(now: VdtData?, tile: Tile, words: DeckWords): String {
+    val infobar = tile.controller == "Infobar"
+    if (now == null) return if (infobar) KeyArt.offlineInfobar(words) else KeyArt.offlineKey(words)
+    return when (val view = tile.fixedView ?: tile.steppedView) {
+      DisplayView.Speed ->
+        speedReading(now).let { if (infobar) KeyArt.speedInfobar(it, words) else KeyArt.speedKey(it, words) }
+
+      DisplayView.Fuel, is DisplayView.Fill ->
+        levelReading(now, view, words).let { if (infobar) KeyArt.levelInfobar(it) else KeyArt.levelKey(it) }
     }
   }
 

@@ -21,7 +21,7 @@ class DeckActionsTest {
         when (action) {
           is SwitchAction -> listOf(action.switch)
           is MachineAction -> MachineSlot.entries.map { action.switchFor(it.token) }
-          SpeedAction -> emptyList()
+          DisplayAction, NextViewAction -> emptyList()
         }
       }
     assertEquals(Switches.all.map { it.id }.toSet(), reachable.map { it.id }.toSet())

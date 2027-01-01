@@ -20,9 +20,13 @@ data class DeckEvent(
   @Serializable
   data class Payload(val controller: String = "Keypad", val settings: Settings = Settings())
 
-  /** What `ui/machine.html` saves: [slot] is a [net.vertexdezign.vdt.control.MachineSlot.token]. */
+  /**
+   * What is saved with a placed key. The pages in `ui/` write [slot], a [net.vertexdezign.vdt.control.MachineSlot.token],
+   * and [view], the [DisplayView.id] a display is fixed to. [current] is written by the plugin: the view a display that
+   * is not fixed was last stepped to.
+   */
   @Serializable
-  data class Settings(val slot: String? = null)
+  data class Settings(val slot: String? = null, val view: String? = null, val current: String? = null)
 }
 
 /**
@@ -59,6 +63,14 @@ class DeckSocket(port: String, registerEvent: String, pluginId: String, private 
         put("image", "data:image/svg+xml;charset=utf8," + encodeURIComponent(svg))
         put("target", 0)
       }
+    },
+  )
+
+  fun setSettings(context: String, settings: DeckEvent.Settings) = send(
+    buildJsonObject {
+      put("event", "setSettings")
+      put("context", context)
+      put("payload", json.encodeToJsonElement(DeckEvent.Settings.serializer(), settings))
     },
   )
 
