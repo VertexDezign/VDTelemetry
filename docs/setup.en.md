@@ -197,6 +197,39 @@ same profile — or its own, one for the tablet and one for the phone.
 VDTerminal's **Profiles** page on the PC lists them all. There you rename, copy and delete them, choose
 which connected device uses which, and **Export** one to a file for a friend, who adds it with **Import**.
 
+## Keys on a Stream Deck
+
+With a Stream Deck, its keys can show the machine's real state and change it. There is a plugin for
+[OpenDeck](https://github.com/nekename/OpenDeck), a free program for Stream Decks, and for Elgato's own software. It is
+tested on Linux, in OpenDeck with a Stream Deck Neo. **On Windows and in Elgato's software nobody has tried it yet** — if
+you do, please [tell us](https://github.com/VertexDezign/VDTelemetry/issues) how it went.
+
+In **Elgato's software** (version 7.6 or newer), download the file from step 2 below and double-click it; you do not need
+Node.js. In **OpenDeck**:
+
+1. Install [Node.js](https://nodejs.org) **22 or newer**. OpenDeck runs the plugin with it. (With OpenDeck from Flathub,
+   install Node.js on the system itself, not as a Flatpak.)
+2. Download `VDTerminal-….streamDeckPlugin` from the
+   [releases](https://github.com/VertexDezign/VDTelemetry/releases).
+3. In OpenDeck, open **Plugins → Install from file** and choose it. Its keys are then in the list on the right, under
+   *VDTerminal*.
+4. Drag the keys you want onto the deck. VDTerminal has to be running, and you have to sit in a vehicle.
+
+What is there:
+
+- **Switches:** the engine, lights, cruise control and everything else the dashboard's action button offers.
+- **Machine functions:** fold, lower, unload, cover, pipe and more. A key acts on the machine selected in the game; in
+  its settings you can fix it to the vehicle, the front or the rear. On a combine, fix pipe and straw to the vehicle, or
+  they go dark while the header is selected.
+- **Display:** speed, fuel or a fill level, on a key or on the Neo's infobar. **Next view** steps through them.
+
+A key reads `--` when the machine does not have that function, and **Offline** when VDTerminal does not answer. A warning
+mark after a press means it did nothing. If VDTerminal runs on another PC, click any of its keys in OpenDeck and
+enter the `http://` address from the **Connect** page; the `https://` one does not work here.
+
+**All keys dead?** Usually Node.js is missing or too old. **Open logs** in OpenDeck's settings shows the folder; the
+plugin's file is `plugins/net.vertexdezign.vdterminal.sdPlugin.log`.
+
 ## Settings worth knowing
 
 In game, under *Settings → General Settings → VDTelemetry*:

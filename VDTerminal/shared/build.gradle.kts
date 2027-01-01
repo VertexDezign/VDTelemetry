@@ -21,6 +21,10 @@ kotlin {
   wasmJs {
     browser()
   }
+  // The Stream Deck plugin (`streamdeck`), which runs on Node.
+  js {
+    nodejs()
+  }
 
   sourceSets {
     commonMain.dependencies {

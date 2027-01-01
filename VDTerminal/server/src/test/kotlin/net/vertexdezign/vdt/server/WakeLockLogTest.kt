@@ -36,6 +36,8 @@ class WakeLockLogTest {
     assertEquals("Safari 18 on Mac or iPad", browserSummary(iPadDesktopSafari))
     assertEquals("Edge 143 on Windows", browserSummary(windowsEdge))
     assertEquals("Firefox 146 on iPhone", browserSummary(iosFirefox))
+    assertEquals("OpenDeck on Linux", browserSummary("VDTerminal-StreamDeck (OpenDeck; Linux)"))
+    assertEquals("Stream Deck on Windows", browserSummary("VDTerminal-StreamDeck (Stream Deck; Windows)"))
     assertNull(browserSummary(null))
     assertNull(browserSummary(""))
   }

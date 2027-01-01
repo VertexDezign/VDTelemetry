@@ -35,6 +35,7 @@ Retired plans, if the full reasoning is wanted (`git show <sha>:<file>`):
 | `baler-plan.md`        | `b925d2a` (2026-09-29)                             | the baler and bale-wrapper ISOBUS screen        |
 | `bga-control-plan.md`  | `bf8a8b7` (2026-11-07)                             | PnH BGA Control — the biogas plant page         |
 | `desktop-plan.md`      | the parent of its removal (2026-12-19)¹            | issue #225 — the desktop app around the server  |
+| `streamdeck-plan.md`   | `3e78937` (2027-01-01)                             | the Stream Deck plugin                          |
 
 ¹ The stacked pull requests of #225 were rebased while in review, so no hash is given:
 `git log --diff-filter=D -- desktop-plan.md` finds the commit that removed it.
@@ -714,6 +715,20 @@ start, and the order of the addresses behind the QR code. The rest is unit-teste
   only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
   left open.
 - **A macOS app.** The portable `distZip` runs there headless; a packaged app with a tray was kept out of #225.
+
+## Stream Deck plugin, what it left
+
+Built and used in the game on a Stream Deck Neo under OpenDeck 2.14 on Linux (2027-01-01): every switch, the machine
+functions, the display views and the address setting.
+
+- **The steering assist switch** (`setGpsSteering`) is checked in singleplayer only. On a client the engine's setter sends
+  its own event, as for the game's key; to see: that it engages there, and that the key follows.
+- **Elgato's own software and Windows are untested.** The manifest and the infobar's layout pass Elgato's published
+  schemas, and the infobar is drawn as its docs describe (`setFeedback`, from Stream Deck 7.6), but nobody has run it
+  there. To see first: whether it installs, whether the keys draw, and whether the SVG fills the Neo's infobar.
+- **OpenDeck's plugin store**, a pull request to its registry, once a release carries the plugin.
+- **The plugin is sent every channel** though it reads only telemetry and AutoDrive. Harmless on one PC.
+- **Ready-made profiles**, as StarDeck ships them: whether OpenDeck can import one from a plugin is not checked.
 
 ## Languages (#132), what it left
 

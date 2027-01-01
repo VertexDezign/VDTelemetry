@@ -10,6 +10,7 @@ import io.ktor.server.routing.post
 import io.ktor.utils.io.readBuffer
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
+import net.vertexdezign.vdt.DeckAgent
 import net.vertexdezign.vdt.WakeLockReport
 import net.vertexdezign.vdt.WakeLockRoute
 import org.slf4j.LoggerFactory
@@ -96,7 +97,8 @@ internal fun wakeLockLogLine(remote: String, userAgent: String?, report: WakeLoc
 }
 
 /**
- * "Chrome 143 on Android", from a user agent, or null when there is none to read.
+ * "Chrome 143 on Android", from a user agent, or null when there is none to read. The Stream Deck plugin
+ * is "OpenDeck on Linux", after the program it runs in.
  *
  * Coarse on purpose. The platform's version is left out because Chrome freezes Android at "10" in
  * the agent string whatever the device runs, and a wrong version in a bug report is worse than none.
@@ -105,6 +107,7 @@ internal fun wakeLockLogLine(remote: String, userAgent: String?, report: WakeLoc
  */
 internal fun browserSummary(userAgent: String?): String? {
   val ua = userAgent?.takeIf { it.isNotBlank() } ?: return null
+  DeckAgent.parse(ua)?.let { return "${it.software} on ${it.platform}" }
   fun major(token: String) = Regex("""$token/(\d+)""").find(ua)?.groupValues?.get(1)
 
   val browser =

@@ -52,6 +52,7 @@ import net.vertexdezign.vdt.app.i18n.TirePressureStrings
 import net.vertexdezign.vdt.app.resources.Res
 import net.vertexdezign.vdt.app.resources.mb_trac
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.control.TireRig
 import net.vertexdezign.vdt.model.TireChange
 import net.vertexdezign.vdt.model.TireMode
 import net.vertexdezign.vdt.model.TirePressure

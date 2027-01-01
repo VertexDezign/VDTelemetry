@@ -3,7 +3,7 @@
 Real-time dashboard for the VDTelemetry Farming Simulator 25 mod, built as a Kotlin Multiplatform
 project (it replaced an earlier React/Vite + Go stack, which is no longer in this repo).
 
-- **`shared`** (KMP: `jvm` + `wasmJs`) — the typed VDT data model, the `ServerMessage` wire
+- **`shared`** (KMP: `jvm` + `wasmJs` + `js`) — the typed VDT data model, the `ServerMessage` wire
   protocol (kotlinx.serialization), and the JSON `VdtParser`.
 - **`server`** (Kotlin/JVM, Ktor) — watches the mod's `telemetry/` folder (`vdTelemetry.json` and
   every other channel file), parses each with `shared`, broadcasts over a WebSocket, writes the app's
@@ -18,6 +18,10 @@ project (it replaced an earlier React/Vite + Go stack, which is no longer in thi
   server. Issue #225; `FUTURE.md` has what it left.
 - **`ui-core`** (KMP: `jvm` + `wasmJs`) — what `app` and `desktop` share: the palette
   (`VdtColors`, light and dark), so both obey the same design rules.
+- **`streamdeck`** (Kotlin/JS, Node 22+) — a Stream Deck plugin for OpenDeck and Elgato's software, talking to
+  the server's WebSocket. `./gradlew :streamdeck:packagePlugin` writes
+  `streamdeck/build/distributions/VDTerminal-<version>.streamDeckPlugin`, installed from OpenDeck's Plugins tab. It looks for
+  the server on this PC, port 3001; any key's settings page in the deck software takes another address.
 
 ## What it shows
 

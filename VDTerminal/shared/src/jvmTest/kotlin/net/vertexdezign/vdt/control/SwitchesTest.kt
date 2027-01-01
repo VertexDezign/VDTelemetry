@@ -1,4 +1,4 @@
-package net.vertexdezign.vdt.app.widgets
+package net.vertexdezign.vdt.control
 
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
@@ -6,12 +6,15 @@ import net.vertexdezign.vdt.CruiseAction
 import net.vertexdezign.vdt.LightTarget
 import net.vertexdezign.vdt.TirePressureScope
 import net.vertexdezign.vdt.TurnLightState
+import net.vertexdezign.vdt.model.Ai
 import net.vertexdezign.vdt.model.AutoDrive
 import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.AutoDriveDestination
 import net.vertexdezign.vdt.model.AutoDriveTarget
 import net.vertexdezign.vdt.model.CruiseControl
 import net.vertexdezign.vdt.model.FoldableState
+import net.vertexdezign.vdt.model.Gps
+import net.vertexdezign.vdt.model.GpsCourseState
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.Indicator
 import net.vertexdezign.vdt.model.Lights
@@ -29,16 +32,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The action buttons' catalog: which state each action reads, and the absolute command a tap sends
- * from it. These tests are the place to look first if a button shows the wrong state, because the
+ * The switches' catalog: which state each action reads, and the absolute command a press sends
+ * from it. These tests are the place to look first if a button or a key shows the wrong state, because the
  * catalog is the only part that knows the model.
  */
-class TileActionsTest {
-  private fun action(id: String) = TileActions.byId(id) ?: error("no action $id")
+class SwitchesTest {
+  private fun action(id: String) = Switches.byId(id) ?: error("no action $id")
 
   @Test
   fun idsAreUniqueAndThePersistedOnesStayPut() {
-    val ids = TileActions.all.map { it.id }
+    val ids = Switches.all.map { it.id }
     assertEquals(ids.size, ids.toSet().size)
     // Page layouts store these. Renaming one breaks every button placed with it.
     for (id in listOf("engine", "speedSync", "light.beacon", "hazard", "fold.rear", "power.selected", "lower.front")) {
@@ -48,7 +51,7 @@ class TileActionsTest {
 
   @Test
   fun offTheVehicleNothingIsAvailable() {
-    for (action in TileActions.all) assertNull(action.stateOf(null), action.id)
+    for (action in Switches.all) assertNull(action.stateOf(null), action.id)
   }
 
   @Test
@@ -75,6 +78,18 @@ class TileActionsTest {
     assertEquals(ClientMessage.SetTurnLight(TurnLightState.OFF), on.command)
     val off = action("hazard").stateOf(Vehicle(lights = Lights(indicator = Indicator())))!!
     assertEquals(ClientMessage.SetTurnLight(TurnLightState.HAZARD), off.command)
+  }
+
+  @Test
+  fun aSignalIsNotOnWhileTheHazardsAre() {
+    // The mod reports hazards as both sides lit. Pressing left then asks for left, not for off.
+    val hazards = Vehicle(lights = Lights(indicator = Indicator(left = true, right = true, hazard = true)))
+    val left = action("turn.left").stateOf(hazards)!!
+    assertFalse(left.on)
+    assertEquals(ClientMessage.SetTurnLight(TurnLightState.LEFT), left.command)
+
+    val signalling = Vehicle(lights = Lights(indicator = Indicator(right = true)))
+    assertEquals(ClientMessage.SetTurnLight(TurnLightState.OFF), action("turn.right").stateOf(signalling)!!.command)
   }
 
   @Test
@@ -112,6 +127,29 @@ class TileActionsTest {
     // Stopping is never refused.
     val running = Vehicle(autoDrive = AutoDrive(active = true))
     assertEquals(ClientMessage.SetAutoDriveActive(false), action("autoDrive").stateOf(running, null)!!.command)
+  }
+
+  @Test
+  fun theSteeringAssistEngagesOnlyWithALineToFollow() {
+    fun state(gps: Gps?, ai: Ai? = null) = action("steeringAssist").stateOf(Vehicle(gps = gps, ai = ai))
+    val onLine = GpsCourseState(segmentIndex = 3)
+
+    val ready = state(Gps(enabled = true, course = onLine))!!
+    assertEquals(ClientMessage.SetGpsSteering(true), ready.command)
+    assertEquals(StateWord.OFF, ready.word)
+
+    // Worker mode, off the field, and between the lines.
+    for (gps in listOf(Gps(), Gps(enabled = true), Gps(enabled = true, course = GpsCourseState()))) {
+      assertNull(state(gps)!!.command)
+      assertEquals(StateWord.NOT_READY, state(gps)!!.word)
+    }
+    assertNull(state(Gps(enabled = true, course = onLine), Ai(active = true))!!.command)
+    assertNull(state(null))
+
+    // Letting go is never refused, whatever became of the line.
+    val steering = state(Gps(enabled = true, active = true))!!
+    assertTrue(steering.on)
+    assertEquals(ClientMessage.SetGpsSteering(false), steering.command)
   }
 
   @Test

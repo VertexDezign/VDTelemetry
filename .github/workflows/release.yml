@@ -415,6 +415,74 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'pull_request' && 14 || '' }}
 
+  # The Stream Deck plugin: one file for every OS, so it needs no matrix, and nothing from the `web` job.
+  streamdeck:
+    name: Stream Deck plugin
+    needs: [ version, verify ]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: VDTerminal
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # `--no-parallel` for the npm install, as in `web`.
+      - name: Pack the plugin
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./gradlew :streamdeck:packagePlugin -PvdtVersion="$VERSION" --no-parallel --stacktrace
+
+      # The file players get, opened: the version the tag asked for, and every file the manifest names.
+      # A missing one is a plugin the deck software lists and that then does nothing.
+      - name: Verify the packed plugin
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          WANTED: ${{ needs.version.outputs.mod_version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json, os, sys, zipfile
+          root = "net.vertexdezign.vdterminal.sdPlugin/"
+          zf = zipfile.ZipFile(f"streamdeck/build/distributions/VDTerminal-{os.environ['VERSION']}.streamDeckPlugin")
+          names = set(zf.namelist())
+          manifest = json.loads(zf.read(root + "manifest.json"))
+          bad = []
+
+          if manifest["Version"] != os.environ["WANTED"]:
+              bad.append(f"manifest says version {manifest['Version']!r}, expected {os.environ['WANTED']!r}")
+
+          wanted = {manifest["CodePath"], manifest["Icon"] + ".png", manifest["Icon"] + "@2x.png",
+                    manifest["CategoryIcon"] + ".svg", "layouts/infobar.json", "LICENSE", "NOTICE",
+                    "MaterialSymbols-Apache-2.0.txt", "ui/settings.js", "ui/settings.css",
+                    "manifest.linux.json", "manifest.windows.json", "manifest.macos.json"}
+          for action in manifest["Actions"]:
+              wanted |= {action["Icon"] + ".svg", action["PropertyInspectorPath"]}
+          bad += [f"missing from the plugin: {f}" for f in sorted(wanted) if root + f not in names]
+
+          for b in bad:
+              print(f"::error::{b}")
+          print(f"{len(names)} files, {len(manifest['Actions'])} actions, {len(bad)} problem(s)")
+          sys.exit(1 if bad else 0)
+          EOF
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: streamdeck
+          path: VDTerminal/streamdeck/build/distributions/*.streamDeckPlugin
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || '' }}
+
   # The test build's downloads, linked from the PR. One comment, edited on every rebuild, so the PR
   # carries a single current link rather than a trail of stale ones.
   #
@@ -422,7 +490,7 @@ jobs:
   # its downloads are on the run page, linked from the PR's checks.
   comment:
     name: Link the test build
-    needs: [ version, mod, terminal ]
+    needs: [ version, mod, terminal, streamdeck ]
     if: >-
       github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
@@ -457,6 +525,7 @@ jobs:
               mod)              what='the mod — unzip it, then put the `FS25_vdTelemetry.zip` inside, *unopened*, into your FS25 `mods` folder (FS25_additionalInputs is still needed)' ;;
               terminal-windows) what='the dashboard on Windows — unzip it, unzip the `VDTerminal-…-windows-x64.zip` inside, run `VDTerminal.exe`' ;;
               terminal-linux)   what='the dashboard on Linux — unzip it, unpack the `VDTerminal-…-linux-x64.tar.gz` inside; also holds the portable zip (needs a JDK 25+ of your own)' ;;
+              streamdeck)       what='the Stream Deck plugin — unzip it, then install the `.streamDeckPlugin` inside: in OpenDeck with *Install from file*, in the Elgato software by double-click' ;;
               *) continue ;;
             esac
             rows+="| [\`$name\`]($RUN_URL/artifacts/$id) | $what |"$'\n'
@@ -485,7 +554,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [ version, mod, terminal ]
+    needs: [ version, mod, terminal, streamdeck ]
     if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     # The only job that writes anything back, and the only one granted it.
@@ -511,6 +580,11 @@ jobs:
           pattern: terminal-*
           path: dist
           merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: streamdeck
+          path: dist
 
       - name: List assets
         run: ls -lh dist/
@@ -550,8 +624,9 @@ jobs:
           | `VDTerminal-…-windows-x64.zip` | the dashboard on Windows — unzip, run `VDTerminal.exe` |
           | `VDTerminal-…-linux-x64.tar.gz` | the dashboard on Linux (Proton players) |
           | `VDTerminal-…-portable.zip` | anything else — needs a JDK 25+ of your own |
+          | `VDTerminal-….streamDeckPlugin` | optional: live keys on a Stream Deck, in OpenDeck (needs Node.js 22+) or Elgato's software 7.6+ (untested) |
 
-          The three terminal downloads are the same program; the first two bring their own Java.
+          The three archives of the terminal are the same program; the first two bring their own Java.
 
           If the dashboard says **MOD OUTDATED** or **TERMINAL OUTDATED**, the two are from different
           releases and it names the one to update.

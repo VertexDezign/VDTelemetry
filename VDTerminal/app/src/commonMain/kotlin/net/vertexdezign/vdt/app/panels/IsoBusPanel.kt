@@ -85,12 +85,16 @@ import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.resources.Res
 import net.vertexdezign.vdt.app.resources.isobus_mixer_wagon
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.control.isMoving
+import net.vertexdezign.vdt.control.isOpen
+import net.vertexdezign.vdt.control.next
+import net.vertexdezign.vdt.control.nextSide
+import net.vertexdezign.vdt.control.shownSideName
 import net.vertexdezign.vdt.model.BaleCounter
 import net.vertexdezign.vdt.model.BaleWrapper
 import net.vertexdezign.vdt.model.Baler
 import net.vertexdezign.vdt.model.ControlGroup
 import net.vertexdezign.vdt.model.Cover
-import net.vertexdezign.vdt.model.CoverType
 import net.vertexdezign.vdt.model.Cutter
 import net.vertexdezign.vdt.model.Discharge
 import net.vertexdezign.vdt.model.DischargeReason
@@ -943,10 +947,9 @@ private fun DamageChip(machine: IsoBusMachine) {
  */
 @Composable
 private fun PipeChip(pipe: Pipe, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
-  val moving = pipe.state == PipeState.MOVING || (pipe.current != 0 && pipe.current != pipe.target)
   val s = LocalStrings.current.isoBus
   val label = when {
-    moving -> s.pipeMoving
+    pipe.isMoving -> s.pipeMoving
 
     pipe.state == PipeState.RETRACTED -> s.pipeIn
 
@@ -959,15 +962,7 @@ private fun PipeChip(pipe: Pipe, target: ControlTarget?, onCommand: (ClientMessa
     if (pipe.state == PipeState.RETRACTED) Icons.Filled.UnfoldLess else Icons.Filled.UnfoldMore,
     label,
     if (pipe.state == PipeState.RETRACTED) VdtColors.DarkGray else VdtColors.AccentText,
-    // 1 is fully retracted and numStates the far end, so stepping with a wrap covers both the
-    // ordinary two-position pipe and an auger wagon's multi-state one. `current` is 0 while the pipe
-    // is travelling; stepping from the target instead keeps a second tap moving it onward.
-    onClick = target?.let {
-      {
-        val from = if (pipe.current > 0) pipe.current else pipe.target
-        onCommand(ClientMessage.SetPipeState(it, if (from >= pipe.numStates) 1 else maxOf(from, 1) + 1))
-      }
-    },
+    onClick = target?.let { { onCommand(ClientMessage.SetPipeState(it, pipe.next)) } },
   )
 }
 
@@ -977,7 +972,7 @@ private fun PipeChip(pipe: Pipe, target: ControlTarget?, onCommand: (ClientMessa
  */
 @Composable
 private fun CoverChip(cover: Cover, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
-  val open = cover.state == CoverType.OPEN || cover.index > 0
+  val open = cover.isOpen
   val s = LocalStrings.current.isoBus
   val label = when {
     !open -> s.coverClosed
@@ -991,7 +986,7 @@ private fun CoverChip(cover: Cover, target: ControlTarget?, onCommand: (ClientMe
     // 0 is everything shut; the game's own action reads "Next cover" while one of several is open, so
     // the cycle runs 0 -> 1 -> ... -> count -> 0 rather than toggling the first.
     onClick = target?.takeIf { cover.count > 0 }?.let {
-      { onCommand(ClientMessage.SetCoverState(it, if (cover.index >= cover.count) 0 else cover.index + 1)) }
+      { onCommand(ClientMessage.SetCoverState(it, cover.next)) }
     },
   )
 }
@@ -1354,7 +1349,7 @@ private fun MixerStatus(mixer: Mixer, showState: Boolean) {
  * against spread — by the name the machine's XML gives it, where the game's own HUD prints the same.
  *
  * A tap steps to the next mode and wraps, as the game's `TOGGLE_WORKMODE` key does, but sends the
- * absolute index ([nextWorkMode]). Read-only whenever the engine would refuse the change — folded,
+ * absolute index ([WorkMode.next][net.vertexdezign.vdt.control.next]). Read-only whenever the engine would refuse the change — folded,
  * lowered on a raised-only machine, running on an off-only one, motor off — which is
  * [WorkMode.canChange], and
  * on an export from before it existed.
@@ -1362,7 +1357,7 @@ private fun MixerStatus(mixer: Mixer, showState: Boolean) {
 @Composable
 private fun WorkModeChip(mode: WorkMode, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
   val label = mode.name?.takeIf { it.isNotBlank() } ?: LocalStrings.current.isoBus.workMode(mode.current, mode.count)
-  val next = nextWorkMode(mode)
+  val next = mode.next
   Chip(
     Icons.Filled.SwapHoriz,
     label,
@@ -1378,15 +1373,6 @@ private fun WorkModeChip(mode: WorkMode, target: ControlTarget?, onCommand: (Cli
 }
 
 /**
- * The mode a tap on [WorkModeChip] switches to, or null when it has no tap: a single mode has nothing
- * to step to, and an unknown [WorkMode.canChange] is not permission.
- */
-internal fun nextWorkMode(mode: WorkMode): Int? {
-  if (mode.canChange != true || mode.count < 2) return null
-  return if (mode.current in 1 until mode.count) mode.current + 1 else 1
-}
-
-/**
  * Which way the wagon is unloading, and whether the door is moving.
  *
  * The side is named rather than drawn on the machine: the art is a side view, and left/right on a
@@ -1397,8 +1383,7 @@ internal fun nextWorkMode(mode: WorkMode): Int? {
 @Composable
 private fun TipChip(tipping: Tipping, target: ControlTarget?, onCommand: (ClientMessage) -> Unit) {
   val open = tipping.state != TipState.CLOSED
-  val index = if (open) tipping.side ?: tipping.preferredSide else tipping.preferredSide
-  val name = index?.let { tipping.sides.getOrNull(it - 1) }?.ifBlank { null }
+  val name = tipping.shownSideName
   val s = LocalStrings.current.isoBus
   val label = when (tipping.state) {
     TipState.CLOSED -> name?.let { s.tipTo(it) } ?: s.closed
@@ -1416,19 +1401,17 @@ private fun TipChip(tipping: Tipping, target: ControlTarget?, onCommand: (Client
   // The trough has to be shut to change sides — the engine refuses otherwise — so the chip goes
   // read-only mid-tip rather than sending a command the mod would drop. A machine with one side has
   // nothing to cycle.
-  val sides = tipping.count ?: 0
-  val canSwitch = sides > 1 && tipping.state == TipState.CLOSED
+  val next = tipping.nextSide
   Chip(
     if (open) Icons.Filled.Sync else Icons.Filled.Pause,
     label,
     if (open) VdtColors.AccentText else VdtColors.DarkGray,
-    onClick = target?.takeIf { canSwitch }?.let {
-      {
-        val from = tipping.preferredSide ?: 1
-        onCommand(ClientMessage.SetTipSide(it, if (from >= sides) 1 else from + 1))
-      }
+    onClick = if (target != null && next != null) {
+      { onCommand(ClientMessage.SetTipSide(target, next)) }
+    } else {
+      null
     },
-    control = target != null && sides > 1,
+    control = target != null && (tipping.count ?: 0) > 1,
   )
 }
 

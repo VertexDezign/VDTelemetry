@@ -43,6 +43,14 @@
       en: "Display mode turns a spare phone into a cluster: rpm, speed, cruise, gear and the warning lamps."
       de: "Der Anzeigemodus macht ein übriges Handy zum Kombiinstrument: Drehzahl, Geschwindigkeit, Tempomat, Gang und die Warnleuchten."
 
+- image: streamdeck/neo/streamdeck_neo.jpg
+  title:
+    en: Live keys on a Stream Deck
+    de: Tasten mit echtem Zustand auf dem Stream Deck
+  text:
+    en: Every key shows what the machine is really doing and switches it - lights, engine, steering assist, fold, unload and more - with speed, fuel or fill levels on the Neo's infobar. [How to set it up](setup.en.md#keys-on-a-stream-deck).
+    de: "Jede Taste zeigt, was die Maschine wirklich tut, und schaltet es um: Licht, Motor, Lenkassistent, Klappen, Entladen und mehr. Auf der Infoleiste des Neo stehen Tempo, Kraftstoff oder Füllstände. [So richtest du es ein](setup.de.md#tasten-auf-einem-stream-deck)."
+
 - image:
     en: desktop/connect_en.png
     de: desktop/connect_de.png

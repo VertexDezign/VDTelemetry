@@ -54,6 +54,17 @@ class CommandWriterTest {
   }
 
   @Test
+  fun `writes the steering assist commands`() {
+    val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
+    val writer = CommandWriter(path)
+    writer.submit(ClientMessage.SetGpsSteering(true))
+    writer.submit(ClientMessage.SetGpsLinesVisible(false))
+    val xml = path.readText()
+    assertTrue(xml.contains("""type="setGpsSteering" on="true""""), xml)
+    assertTrue(xml.contains("""type="setGpsLinesVisible" on="false""""), xml)
+  }
+
+  @Test
   fun `writes the AutoDrive commands, the marker under its own attribute and its name escaped`() {
     val path = Files.createTempDirectory("vdt-cmd").resolve("commands.xml")
     val writer = CommandWriter(path)

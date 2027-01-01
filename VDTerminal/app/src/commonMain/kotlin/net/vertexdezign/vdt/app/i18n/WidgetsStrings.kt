@@ -39,8 +39,19 @@ interface WidgetsStrings {
   val fold: String
   val power: String
   val lower: String
+  val cover: String
+  val pipe: String
+  val tipSide: String
+  val straw: String
+  val workMode: String
+  val autoDrop: String
+  val baleSize: String
   val slotSelected: String
   fun actionAt(action: String, slot: String): String
+
+  /** States of an action button that no panel has a word for. */
+  val moving: String
+  val notReady: String
 
   /** The picker and the config dialog. */
   val addWidget: String

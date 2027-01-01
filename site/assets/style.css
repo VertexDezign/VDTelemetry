@@ -91,7 +91,7 @@ section > .wrap > p.intro { color: var(--text-2); max-width: 760px; margin: 0 0 
 
 /* Two features on one row, text over screenshot. The columns are sized so a landscape and a portrait
    screenshot end at about the same height; subgrid lines up both texts and both screenshots. */
-.duo { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 20px 48px; }
+.duo { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 20px 48px; margin-bottom: 56px; }
 .duo-item { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 20px; }
 .duo-item .shot { align-self: end; }
 

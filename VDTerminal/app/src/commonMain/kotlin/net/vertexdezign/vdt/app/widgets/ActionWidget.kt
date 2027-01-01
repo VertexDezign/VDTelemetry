@@ -1,5 +1,6 @@
 package net.vertexdezign.vdt.app.widgets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -18,22 +19,25 @@ import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.state.LocalVdtStore
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.control.Switches
+import net.vertexdezign.vdt.control.VehicleSwitch
 
 /**
- * One switch on the vehicle as a tile of its own: Speed Sync, a light, the engine, or fold/power/lower
- * for one position on the rig (issue #194). It works like [ShortcutWidget], except that a tap acts on
+ * One switch on the vehicle as a tile of its own: Speed Sync, a light, the engine, or a machine's
+ * function (fold, unload, cover, ...) for one position on the rig (issue #194). It works like [ShortcutWidget], except that a tap acts on
  * the machine instead of opening an app, and the tile shows the state of what it switches.
  *
  * It is one configurable type with the action as per-instance config, not one type per action. The
  * reasons are the shortcut's: one row in the picker however many actions there are, and as many
- * buttons on a page as anyone wants. The actions are [TileActions].
+ * buttons on a page as anyone wants. The actions are [Switches].
  *
  * The tile has three looks. **On** is a filled green square with [VdtColors.OnFill] ink. **Off** is the
  * plain panel square. **Unavailable** (nothing to switch: no vehicle, no beacon, nothing hitched at the
  * rear) keeps the action's icon greyed out and says so, so a tile placed for a machine that is not
  * hitched right now still shows what it is for. On and off differ in brightness and in the state word
  * under the label, never in hue alone. A button the game would refuse right now (Speed Sync with
- * nothing in range) shows its state but ignores taps.
+ * nothing in range) shows its state but ignores taps. A setting with several choices, such as a bale
+ * size, is never on or off: its tile names the one chosen, in full ink, and a tap chooses the next.
  *
  * Every action is offered all the time, unlike the shortcut's apps: whether a switch exists depends on
  * the vehicle being driven, not on the session, and a picker that changed every time you changed
@@ -48,14 +52,14 @@ object ActionWidget : Widget {
   override val minWidth = 56.dp
   override val minHeight = 56.dp
 
-  /** The config key naming the [TileAction] this button performs. */
+  /** The config key naming the [VehicleSwitch] this button performs. */
   const val ACTION_KEY = "action"
 
   @Composable
   private fun actionOption() = ConfigOption(
     key = ACTION_KEY,
     label = LocalStrings.current.widgets.action,
-    choices = TileActions.all.map { ConfigOption.Choice(it.id, it.title(LocalStrings.current), it.icon) },
+    choices = Switches.all.map { ConfigOption.Choice(it.id, it.title(LocalStrings.current), it.icon.vector) },
   )
 
   @Composable
@@ -70,7 +74,7 @@ object ActionWidget : Widget {
 
     // An id no longer in the catalog (an action renamed away) says so instead of quietly becoming the
     // first action. Switching the engine off is not a good thing to do by default.
-    val action = actionOption().resolve(config)?.let(TileActions::byId)
+    val action = actionOption().resolve(config)?.let(Switches::byId)
     if (action == null) {
       IconTile(
         Icons.AutoMirrored.Filled.HelpOutline,
@@ -85,7 +89,7 @@ object ActionWidget : Widget {
     val state = action.stateOf(telemetry?.vehicle, network)
     if (state == null) {
       IconTile(
-        action.icon,
+        action.icon.vector,
         title,
         modifier,
         interactionModifier = Modifier.semantics { contentDescription = "$title, ${strings.widgets.unavailable}" },
@@ -106,26 +110,33 @@ object ActionWidget : Widget {
 
         command == null -> VdtColors.TextDisabled
 
+        state.choice -> VdtColors.TextDark
+
         else -> VdtColors.DarkGray
       }
+    val press = { command?.let(store.onCommand) ?: Unit }
+    val described =
+      Modifier.semantics {
+        contentDescription = title
+        stateDescription = word
+      }
     IconTile(
-      state.icon,
+      state.icon.vector,
       title,
       modifier,
       interactionModifier =
-      Modifier
-        .semantics {
-          contentDescription = title
-          stateDescription = word
-        }
-        .toggleable(value = state.on, enabled = command != null, role = Role.Switch) {
-          command?.let(store.onCommand)
-        },
+      if (state.choice) {
+        described.clickable(enabled = command != null, role = Role.Button, onClick = press)
+      } else {
+        described.toggleable(value = state.on, enabled = command != null, role = Role.Switch) { press() }
+      },
       tint = ink,
       labelColor = ink,
       background = if (state.on) VdtColors.Green else VdtColors.Panel,
       border = if (state.on) VdtColors.Green else VdtColors.PanelBorder,
       caption = word,
+      // A bale size or work mode is only in the word: neither the fill nor the icon changes with it.
+      captionOverLabel = state.choice,
     )
   }
 }

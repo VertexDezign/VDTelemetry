@@ -240,6 +240,10 @@ class CommandWriter(private val path: Path, private val ringSize: Int = 16) {
       """<command id="$id" type="setGpsLinesVisible" on="${message.on}"/>"""
     }
 
+    is ClientMessage.SetGpsSteering -> {
+      """<command id="$id" type="setGpsSteering" on="${message.on}"/>"""
+    }
+
     is ClientMessage.CompleteTask -> {
       """<command id="$id" type="completeTask" groupId="${esc(message.groupId)}" taskId="${esc(message.taskId)}"/>"""
     }

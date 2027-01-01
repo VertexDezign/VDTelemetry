@@ -42,6 +42,8 @@ Material Symbols (the desktop app's icons)
   The vector drawables in VDTerminal/desktop/src/main/composeResources/drawable/
   are Material Symbols Outlined, unmodified apart from two Android references
   replaced so they load outside Android (the theme tint, the fill colour). Bundled with the desktop app and redistributed in the release archives.
+  The Stream Deck plugin draws the filled Material Icons, same copyright and
+  licence, and carries the licence text itself.
 
 NoSleep.js (the keep-awake clips)
   Copyright (c) Rich Tibbett

@@ -133,7 +133,8 @@ private fun ShortcutTile(
  *
  * [interactionModifier] is applied to the square, after the clip, so the ripple stays inside the rounded
  * corners. [caption] is a third line under the label (the action button's state word). It is dropped
- * when the square is too small for three lines, where it would push the icon out of the tile.
+ * when the square is too small for three lines, where it would push the icon out of the tile. With
+ * [captionOverLabel] the label is dropped there instead, for a tile whose fill does not show its state.
  */
 @Composable
 internal fun IconTile(
@@ -146,6 +147,7 @@ internal fun IconTile(
   background: Color = VdtColors.Panel,
   border: Color = VdtColors.PanelBorder,
   caption: String? = null,
+  captionOverLabel: Boolean = false,
 ) {
   BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
     val side = minOf(maxWidth, maxHeight).coerceAtMost(MAX_TILE_SIDE)
@@ -168,7 +170,7 @@ internal fun IconTile(
         modifier = Modifier.size((side * if (showCaption) 0.34f else 0.42f).coerceIn(20.dp, 48.dp)),
       )
       Text(
-        label.uppercase(),
+        (caption.takeIf { captionOverLabel && !showCaption } ?: label).uppercase(),
         fontSize = 10.sp,
         color = labelColor,
         textAlign = TextAlign.Center,
@@ -191,10 +193,7 @@ internal fun IconTile(
   }
 }
 
-/**
- * Below this an icon, a label and a caption cannot all fit in the square, so the caption is dropped.
- * The square's fill still shows the state.
- */
+/** Below this an icon, a label and a caption cannot all fit in the square, so one of the two texts is dropped. */
 private val MIN_CAPTION_SIDE = 76.dp
 
 /** Past this the icon stops reading as an icon and starts reading as a mistake. */
