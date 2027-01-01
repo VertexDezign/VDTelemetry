@@ -1,0 +1,36 @@
+{
+  "Name": "VDTerminal",
+  "Author": "VertexDezign",
+  "Description": "Farming Simulator 25 on your Stream Deck, through VDTerminal.",
+  "Version": "0.1.0",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.6" },
+  "Icon": "icons/plugin",
+  "Category": "VDTerminal",
+  "CategoryIcon": "icons/plugin",
+  "CodePath": "plugin.js",
+  "Nodejs": { "Version": "24" },
+  "OS": [
+    { "Platform": "linux", "MinimumVersion": "1" },
+    { "Platform": "windows", "MinimumVersion": "10" },
+    { "Platform": "mac", "MinimumVersion": "13" }
+  ],
+  "Actions": [
+    {
+      "Name": "Beacon",
+      "UUID": "net.vertexdezign.vdterminal.beacon",
+      "Tooltip": "Switch the beacon lights, and show whether they are on",
+      "Icon": "icons/beacon",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "icons/beacon", "ShowTitle": false }]
+    },
+    {
+      "Name": "Speed",
+      "UUID": "net.vertexdezign.vdterminal.speed",
+      "Tooltip": "Current speed and the cruise control target",
+      "Icon": "icons/speed",
+      "Controllers": ["Keypad", "Infobar"],
+      "States": [{ "Image": "icons/speed", "ShowTitle": false }]
+    }
+  ]
+}

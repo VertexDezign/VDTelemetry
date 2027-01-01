@@ -17,4 +17,4 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 rootProject.name = "vd-terminal"
 
-include(":shared", ":ui-core", ":server", ":app", ":desktop")
+include(":shared", ":ui-core", ":server", ":app", ":desktop", ":streamdeck")

@@ -21,7 +21,8 @@ to, not in `FUTURE.md`.
 
 Feature plans live at the repo root as `<topic>-plan.md` while their feature is in progress, and are
 **deleted once the feature is built** — the reasoning moves into the code, which is where it gets
-read, and whatever the plan left undone moves to `FUTURE.md`. `isobus-plan.md` (issue #58) is live.
+read, and whatever the plan left undone moves to `FUTURE.md`. `isobus-plan.md` (issue #58) and
+`streamdeck-plan.md` are live.
 
 ## Changelog
 
@@ -67,13 +68,14 @@ When editing the JSON output, keep `VDTelemetry.VERSION` (in `VDTelemetry.lua`),
 
 ## VDTerminal (Kotlin Multiplatform)
 
-Gradle (Kotlin DSL, version catalog in `gradle/libs.versions.toml`, wrapper). Five modules — see `VDTerminal/README.md` for the full dev/prod story:
+Gradle (Kotlin DSL, version catalog in `gradle/libs.versions.toml`, wrapper). Six modules — see `VDTerminal/README.md` for the full dev/prod story:
 
-- **`shared`** (`jvm` + `wasmJs`) — the single source of truth for the data layer: `model/` (the typed VDT model, `@Serializable`, one file per subject — `VdtData.kt` is the telemetry root, `Vehicle.kt` the bulk of it), `Protocol.kt` (`ServerMessage` WebSocket wire types, kotlinx.serialization), `VdtParser.kt` (one lenient `parseX` per channel). Both server and app depend on it.
+- **`shared`** (`jvm` + `wasmJs` + `js`) — the single source of truth for the data layer: `model/` (the typed VDT model, `@Serializable`, one file per subject — `VdtData.kt` is the telemetry root, `Vehicle.kt` the bulk of it), `Protocol.kt` (`ServerMessage` WebSocket wire types, kotlinx.serialization), `VdtParser.kt` (one lenient `parseX` per channel). Both server and app depend on it.
 - **`server`** (Kotlin/JVM, Ktor + Netty) — watches the mod's `telemetry/` folder (every channel file, not just the telemetry one), parses via `shared`, broadcasts model updates over a WebSocket, writes the app's commands back out as `commands/commands.xml` (`CommandWriter.kt`), decodes the map DDS image to PNG (`Dds.kt` / `ImagePipeline.kt` / `AssetResolver.kt`), accumulates the coverage ground layer it derives itself, and serves the built wasm app.
 - **`app`** (Compose Multiplatform, `wasmJs`) — the dashboard UI: `apps/` (the launchable features, registered in `AppRegistry`), `pages/` + `widgets/` (the arrangeable tiles), `panels/`, `components/`, `alerts/`, and `TelemetryRepository.kt` consuming the WebSocket.
 - **`desktop`** (Compose for Desktop, JVM) — what players download (issue #225): the `server` running in-process (`VdtServer`, built from `ServerSettings`), a window with the connection details, QR code, status and diagnostics, settings and log, and a tray icon that keeps it running with the window closed. One instance per user (`SingleInstance`); headless, it runs as the plain server.
 - **`ui-core`** (`jvm` + `wasmJs`) — what `app` and `desktop` share: the palette, `VdtColors`/`VdtPalette`, still in package `net.vertexdezign.vdt.app.theme`.
+- **`streamdeck`** (Kotlin/JS on Node 22+) — the Stream Deck plugin for OpenDeck and Elgato's software: a WebSocket client of the server like `app`, drawing its keys as SVG. `:streamdeck:packagePlugin` packs it. A working test version; see `streamdeck-plan.md`.
 
 Data flow: `vdTelemetry.json` → server file-watch → `VdtParser.parseJson` (shared) → `ServerMessage.Telemetry` JSON over WebSocket → app `TelemetryRepository` → Compose panels. Every other channel takes the same path with its own `parseX` and its own `ServerMessage` variant. Commands go the other way: app → WebSocket → server `CommandWriter` → `commands/commands.xml` → the mod's poll.
 
