@@ -6,7 +6,6 @@ import net.vertexdezign.vdt.LightTarget
 import net.vertexdezign.vdt.TirePressureScope
 import net.vertexdezign.vdt.TurnLightState
 import net.vertexdezign.vdt.model.AutoDriveData
-import net.vertexdezign.vdt.model.FoldableState
 import net.vertexdezign.vdt.model.Indicator
 import net.vertexdezign.vdt.model.Lights
 import net.vertexdezign.vdt.model.MotorState
@@ -32,6 +31,14 @@ enum class SwitchName {
   FOLD,
   POWER,
   LOWER,
+  UNLOAD,
+  COVER,
+  PIPE,
+  TIP_SIDE,
+  STRAW,
+  WORK_MODE,
+  AUTO_DROP,
+  BALE_SIZE,
 }
 
 /** What is drawn for a switch, which for some depends on the state it is in. */
@@ -57,29 +64,76 @@ enum class SwitchIcon {
   POWER_OFF,
   LOWERED,
   RAISED,
+  UNLOAD,
+  COVER_OPEN,
+  COVER_CLOSED,
+  TIP_SIDE,
+  SWATH,
+  CHOP,
+  WORK_MODE,
+  AUTO_DROP_ON,
+  AUTO_DROP_OFF,
+  BALE_SIZE,
 }
 
+/** What is written with a switch to say which state it is in: one of our words, or a name or figure from the game. */
+sealed interface StateLabel
+
+/** A label that needs no translating: a name the game already localized, a size, or a position such as "2/3". */
+data class StateText(val text: String) : StateLabel
+
 /**
- * The word shown with a switch, saying which state it is in.
+ * The word shown with a switch, saying which state it is in. Unloading is the exception: an idle machine has no state
+ * to report there, so the word is what a press would do.
  *
  * The word is there because the fill alone is not enough. Fill and brightness do differ between on
  * and off, but a lamp keeps its icon in both states, and the design rules require two states to
  * differ in a word or a shape as well as in colour (`VDTerminal/README.md` → "Design rules").
  */
-enum class StateWord { ON, OFF, LOWERED, RAISED, FOLDED, UNFOLDED, ROAD, FIELD, MIXED }
+enum class StateWord : StateLabel {
+  ON,
+  OFF,
+  LOWERED,
+  RAISED,
+  FOLDED,
+  UNFOLDED,
+  ROAD,
+  FIELD,
+  MIXED,
+  OPEN,
+  CLOSED,
+  MOVING,
+  SWATH,
+  CHOP,
+  UNLOAD,
+  UNLOADING,
+  NOT_READY,
+  WRAPPING,
+  DROP_BALE,
+  DROP_UNFINISHED,
+  CLOSE_TAILGATE,
+  TIP_PLATFORM,
+}
 
 /**
  * What one switch shows right now, and what a press on it would send.
  *
  * [icon] is the icon for the *state*: a machine folded and unfolded, or an engine running and off, differ in shape, not
- * just in fill. [on] drives the fill.
+ * just in fill. [on] drives the fill. A [choice] is one of several settings, such as a bale size: it is never on, but
+ * nothing is switched off either, so it is not drawn dimmed.
  *
  * [command] is null when the game would refuse the press right now (Speed Sync with nothing in range,
  * AutoDrive with no destination). The switch is still drawn with its state, but it does nothing when
  * pressed. That is not the same as having no state at all, where [VehicleSwitch.stateOf] returns null and
  * the switch says it is unavailable.
  */
-data class SwitchState(val on: Boolean, val word: StateWord, val icon: SwitchIcon, val command: ClientMessage?)
+data class SwitchState(
+  val on: Boolean,
+  val word: StateLabel,
+  val icon: SwitchIcon,
+  val command: ClientMessage?,
+  val choice: Boolean = false,
+)
 
 /**
  * One switch on the vehicle or on a machine of its rig: what the dashboard's action button and a Stream Deck key can be
@@ -93,8 +147,7 @@ data class SwitchState(val on: Boolean, val word: StateWord, val icon: SwitchIco
  * toggle. The command channel can drop or repeat a message, and a repeated "set on" does no harm
  * where a repeated toggle would switch the light straight back off (see [ClientMessage]). The game's
  * raw input actions are deliberately not offered for the same reason: pressing a key is a toggle.
- * One-shot actions (unloading a bale, resetting the counter) are left out because they have no state
- * to show.
+ * An action without any state to show, such as resetting the bale counter, is left out.
  */
 class VehicleSwitch internal constructor(
   val id: String,
@@ -112,7 +165,7 @@ class VehicleSwitch internal constructor(
 }
 
 /** An on/off switch: the fill and the word carry the state, and [icon] only where it has a shape for each. */
-private fun onOff(on: Boolean, icon: SwitchIcon, command: ClientMessage?) =
+internal fun onOff(on: Boolean, icon: SwitchIcon, command: ClientMessage?) =
   SwitchState(on, if (on) StateWord.ON else StateWord.OFF, icon, command)
 
 private fun light(id: String, name: SwitchName, icon: SwitchIcon, target: LightTarget, get: (Lights) -> Boolean?) =
@@ -132,37 +185,6 @@ private fun turnLight(
     onOff(on, icon, ClientMessage.SetTurnLight(if (on) TurnLightState.OFF else target))
   }
 }
-
-/** Fold, power and lower, for each [MachineSlot]. */
-private fun machineSwitches(slot: MachineSlot): List<VehicleSwitch> = listOf(
-  VehicleSwitch("fold.${slot.token}", SwitchName.FOLD, SwitchIcon.UNFOLDED, slot) { v, _ ->
-    v.machineAt(slot)?.foldable?.let { f ->
-      val extended = f == FoldableState.EXTENDED
-      SwitchState(
-        on = extended,
-        word = if (extended) StateWord.UNFOLDED else StateWord.FOLDED,
-        icon = if (extended) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
-        // `on` means *folded* on the wire, so an unfolded machine is sent `on = true`.
-        command = ClientMessage.SetFolded(slot.target, on = extended),
-      )
-    }
-  },
-  VehicleSwitch("power.${slot.token}", SwitchName.POWER, SwitchIcon.POWER, slot) { v, _ ->
-    v.machineAt(slot)?.isTurnedOn?.let { on ->
-      onOff(on, if (on) SwitchIcon.POWER else SwitchIcon.POWER_OFF, ClientMessage.SetActivated(slot.target, !on))
-    }
-  },
-  VehicleSwitch("lower.${slot.token}", SwitchName.LOWER, SwitchIcon.LOWERED, slot) { v, _ ->
-    v.machineAt(slot)?.lowered?.let { down ->
-      SwitchState(
-        on = down,
-        word = if (down) StateWord.LOWERED else StateWord.RAISED,
-        icon = if (down) SwitchIcon.LOWERED else SwitchIcon.RAISED,
-        command = ClientMessage.SetLowered(slot.target, !down),
-      )
-    }
-  },
-)
 
 /** Every switch there is, in the order a picker lists them. */
 object Switches {

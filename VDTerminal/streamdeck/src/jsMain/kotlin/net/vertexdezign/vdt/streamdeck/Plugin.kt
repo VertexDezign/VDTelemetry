@@ -33,7 +33,8 @@ private class Tile(val action: DeckAction, val controller: String, settings: Dec
 private class Press(val shown: SwitchState) {
   val since = TimeSource.Monotonic.markNow()
 
-  fun isAnsweredBy(now: SwitchState?) = now?.word != shown.word || now.icon != shown.icon
+  /** Compared with what a press would send, too: a pipe sent on while it still travels keeps its word. */
+  fun isAnsweredBy(now: SwitchState?) = now != shown
 }
 
 /** Ties the two connections together: telemetry redraws the keys, a key press becomes a command. */
@@ -142,8 +143,8 @@ class Plugin(port: String, registerEvent: String, pluginId: String, terminalUrl:
     return when {
       tile.action == NextViewAction -> KeyArt.nextView(words)
       switch == null -> display(now, tile, words)
-      now == null -> KeyArt.switchOffline(switch.icon, switch.slot, words)
-      else -> KeyArt.switch(switch.icon, stateOf(tile), switch.slot, words)
+      now == null -> KeyArt.switchOffline(switch, words)
+      else -> KeyArt.switch(switch, stateOf(tile), words)
     }
   }
 

@@ -29,9 +29,15 @@ sealed class DeckAction(id: String, val title: String, val tooltip: String, val 
 class SwitchAction(val switch: VehicleSwitch) :
   DeckAction(switch.id, switch.name.title, "Switch it, and show its state", switch.icon.glyph)
 
-/** Fold, power or lower: one entry, with the machine it acts on as its setting. */
-class MachineAction(private val name: SwitchName, private val switches: List<VehicleSwitch>) :
-  DeckAction(name.name, name.title, "For the selected machine, or for a fixed position", switches.first().icon.glyph) {
+/** What a machine can do, such as fold or unload: one entry, with the machine it acts on as its setting. */
+class MachineAction(name: SwitchName, private val switches: List<VehicleSwitch>) :
+  DeckAction(
+    // The switches' ids without the machine, as in "tipSide.rear".
+    switches.first().id.substringBefore('.'),
+    name.title,
+    "For the selected machine, or for a fixed position",
+    switches.first().icon.glyph,
+  ) {
   override val inspector = "ui/machine.html"
 
   /** [slot] is a [MachineSlot.token]; without one it is the selected machine. */
@@ -80,4 +86,12 @@ private val SwitchName.title: String
     SwitchName.FOLD -> "Fold"
     SwitchName.POWER -> "Power"
     SwitchName.LOWER -> "Lower"
+    SwitchName.UNLOAD -> "Unload"
+    SwitchName.COVER -> "Cover"
+    SwitchName.PIPE -> "Pipe"
+    SwitchName.TIP_SIDE -> "Tip side"
+    SwitchName.STRAW -> "Straw"
+    SwitchName.WORK_MODE -> "Work mode"
+    SwitchName.AUTO_DROP -> "Auto drop"
+    SwitchName.BALE_SIZE -> "Bale size"
   }

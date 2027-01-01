@@ -2,6 +2,7 @@ package net.vertexdezign.vdt.app.panels
 
 import net.vertexdezign.vdt.app.i18n.de.German
 import net.vertexdezign.vdt.app.i18n.en.English
+import net.vertexdezign.vdt.control.sizeLabel
 import net.vertexdezign.vdt.model.Bale
 import net.vertexdezign.vdt.model.BaleCollector
 import net.vertexdezign.vdt.model.BaleDoor
@@ -151,8 +152,8 @@ class BalerTest {
 
   @Test
   fun sizesReadAsTheGameReadsThem() {
-    assertEquals("125 cm", baleSizeLabel(round[0]))
-    assertEquals("220 cm", baleSizeLabel(square[1]))
+    assertEquals("125 cm", round[0].sizeLabel)
+    assertEquals("220 cm", square[1].sizeLabel)
   }
 
   @Test

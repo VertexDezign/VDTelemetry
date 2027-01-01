@@ -50,6 +50,7 @@ import net.vertexdezign.vdt.app.components.FillUnitsDisplay
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.control.sizeLabel
 import net.vertexdezign.vdt.model.BaleDoor
 import net.vertexdezign.vdt.model.BaleType
 import net.vertexdezign.vdt.model.BaleUnloadAction
@@ -167,9 +168,9 @@ private fun BaleColumn(machine: IsoBusMachine, compact: Boolean, modifier: Modif
         val next = baler.nextBaleType?.let { baler.baleTypes.getOrNull(it - 1) }
         Figure(
           s.size,
-          baleSizeLabel(size),
+          size.sizeLabel,
           if (next != null) {
-            s.afterThisBale(baleSizeLabel(next))
+            s.afterThisBale(next.sizeLabel)
           } else if (compact) {
             null
           } else {
@@ -211,15 +212,6 @@ internal fun balesOnMachine(strings: Strings, baler: Baler, units: FillUnits): P
   if (rack != null) return strings.baler.collector to "${rack.value.roundToInt()} / ${rack.capacity}"
   if (!baler.round && baler.bales.isNotEmpty()) return strings.baler.inChannel to "${baler.bales.size}"
   return null
-}
-
-/**
- * A size as the game's own "change bale size" prompt gives it: a round bale by its diameter, a
- * square one by its length — the one dimension each machine actually lets you change.
- */
-internal fun baleSizeLabel(type: BaleType): String {
-  val metres = type.diameter ?: type.length ?: type.width
-  return "${formatCm(metres)} cm"
 }
 
 private fun baleShapeLabel(strings: Strings, type: BaleType): String = if (type.diameter != null) {
@@ -398,7 +390,7 @@ private fun BaleSizeChip(baler: Baler, target: ControlTarget?, onCommand: (Clien
   Box {
     Chip(
       if (choosable) Icons.Filled.ArrowDropDown else Icons.Filled.Straighten,
-      baleSizeLabel(shown),
+      shown.sizeLabel,
       VdtColors.TextDark,
       onClick = target?.takeIf { choosable && baler.powered }?.let { { open = true } },
       control = choosable,
@@ -410,7 +402,7 @@ private fun BaleSizeChip(baler: Baler, target: ControlTarget?, onCommand: (Clien
         DropdownMenuItem(
           text = {
             Text(
-              baleSizeLabel(type),
+              type.sizeLabel,
               fontSize = 12.sp,
               fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
               color = VdtColors.TextDark,

@@ -27,6 +27,16 @@ val SwitchIcon.glyph: Glyph
     SwitchIcon.POWER_OFF -> MaterialGlyphs.PowerOff
     SwitchIcon.LOWERED -> MaterialGlyphs.Lowered
     SwitchIcon.RAISED -> MaterialGlyphs.Raised
+    SwitchIcon.UNLOAD -> MaterialGlyphs.Unload
+    SwitchIcon.COVER_OPEN -> MaterialGlyphs.CoverOpen
+    SwitchIcon.COVER_CLOSED -> MaterialGlyphs.CoverClosed
+    SwitchIcon.TIP_SIDE -> MaterialGlyphs.TipSide
+    SwitchIcon.SWATH -> MaterialGlyphs.Swath
+    SwitchIcon.CHOP -> MaterialGlyphs.Chop
+    SwitchIcon.WORK_MODE -> MaterialGlyphs.WorkMode
+    SwitchIcon.AUTO_DROP_ON -> MaterialGlyphs.AutoDropOn
+    SwitchIcon.AUTO_DROP_OFF -> MaterialGlyphs.AutoDropOff
+    SwitchIcon.BALE_SIZE -> MaterialGlyphs.BaleSize
   }
 
 /** Google's Material icons (Apache 2.0, licence packed with the plugin), as the app's `Icons.Filled` draws them. */
@@ -128,4 +138,80 @@ object MaterialGlyphs {
 
   /** `double_arrow` */
   val DoubleArrow = Glyph("M15.5 5H11l5 7-5 7h4.5l5-7zM8.5 5H4l5 7-5 7h4.5l5-7z")
+
+  /** `download` */
+  val Unload =
+    Glyph(
+      "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
+    )
+
+  /** `lock_open` */
+  val CoverOpen =
+    Glyph(
+      "M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9" +
+        "c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12" +
+        "c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z",
+    )
+
+  /** `lock` */
+  val CoverClosed =
+    Glyph(
+      "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12" +
+        "c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" +
+        "m3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
+    )
+
+  /** `call_split` */
+  val TipSide =
+    Glyph(
+      "m14 4 2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4zm-4 0H4v6l2.29-2.29 4.71 4.7V20h2v-8.41" +
+        "l-5.29-5.3z",
+    )
+
+  /** `grass` */
+  val Swath =
+    Glyph(
+      "M12 20H2v-2h5.75A8.032 8.032 0 0 0 2 12.26c.64-.16 1.31-.26 2-.26 4.42 0 8 3.58 8 8zm10-7.74" +
+        "c-.64-.16-1.31-.26-2-.26-2.93 0-5.48 1.58-6.88 3.93a9.82 9.82 0 0 1 .87 4.07h8v-2" +
+        "h-5.75A8.061 8.061 0 0 1 22 12.26zm-6.36-1.24" +
+        "a10.03 10.03 0 0 1 4.09-5C15.44 6.16 12 9.67 12 14v.02c.95-1.27 2.2-2.3 3.64-3z" +
+        "m-4.22-2.17A8.527 8.527 0 0 0 6.7 4C8.14 5.86 9 8.18 9 10.71" +
+        "c0 .21-.03.41-.04.61.43.24.83.52 1.22.82a9.91 9.91 0 0 1 1.24-3.29z",
+    )
+
+  /** `content_cut` */
+  val Chop =
+    Glyph(
+      "M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4" +
+        "c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4" +
+        "s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2" +
+        "s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5" +
+        "c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z",
+    )
+
+  /** `swap_horiz` */
+  val WorkMode =
+    Glyph(
+      "M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z",
+    )
+
+  /** `check_box` */
+  val AutoDropOn =
+    Glyph(
+      "M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14-5-5 1.41-1.41" +
+        "L10 14.17l7.59-7.59L19 8l-9 9z",
+    )
+
+  /** `check_box_outline_blank` */
+  val AutoDropOff =
+    Glyph(
+      "M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
+    )
+
+  /** `straighten` */
+  val BaleSize =
+    Glyph(
+      "M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H3V8h2v4h2V8h2" +
+        "v4h2V8h2v4h2V8h2v4h2V8h2v8z",
+    )
 }

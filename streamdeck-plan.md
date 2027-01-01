@@ -5,7 +5,7 @@ came from StarDeck, Star Citizen's plugin. The first target is a Stream Deck Neo
 [OpenDeck](https://github.com/nekename/OpenDeck) on Linux; the plugin format is Elgato's, so Windows and macOS should
 follow.
 
-Status: **steps 1 and 2 are built and work in the game** on the real device (2027-01-01). The order of the steps is
+Status: **steps 1 to 3 are built and work in the game** on the real device (2027-01-01). The order of the steps is
 settled. Which keys belong on a Neo's eight is not, and is best decided by driving with step 1.
 
 ## What the test version settled
@@ -25,8 +25,8 @@ Nothing changed in the mod or the server.
 
 Read in OpenDeck's 2.14.4 source.
 
-- **A plugin cannot switch profiles.** OpenDeck drops the request unless it comes from its own starter pack. So the keys
-  change with the machine (step 3), not the page.
+- **A plugin cannot switch profiles.** OpenDeck drops the request unless it comes from its own starter pack. So every
+  key keeps its place and its meaning, and goes dark where the machine has no such function.
 - **The Neo's two touch points only glow** in the average colour of their image. They can trigger something but not show
   a state, since a colour alone never carries one here.
 - **Every new image marks the profile as changed**, and OpenDeck writes changed profiles to disk every 30 s. Send an
@@ -53,15 +53,19 @@ indicators were added to it, so the dashboard has them too.
 machine: one view for each thing it holds. "Next view" steps every display not fixed to a view in its settings; on a
 key, pressing the display steps it too. The view reached is saved with the display.
 
-### 3. Keys that follow the machine
+### 3. Machine functions (built)
 
-"Machine action 1" to "4": placed once, filled by what the selected machine can do. The ISOBUS panel already decides this
-for its chips (`IsoBusPanel.kt`: pipe, cover, unload, tip side, work mode, swath, the baler's bale actions). Move those
-decisions to `shared` next to the switches; the chips keep only their drawing.
+One key per function: unload, cover, pipe, tip side, straw, work mode, auto drop and bale size. They join the same
+`Switches` list, so the dashboard's action button offers them too, and take the machine as a setting like fold.
 
-- **A key must not change its meaning under a finger.** Actions keep a fixed order per kind of machine, a refused action
-  stays in place and is dimmed, and a key that has just changed ignores presses for a moment.
-- Left empty, a slot is black and does nothing.
+- **A key keeps its meaning whatever is hitched.** Slots filled by what the selected machine can do were the first idea
+  and were turned down: the same function would sit on a different key for every machine. A key for something the
+  machine lacks is dark and reads "--".
+- **Unload is shared.** It drops the bale on a baler or wrapper, the wrapped one first, and unloads everything else. It
+  does what the game's own key would at that moment, including closing the tailgate.
+- Tip side, straw, work mode and bale size are a choice rather than on or off: bright ink on black, and a press takes
+  the next one. Where the glyph does not say what a key is for, the function is written under it.
+- The stepping rules are shared with the ISOBUS panel's chips (`MachineSwitches.kt`).
 
 ### 4. Settings
 

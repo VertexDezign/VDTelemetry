@@ -27,7 +27,7 @@ object PluginFiles {
     put("Name", "VDTerminal")
     put("Author", "VertexDezign")
     put("Description", "Farming Simulator 25 on your Stream Deck, through VDTerminal.")
-    put("Version", "0.3.0")
+    put("Version", "0.4.0")
     put("SDKVersion", 2)
     putJsonObject("Software") { put("MinimumVersion", "6.6") }
     put("Icon", PLUGIN_ICON)

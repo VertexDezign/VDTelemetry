@@ -25,6 +25,7 @@ How this file is used (README.md, "Changelog"):
 - Realistic Harvesting: a clogged feeder can be reversed from the tablet. (#219)
 - Realistic Harvesting: the mod's factory profiles can be loaded, and your own profiles overwritten, from the tablet. (#219)
 - The action button can be a left or right indicator.
+- The action button can unload, work the cover, pipe, tip side, straw, work mode, auto drop or bale size of the vehicle, the front, rear or selected machine.
 
 ### Changed
 

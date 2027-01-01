@@ -2,9 +2,11 @@ package net.vertexdezign.vdt.streamdeck
 
 import net.vertexdezign.vdt.control.Glyph
 import net.vertexdezign.vdt.control.MachineSlot
+import net.vertexdezign.vdt.control.StateText
 import net.vertexdezign.vdt.control.StateWord
 import net.vertexdezign.vdt.control.SwitchIcon
 import net.vertexdezign.vdt.control.SwitchState
+import net.vertexdezign.vdt.control.VehicleSwitch
 
 /**
  * What the keys and the infobar look like, as SVG. The deck software rasterizes it.
@@ -18,6 +20,10 @@ object KeyArt {
   private const val DIM = "#8C8C8C"
   private const val FAINT = "#4A4A4A"
 
+  /** Characters times font size that fit across a key, for bold text of the usual mix of letters. */
+  private const val LINE_WIDTH = 224
+  private const val SMALLEST_TEXT = 14
+
   /** The Stream Deck Neo's infobar, in pixels. */
   private const val INFOBAR_WIDTH = 248
   private const val INFOBAR_HEIGHT = 58
@@ -26,55 +32,64 @@ object KeyArt {
   fun icon(glyph: Glyph): String = svg(144, 144, glyph(glyph, x = 24, y = 24, size = 96, fill = "#FFF"))
 
   /**
-   * A switch's key. [state] is null where there is nothing to switch; [icon] then says what the key is for. [slot] is
-   * named on the key unless it is the selected machine.
+   * A switch's key. [state] is null where there is nothing to switch; the switch's own icon then says what the key is
+   * for. The machine is named unless it is the selected one.
    */
-  fun switch(icon: SwitchIcon, state: SwitchState?, slot: MachineSlot?, words: DeckWords): String {
+  fun switch(switch: VehicleSwitch, state: SwitchState?, words: DeckWords): String {
     val ink = when {
       state == null -> FAINT
       state.on -> INK
       state.command == null -> FAINT
+      state.choice -> LIT
       else -> DIM
     }
     return switchKey(
-      icon = state?.icon ?: icon,
+      switch,
+      icon = state?.icon ?: switch.icon,
       plate = if (state?.on == true) LIT else "#000",
       glyphInk = ink,
-      wordInk = if (state != null && !state.on) DIM else ink,
-      slot = slot,
-      word = state?.let { words.state(it.word) } ?: "--",
+      wordInk = if (state != null && ink == FAINT) DIM else ink,
+      word = when (val label = state?.word) {
+        null -> "--"
+        is StateWord -> words.state(label)
+        is StateText -> label.text
+      },
       words = words,
     )
   }
 
-  fun switchOffline(icon: SwitchIcon, slot: MachineSlot?, words: DeckWords): String =
-    switchKey(icon, plate = "#000", glyphInk = FAINT, wordInk = FAINT, slot, words.offline, words)
+  fun switchOffline(switch: VehicleSwitch, words: DeckWords): String =
+    switchKey(switch, switch.icon, plate = "#000", glyphInk = FAINT, wordInk = FAINT, words.offline, words)
 
   private fun switchKey(
+    switch: VehicleSwitch,
     icon: SwitchIcon,
     plate: String,
     glyphInk: String,
     wordInk: String,
-    slot: MachineSlot?,
     word: String,
     words: DeckWords,
   ): String {
-    val named = slot?.takeIf { it != MachineSlot.SELECTED }
+    val function = words.function(switch.name)
+    val slot = switch.slot?.takeIf { it != MachineSlot.SELECTED }?.let(words::slot)
+    val captions = listOfNotNull(function, slot)
+    val glyphSize = when (captions.size) {
+      0 -> 78
+      1 -> 60
+      else -> 44
+    }
     val body =
-      if (named == null) {
-        glyph(icon.glyph, x = 33, y = 14, size = 78, fill = glyphInk)
-      } else {
-        glyph(icon.glyph, x = 42, y = 8, size = 60, fill = glyphInk) +
-          text(words.slot(named), x = 72, y = 92, size = 20, fill = wordInk)
-      }
-    return key(plate, body + text(word, x = 72, y = 126, size = wordSize(word), fill = wordInk))
+      glyph(icon.glyph, x = 72 - glyphSize / 2, y = if (captions.isEmpty()) 14 else 6, size = glyphSize, glyphInk) +
+        captions.withIndex().joinToString("") { (line, caption) ->
+          fitted(caption, y = 92 - 22 * (captions.lastIndex - line), largest = 20, fill = wordInk)
+        }
+    return key(plate, body + fitted(word, y = 126, largest = 28, fill = wordInk))
   }
 
-  /** German has long ones: "Ausgeklappt" still has to fit across the key. */
-  private fun wordSize(word: String): Int = when {
-    word.length <= 7 -> 28
-    word.length <= 9 -> 24
-    else -> 20
+  /** One line across the key, as large as its length allows; past the smallest readable size it is cut. */
+  private fun fitted(line: String, y: Int, largest: Int, fill: String): String {
+    val size = (LINE_WIDTH / line.length).coerceIn(SMALLEST_TEXT, largest)
+    return text(shortened(line, LINE_WIDTH / SMALLEST_TEXT), x = 72, y = y, size = size, fill = fill)
   }
 
   /** The key that steps the displays. On a Neo's touch points only its average brightness shows. */

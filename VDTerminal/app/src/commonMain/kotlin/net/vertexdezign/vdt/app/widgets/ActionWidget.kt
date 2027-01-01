@@ -1,5 +1,6 @@
 package net.vertexdezign.vdt.app.widgets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -22,8 +23,8 @@ import net.vertexdezign.vdt.control.Switches
 import net.vertexdezign.vdt.control.VehicleSwitch
 
 /**
- * One switch on the vehicle as a tile of its own: Speed Sync, a light, the engine, or fold/power/lower
- * for one position on the rig (issue #194). It works like [ShortcutWidget], except that a tap acts on
+ * One switch on the vehicle as a tile of its own: Speed Sync, a light, the engine, or a machine's
+ * function (fold, unload, cover, ...) for one position on the rig (issue #194). It works like [ShortcutWidget], except that a tap acts on
  * the machine instead of opening an app, and the tile shows the state of what it switches.
  *
  * It is one configurable type with the action as per-instance config, not one type per action. The
@@ -35,7 +36,8 @@ import net.vertexdezign.vdt.control.VehicleSwitch
  * rear) keeps the action's icon greyed out and says so, so a tile placed for a machine that is not
  * hitched right now still shows what it is for. On and off differ in brightness and in the state word
  * under the label, never in hue alone. A button the game would refuse right now (Speed Sync with
- * nothing in range) shows its state but ignores taps.
+ * nothing in range) shows its state but ignores taps. A setting with several choices, such as a bale
+ * size, is never on or off: its tile names the one chosen, in full ink, and a tap chooses the next.
  *
  * Every action is offered all the time, unlike the shortcut's apps: whether a switch exists depends on
  * the vehicle being driven, not on the session, and a picker that changed every time you changed
@@ -108,21 +110,26 @@ object ActionWidget : Widget {
 
         command == null -> VdtColors.TextDisabled
 
+        state.choice -> VdtColors.TextDark
+
         else -> VdtColors.DarkGray
+      }
+    val press = { command?.let(store.onCommand) ?: Unit }
+    val described =
+      Modifier.semantics {
+        contentDescription = title
+        stateDescription = word
       }
     IconTile(
       state.icon.vector,
       title,
       modifier,
       interactionModifier =
-      Modifier
-        .semantics {
-          contentDescription = title
-          stateDescription = word
-        }
-        .toggleable(value = state.on, enabled = command != null, role = Role.Switch) {
-          command?.let(store.onCommand)
-        },
+      if (state.choice) {
+        described.clickable(enabled = command != null, role = Role.Button, onClick = press)
+      } else {
+        described.toggleable(value = state.on, enabled = command != null, role = Role.Switch) { press() }
+      },
       tint = ink,
       labelColor = ink,
       background = if (state.on) VdtColors.Green else VdtColors.Panel,

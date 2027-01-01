@@ -33,4 +33,10 @@ class DeckActionsTest {
     assertEquals("lower.selected", lower.switchFor(null).id)
     assertEquals("lower.rear", lower.switchFor("rear").id)
   }
+
+  @Test
+  fun aFunctionOfTwoWordsKeepsItsId() {
+    val tipSide = DeckActions.byUuid("net.vertexdezign.vdterminal.tipside") as MachineAction
+    assertEquals("tipSide.front", tipSide.switchFor("front").id)
+  }
 }

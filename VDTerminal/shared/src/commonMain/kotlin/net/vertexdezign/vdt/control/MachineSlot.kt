@@ -1,11 +1,19 @@
 package net.vertexdezign.vdt.control
 
 import net.vertexdezign.vdt.ControlTarget
+import net.vertexdezign.vdt.model.BaleWrapper
+import net.vertexdezign.vdt.model.Baler
+import net.vertexdezign.vdt.model.Cover
+import net.vertexdezign.vdt.model.Discharge
 import net.vertexdezign.vdt.model.FillUnit
 import net.vertexdezign.vdt.model.FillUnits
 import net.vertexdezign.vdt.model.FoldableState
+import net.vertexdezign.vdt.model.Harvest
 import net.vertexdezign.vdt.model.Implement
+import net.vertexdezign.vdt.model.Pipe
+import net.vertexdezign.vdt.model.Tipping
 import net.vertexdezign.vdt.model.Vehicle
+import net.vertexdezign.vdt.model.WorkMode
 
 /**
  * The positions a machine on the rig can be addressed by: the vehicle, what hangs off its front or back, and the game's
@@ -41,10 +49,45 @@ internal class MachineAspects(
   val isTurnedOn: Boolean?,
   val lowered: Boolean?,
   val fillUnits: FillUnits?,
+  val discharge: Discharge?,
+  val cover: Cover?,
+  val pipe: Pipe?,
+  val tipping: Tipping?,
+  val harvest: Harvest?,
+  val workMode: WorkMode?,
+  val baler: Baler?,
+  val baleWrapper: BaleWrapper?,
 )
 
-private fun Vehicle.aspects() = MachineAspects(foldable, isTurnedOn, lowered, fillUnits)
-private fun Implement.aspects() = MachineAspects(foldable, isTurnedOn, lowered, fillUnits)
+private fun Vehicle.aspects() = MachineAspects(
+  foldable,
+  isTurnedOn,
+  lowered,
+  fillUnits,
+  discharge,
+  cover,
+  pipe,
+  tipping,
+  harvest,
+  workMode,
+  baler,
+  baleWrapper,
+)
+
+private fun Implement.aspects() = MachineAspects(
+  foldable,
+  isTurnedOn,
+  lowered,
+  fillUnits,
+  discharge,
+  cover,
+  pipe,
+  tipping,
+  harvest,
+  workMode,
+  baler,
+  baleWrapper,
+)
 
 /**
  * What the machine at [slot] can hold, empty tanks included, so that one running dry does not move the others up. Units
