@@ -34,8 +34,13 @@ import net.vertexdezign.vdt.app.apps.AppRegistry
 import net.vertexdezign.vdt.app.apps.availableApps
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.net.ConnectionState
-import net.vertexdezign.vdt.app.pages.AutoShow
+import net.vertexdezign.vdt.app.pages.AutoOpener
 import net.vertexdezign.vdt.app.pages.Page
+import net.vertexdezign.vdt.app.pages.Situation
+import net.vertexdezign.vdt.app.pages.VehiclePagesPicker
+import net.vertexdezign.vdt.app.pages.autoPage
+import net.vertexdezign.vdt.app.pages.pageSources
+import net.vertexdezign.vdt.app.pages.visibleIn
 import net.vertexdezign.vdt.app.panels.Footer
 import net.vertexdezign.vdt.app.panels.Header
 import net.vertexdezign.vdt.app.panels.rememberBrandLogo
@@ -68,31 +73,39 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
     val favourites by store.favourites.favourites.collectAsState()
     val display by store.display.target.collectAsState()
 
-    // Auto-switch on each enter/leave transition: activate the first page that opts into the new
-    // state. Keying the effect on the resolved *id* (which only changes when the state flips) means a
-    // manual pick from the launcher stays put until the next transition. Only pages auto-show; apps
-    // are opened by hand.
-    val transition = telemetry?.let { if (it.vehicle == null) AutoShow.OnFoot else AutoShow.InVehicle }
-    // Suppressed entirely on a display: a screen pinned to the cluster must not flip to the Farm page
-    // because you stepped out of the tractor. Leaving display mode re-derives the id, so the shell it
-    // hands back to lands on the right page.
-    val wanted = transition.takeIf { display == null }
-    val autoPageId = wanted?.let { mode -> pages.firstOrNull { it.autoShow == mode }?.id }
+    val layoutGeneration by store.profiles.generation.collectAsState()
 
-    var screen by remember { mutableStateOf(initialScreen(autoPageId, pages)) }
-    LaunchedEffect(autoPageId) { autoPageId?.let { screen = Screen.OpenPage(it) } }
-    // The open page can vanish (deleted in edit mode) — fall back rather than render nothing.
-    LaunchedEffect(pages, screen) {
-      val open = screen
-      if (open is Screen.OpenPage && pages.none { it.id == open.pageId }) {
-        screen = initialScreen(autoPageId, pages)
-      }
+    // Where the player is decides which pages there are (a vehicle's own only in that vehicle) and which
+    // one opens. Null on a display: a screen pinned to the cluster must not flip to the Farm page because
+    // you stepped out of the tractor. Leaving display mode counts as arriving, so the shell it hands back
+    // to lands on the right page.
+    val situation = telemetry?.let(Situation::of).takeIf { display == null }
+    val visiblePages = remember(pages, situation) { pages.visibleIn(situation) }
+
+    var screen by remember { mutableStateOf(initialScreen(pages, situation)) }
+    // Auto-switch on getting in, getting out and changing vehicles. Keyed on that and not on the page it
+    // leads to, so a manual pick stays put until the next change, and so does the page whose own
+    // auto-show setting is being edited. Only pages auto-show; apps are opened by hand.
+    val autoOpener = remember { AutoOpener() }
+    LaunchedEffect(pages, situation, layoutGeneration) {
+      // The stores' own values: a profile changes both, which need not reach this composition together.
+      autoOpener.next(store.pages.pages.value, situation, store.profiles.generation.value)
+        ?.let { screen = Screen.OpenPage(it.id) }
+    }
+    // The open page can vanish: deleted in edit mode, or its vehicle left. What is shown falls back in the
+    // same frame, since the pager must never get pages without the one it is on; [screen] follows.
+    val shown = screen.orFallback(pages, situation)
+    LaunchedEffect(pages, situation, screen) {
+      // Against the store's own list: a page made a moment ago may not have reached this composition.
+      screen = screen.orFallback(store.pages.pages.value, situation)
     }
 
+    val currentVehicle = situation?.vehicle
     var launcherOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     var profilesOpen by remember { mutableStateOf(false) }
-    val layoutGeneration by store.profiles.generation.collectAsState()
+    // Forgotten with the vehicle the pages were to be copied to: the next one did not ask for them.
+    var copyingPages by remember(currentVehicle?.key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
 
@@ -158,8 +171,8 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
                 CompositionLocalProvider(LocalNavigator provides openScreen) {
                   Shell(
                     data,
-                    screen,
-                    pages,
+                    shown,
+                    visiblePages,
                     editing = editing,
                     onOpenScreen = openScreen,
                     onToggleEdit = { editing = !editing },
@@ -219,11 +232,25 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
             )
           }
 
+          if (copyingPages && currentVehicle != null) {
+            VehiclePagesPicker(
+              vehicle = currentVehicle,
+              sources = pages.pageSources(currentVehicle),
+              onCopy = { source ->
+                copyingPages = false
+                val copies = store.pages.copyVehicle(source.vehicle.key, currentVehicle)
+                val opened = copies.firstOrNull { currentVehicle.key in it.defaultFor } ?: copies.firstOrNull()
+                opened?.let { openScreen(Screen.OpenPage(it.id)) }
+              },
+              onDismiss = { copyingPages = false },
+            )
+          }
+
           if (launcherOpen) {
             Launcher(
               apps = availableApps(),
-              pages = pages,
-              screen = screen,
+              pages = visiblePages,
+              screen = shown,
               onOpen = {
                 openScreen(it)
                 launcherOpen = false
@@ -234,9 +261,17 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
                 editing = true
                 launcherOpen = false
               },
-              onReorder = { from, to -> store.pages.reorder(from, to) },
-              // Keep the launcher open so the restored pages appear in place for the user to pick.
-              onRestoreDefaults = { store.pages.restoreDefaults() },
+              // The launcher counts the pages it shows, the store all of them.
+              onReorder = { from, to ->
+                store.pages.reorder(pages.indexOf(visiblePages[from]), pages.indexOf(visiblePages[to]))
+              },
+              // Keep the launcher open so the restored pages appear in place for the user to pick. Not
+              // offered while the starter pages exist, given to vehicles: there is nothing to bring back.
+              onRestoreDefaults = store.pages::restoreDefaults.takeIf { pages.isEmpty() },
+              onCopyPages = {
+                launcherOpen = false
+                copyingPages = true
+              }.takeIf { currentVehicle != null && pages.pageSources(currentVehicle).isNotEmpty() },
               onDismiss = { launcherOpen = false },
               // Pinning happens here because the launcher is the drawer everything else lives in —
               // it's where you decide what gets promoted out of it onto the bar.
@@ -277,9 +312,17 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
 }
 
 /** The page that should auto-show, else any page, else the first app (the user deleted every page). */
-private fun initialScreen(autoPageId: String?, pages: List<Page>): Screen = autoPageId?.let(Screen::OpenPage)
-  ?: pages.firstOrNull()?.let { Screen.OpenPage(it.id) }
-  ?: Screen.OpenApp(AppRegistry.apps.first().id)
+private fun initialScreen(pages: List<Page>, situation: Situation?): Screen =
+  (situation?.let(pages::autoPage) ?: pages.visibleIn(situation).firstOrNull())?.let { Screen.OpenPage(it.id) }
+    ?: Screen.OpenApp(AppRegistry.apps.first().id)
+
+/** This screen, or [initialScreen] when it is a page there is none of here. */
+private fun Screen.orFallback(pages: List<Page>, situation: Situation?): Screen =
+  if (this is Screen.OpenPage && pages.visibleIn(situation).none { it.id == pageId }) {
+    initialScreen(pages, situation)
+  } else {
+    this
+  }
 
 @Composable
 internal fun LoadingScreen() {
@@ -351,7 +394,11 @@ private fun Shell(
         if (pages.isEmpty()) {
           Box(Modifier.fillMaxWidth().weight(1f))
         } else {
-          PagePager(pages, screen.pageId, editing, onPageChange = { onOpenScreen(Screen.OpenPage(it)) })
+          // A pager of its own per set of pages. One kept across a change holds on to its position, which
+          // is then some other page, and would report that as where the user swiped to.
+          key(pages.map { it.id }) {
+            PagePager(pages, screen.pageId, editing, onPageChange = { onOpenScreen(Screen.OpenPage(it)) })
+          }
         }
 
       is Screen.OpenApp -> {

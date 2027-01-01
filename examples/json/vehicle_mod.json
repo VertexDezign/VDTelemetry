@@ -1,0 +1,143 @@
+{
+  "vehicle": {
+    "brand": {
+      "image": "S:/steamapps/common/Farming Simulator 25/data/store/brands/brand_mercedesBenz.png",
+      "name": "MERCEDESBENZTRUCKS",
+      "title": "Mercedes-Benz Trucks"
+    },
+    "selection": {
+      "selectable": true,
+      "selected": true
+    },
+    "odometer": {
+      "value": 0.1,
+      "unit": "km"
+    },
+    "mass": {
+      "value": 5.476,
+      "empty": 4.9
+    },
+    "ai": {
+      "active": false
+    },
+    "speed": {
+      "value": 0,
+      "direction": "STOPPED",
+      "unit": "km/h"
+    },
+    "cruiseControl": {
+      "active": false,
+      "targetSpeed": 110
+    },
+    "operatingTime": {
+      "value": "0.03",
+      "unit": "h"
+    },
+    "lights": {
+      "beaconLight": true,
+      "indicator": {
+        "right": true,
+        "left": true,
+        "hazard": true
+      },
+      "workLight": {
+        "front": false,
+        "back": false
+      },
+      "light": {
+        "highBeam": false,
+        "lowBeam": false
+      }
+    },
+    "type": "FS25_MercedesVario.rtw",
+    "motor": {
+      "state": "ON",
+      "direction": "FORWARD",
+      "maxSpeed": {
+        "backward": 12,
+        "forward": 110
+      },
+      "fillUnits": {
+        "fuel": {
+          "type": "diesel",
+          "title": "Diesel",
+          "fillLevelPercentage": 100,
+          "value": 100,
+          "usage": 4.13,
+          "capacity": 100,
+          "unit": "l"
+        }
+      },
+      "gear": {
+        "value": "1",
+        "isNeutral": false
+      },
+      "rpm": {
+        "value": 650,
+        "max": 2600,
+        "min": 0
+      },
+      "load": {
+        "value": 0.47,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      },
+      "temperatur": {
+        "value": 61,
+        "min": 20,
+        "max": 120,
+        "unit": "°C"
+      }
+    },
+    "gps": {
+      "enabled": false,
+      "heading": 100,
+      "linesVisible": false,
+      "active": false,
+      "headingUnit": "°"
+    },
+    "name": "Mercedes-Benz Trucks 615 D",
+    "model": {
+      "key": "FS25_MercedesVario/rtw/rtw.xml",
+      "name": "Mercedes-Benz Trucks 615 D"
+    },
+    "wearable": {
+      "wear": 0,
+      "damage": 0,
+      "dirt": 0,
+      "unit": "%"
+    },
+    "schema": {
+      "name": "CAR",
+      "borderLeft": 0.05,
+      "offsetY": 0,
+      "borderRight": 0.05,
+      "offsetX": 0
+    }
+  },
+  "version": "42",
+  "environment": {
+    "time": "12:18",
+    "pda": {
+      "filename": "S:/steamapps/common/Farming Simulator 25/data/maps/mapAS/textures/ui/overview.png",
+      "player": {
+        "heading": 100,
+        "posX": 0.23540821671486,
+        "farmId": 1,
+        "posZ": 0.49204687494785,
+        "headingUnit": "°"
+      }
+    },
+    "date": "01.10.2024",
+    "weather": {
+      "temperature": {
+        "min": 7,
+        "current": 15,
+        "max": 17,
+        "unit": "°C"
+      }
+    },
+    "language": "de"
+  }
+}

@@ -437,6 +437,14 @@ screen; turn the device to rearrange the other. Tiles keep their identity across
 zoom, filters and layer follow it round instead of resetting when you rotate; the arrangements diverge
 only where you make them.
 
+A page can belong to **one vehicle** (issue #242, `pages/VehiclePages.kt`): it is then only there — in the
+swipe order, the dots and the launcher — while the player sits in it. Each vehicle can also have a
+**default**, its own page or one for everyone, which opens on getting in ahead of the first "in vehicle"
+page. Both are set in the page edit toolbar, for the vehicle one is sitting in and no other; the launcher
+copies all pages of another vehicle to it. A vehicle here is a *model*, the mod's `vehicle.model.key`: two
+identical tractors share their pages, because the game has no id for one machine that a multiplayer
+client knows and that outlives the session. A display (`?display=…`) shows its page in every vehicle.
+
 Pages from before this (the 12 × 7 cell grid, `vdt.pages.v2`) are converted to trees on first load
 and saved under `vdt.pages.v3`; the old key is left in storage untouched.
 

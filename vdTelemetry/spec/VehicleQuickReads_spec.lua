@@ -17,6 +17,9 @@ end
 if VDT.Broken == nil then
   dofile("src/collect/aspects/Broken.lua")
 end
+if VDT.LoaderReferences == nil then
+  dofile("src/store/LoaderReferences.lua")
+end
 if VDT.VehicleExporter == nil then
   dofile("src/collect/VehicleExporter.lua")
 end
@@ -76,6 +79,55 @@ describe("VehicleExporter.collectOdometer", function()
 
   it("is absent on anything that cannot be driven", function()
     assert.is_nil(VDT.VehicleExporter.collectOdometer({}))
+  end)
+end)
+
+describe("VehicleExporter.collectModel", function()
+  local engineVehicle = rawget(_G, "Vehicle")
+  local storeManager = rawget(_G, "g_storeManager")
+  after_each(function()
+    rawset(_G, "Vehicle", engineVehicle)
+    rawset(_G, "g_storeManager", storeManager)
+  end)
+
+  local function tractor(configFileName)
+    return {
+      configFileName = configFileName,
+      getFullName = function()
+        return "John Deere T670 (Helper F)"
+      end,
+    }
+  end
+
+  it("names the model by its config file, and without the helper", function()
+    rawset(_G, "Vehicle", {
+      getFullName = function()
+        return "John Deere T670"
+      end,
+    })
+    assert.are.same(
+      { key = "data/vehicles/johnDeere/t670.xml", name = "John Deere T670" },
+      VDT.VehicleExporter.collectModel(tractor("data/vehicles/johnDeere/t670.xml"))
+    )
+  end)
+
+  it("takes the store's name, and never the helper's, where the base class can't tell it", function()
+    rawset(_G, "Vehicle", {
+      getFullName = function()
+        error("no configurations")
+      end,
+    })
+    rawset(_G, "g_storeManager", {
+      getItemByXMLFilename = function(_, file)
+        return file == "a.xml" and { name = "T670" } or nil
+      end,
+    })
+    assert.are.equal("T670", VDT.VehicleExporter.collectModel(tractor("a.xml")).name)
+    assert.are.equal("", VDT.VehicleExporter.collectModel(tractor("b.xml")).name)
+  end)
+
+  it("is absent on a machine without a config file", function()
+    assert.is_nil(VDT.VehicleExporter.collectModel(tractor(nil)))
   end)
 end)
 

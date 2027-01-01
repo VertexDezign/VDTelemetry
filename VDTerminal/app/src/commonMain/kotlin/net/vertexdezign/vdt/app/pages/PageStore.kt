@@ -16,6 +16,7 @@ import net.vertexdezign.vdt.app.layout.Split
 import net.vertexdezign.vdt.app.layout.Tile
 import net.vertexdezign.vdt.app.layout.mapLeaves
 import net.vertexdezign.vdt.app.layout.newEmptyId
+import net.vertexdezign.vdt.app.layout.newInstanceId
 import net.vertexdezign.vdt.app.layout.normalize
 import net.vertexdezign.vdt.app.layout.tiles
 import net.vertexdezign.vdt.app.panels.RigSlot
@@ -87,7 +88,7 @@ class PageStore(private val settings: Settings) {
   fun create(): Page {
     val page =
       Page(
-        id = "page-" + Random.nextLong(0, Long.MAX_VALUE).toString(36),
+        id = newPageId(),
         title = "New Page",
         icon = PageIcon.Grid,
         autoShow = AutoShow.Never,
@@ -97,6 +98,84 @@ class PageStore(private val settings: Settings) {
     persist(_pages.value + page)
     return page
   }
+
+  /**
+   * Gives the page to [vehicle] alone, or back to everyone with null. It stays the default of the
+   * vehicles that can still open it.
+   */
+  fun setVehicle(id: String, vehicle: PageVehicle?) = persist(
+    _pages.value.map { page ->
+      when {
+        page.id != id -> page
+        vehicle == null -> page.copy(vehicle = null)
+        else -> page.copy(vehicle = vehicle, defaultFor = page.defaultFor.filter { it == vehicle.key })
+      }
+    },
+  )
+
+  /** Makes the page the one [vehicle] opens, in place of the one that was; or with [on] false, no longer. */
+  fun setDefault(id: String, vehicle: PageVehicle, on: Boolean) = persist(
+    _pages.value.map { page ->
+      val others = page.defaultFor - vehicle.key
+      page.copy(defaultFor = if (on && page.id == id) others + vehicle.key else others)
+    },
+  )
+
+  /** Appends a copy of the page that belongs to [vehicle], named after it; null when the page is gone. */
+  fun copyForVehicle(id: String, vehicle: PageVehicle): Page? {
+    val page = _pages.value.firstOrNull { it.id == id } ?: return null
+    val copy = duplicate(page, vehicle).copy(title = vehicle.name)
+    persist(_pages.value + copy)
+    return copy
+  }
+
+  /**
+   * Appends a copy of every page of the vehicle with the key [from] for [to], and returns them. [to] also
+   * takes over which page opens, unless it has a default already.
+   */
+  fun copyVehicle(from: String, to: PageVehicle): List<Page> {
+    val takesDefault = _pages.value.none { to.key in it.defaultFor }
+    val copies = _pages.value.filter { it.vehicle?.key == from }.map { page ->
+      duplicate(page, to).copy(
+        title = if (page.title == page.vehicle?.name) to.name else page.title,
+        defaultFor = if (takesDefault && from in page.defaultFor) listOf(to.key) else emptyList(),
+      )
+    }
+    if (copies.isEmpty()) return copies
+    val existing = _pages.value.map { page ->
+      // The source may open a page that is everyone's, which needs no copy.
+      val shared = takesDefault && page.vehicle == null && from in page.defaultFor
+      if (shared) page.copy(defaultFor = page.defaultFor + to.key) else page
+    }
+    persist(existing + copies)
+    return copies
+  }
+
+  /**
+   * [page] again under new ids, with its tiles' view state. A tile keeps being the same one in both
+   * arrangements, but is not the original's: the two are zoomed apart from here on.
+   */
+  private fun duplicate(page: Page, vehicle: PageVehicle): Page {
+    val ids = mutableMapOf<String, String>()
+    fun LayoutNode.renewed() = mapLeaves { leaf ->
+      when (leaf) {
+        is Tile -> leaf.copy(instanceId = ids.getOrPut(leaf.instanceId, ::newInstanceId))
+        else -> Empty(newEmptyId())
+      }
+    }
+    val copy = page.copy(
+      id = newPageId(),
+      autoShow = AutoShow.Never,
+      landscape = page.landscape.renewed(),
+      portrait = page.portrait.renewed(),
+      vehicle = vehicle,
+      defaultFor = emptyList(),
+    )
+    for ((original, renewed) in ids) WidgetSettings.copy(settings, original, renewed)
+    return copy
+  }
+
+  private fun newPageId() = "page-" + Random.nextLong(0, Long.MAX_VALUE).toString(36)
 
   /** Whether the pages were ever changed on this device; false while they are still the seeds. */
   val customized: Boolean get() = settings.hasKey(KEY) || settings.hasKey(LEGACY_KEY)
