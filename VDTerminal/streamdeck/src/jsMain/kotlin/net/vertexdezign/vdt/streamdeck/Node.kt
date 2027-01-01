@@ -1,7 +1,7 @@
 package net.vertexdezign.vdt.streamdeck
 
 /** The parts of Node this plugin uses. `WebSocket` is a global from Node 22 on. */
-external class WebSocket(url: String) {
+external class WebSocket(url: String, options: WebSocketOptions = definedExternally) {
   var onopen: (() -> Unit)?
   var onmessage: ((MessageEvent) -> Unit)?
   var onclose: (() -> Unit)?
@@ -10,6 +10,17 @@ external class WebSocket(url: String) {
   fun send(data: String)
 
   fun close()
+}
+
+/** Node's own addition: a browser lets nobody set a header. */
+external interface WebSocketOptions {
+  var headers: dynamic
+}
+
+fun WebSocketOptions(userAgent: String): WebSocketOptions {
+  val options = js("({headers: {}})").unsafeCast<WebSocketOptions>()
+  options.headers["User-Agent"] = userAgent
+  return options
 }
 
 external interface MessageEvent {
@@ -21,6 +32,9 @@ external interface Process {
 
   /** As in `v24.1.0`. */
   val version: String
+
+  /** `linux`, `win32` or `darwin`. */
+  val platform: String
 
   fun exit(code: Int)
 }

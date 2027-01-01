@@ -726,8 +726,7 @@ functions, the display views and the address setting.
   there. To see first: whether it installs, whether the keys draw, and whether the SVG fills the Neo's infobar.
 - **The release job** has not run yet: try it with a `workflow_dispatch` before the next tag.
 - **OpenDeck's plugin store**, a pull request to its registry, once a release carries the plugin.
-- **Two things the server does not know about:** the plugin counts as a connected dashboard, and it is sent every channel
-  though it reads only telemetry and AutoDrive. Harmless on one PC.
+- **The plugin is sent every channel** though it reads only telemetry and AutoDrive. Harmless on one PC.
 - **Ready-made profiles**, as StarDeck ships them: whether OpenDeck can import one from a plugin is not checked.
 - **A photo for the project page.** The plugin is one sentence there; a feature row needs a picture.
 

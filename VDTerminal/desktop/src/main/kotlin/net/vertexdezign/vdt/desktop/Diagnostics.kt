@@ -200,6 +200,7 @@ object Diagnostics {
   }
 
   private fun screen(d: DashboardSession): String {
+    if (d.isStreamDeck) return "not needed"
     val report = d.wakeLock ?: return "not reported"
     val route = if (report.route == WakeLockRoute.ScreenApi) "screen API" else "video"
     val state =

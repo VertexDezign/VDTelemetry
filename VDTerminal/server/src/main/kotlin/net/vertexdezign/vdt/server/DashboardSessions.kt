@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import net.vertexdezign.vdt.DeckAgent
 import net.vertexdezign.vdt.WakeLockReport
 
 /** One connected dashboard, as the desktop app's Connect page lists it. */
@@ -20,6 +21,8 @@ data class DashboardSession(
   val wakeLock: WakeLockReport? = null,
   /** The profile it last said it uses, by id; null for a layout of its own, or before it said. */
   val profile: String? = null,
+  /** The Stream Deck plugin: keys, so neither a screen to keep on nor a layout to choose. */
+  val isStreamDeck: Boolean = false,
 )
 
 /**
@@ -56,7 +59,16 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   fun open(id: Long, address: String, userAgent: String?, page: String? = null) {
     val key = key(address, page)
     val session =
-      DashboardSession(id, address, browserSummary(userAgent), now(), page, lastReport[key], lastProfile[key])
+      DashboardSession(
+        id,
+        address,
+        browserSummary(userAgent),
+        now(),
+        page,
+        lastReport[key],
+        lastProfile[key],
+        isStreamDeck = DeckAgent.parse(userAgent) != null,
+      )
     state.update { it + session }
   }
 

@@ -129,7 +129,13 @@ private fun Profiles(server: VdtServer, parent: Window?) {
       onDelete = { deleting = it },
     )
     outcome?.let { Outcome(it) }
-    DevicesCard(dashboards, profiles, onChoose = { dashboard, id -> server.requestProfile(dashboard.id, id) })
+    DevicesCard(
+      dashboards.filterNot {
+        it.isStreamDeck
+      },
+      profiles,
+      onChoose = { dashboard, id -> server.requestProfile(dashboard.id, id) },
+    )
   }
 
   renaming?.let { profile ->
@@ -268,7 +274,7 @@ private fun DevicesCard(
       return@Card
     }
     TableRow {
-      Heading(strings.colBrowser, BROWSER_WEIGHT)
+      Heading(strings.colDevice, BROWSER_WEIGHT)
       Heading(strings.colAddress, ADDRESS_WEIGHT)
       Heading(strings.colProfile, PROFILE_WEIGHT)
     }

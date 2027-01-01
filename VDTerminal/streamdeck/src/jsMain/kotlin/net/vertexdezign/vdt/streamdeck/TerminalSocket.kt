@@ -2,13 +2,18 @@ package net.vertexdezign.vdt.streamdeck
 
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.ClientMessage
+import net.vertexdezign.vdt.DeckAgent
 import net.vertexdezign.vdt.ServerMessage
 
 /**
  * The connection to VDTerminal, retried for as long as the plugin runs: the game and the terminal come and go. There is
  * none until [connectTo] says where.
  */
-class TerminalSocket(private val onMessage: (ServerMessage) -> Unit, private val onLost: () -> Unit) {
+class TerminalSocket(
+  private val agent: DeckAgent,
+  private val onMessage: (ServerMessage) -> Unit,
+  private val onLost: () -> Unit,
+) {
   private val json =
     Json {
       ignoreUnknownKeys = true
@@ -39,7 +44,7 @@ class TerminalSocket(private val onMessage: (ServerMessage) -> Unit, private val
     val target = url ?: return
     val next =
       try {
-        WebSocket(target)
+        WebSocket(target, WebSocketOptions(agent.userAgent))
       } catch (e: Throwable) {
         log("$target is not an address: ${e.message}")
         return

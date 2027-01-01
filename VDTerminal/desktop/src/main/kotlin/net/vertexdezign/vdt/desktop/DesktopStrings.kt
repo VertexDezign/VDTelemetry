@@ -264,11 +264,12 @@ interface DesktopStrings {
   val noChannels: String
   val dashboardsCaption: String
   val noDashboards: String
-  val colBrowser: String
+  val colDevice: String
   val colAddress: String
   val colConnected: String
   val colScreen: String
   val unknownBrowser: String
+  val screenNone: String
   val screenNotReported: String
   val screenOff: String
   val screenHeld: String

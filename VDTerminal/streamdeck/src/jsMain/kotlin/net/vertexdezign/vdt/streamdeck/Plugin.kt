@@ -40,7 +40,7 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
   private var data: VdtData? = null
   private var autoDrive: AutoDriveData? = null
   private val deck = DeckSocket(port, registerEvent, pluginId, ::onDeckEvent)
-  private val terminal = TerminalSocket(::onTerminalMessage, ::onTerminalLost)
+  private val terminal = TerminalSocket(deckAgent(pluginId, process.platform), ::onTerminalMessage, ::onTerminalLost)
 
   private fun onTerminalMessage(message: ServerMessage) {
     when (message) {

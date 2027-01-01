@@ -34,7 +34,7 @@ internal fun DashboardsCard(dashboards: List<DashboardSession>) {
       return@Card
     }
     TableRow {
-      Heading(strings.colBrowser, BROWSER_WEIGHT)
+      Heading(strings.colDevice, BROWSER_WEIGHT)
       Heading(strings.colAddress, ADDRESS_WEIGHT)
       Heading(strings.colConnected, CONNECTED_WEIGHT)
       Heading(strings.colScreen, SCREEN_WEIGHT)
@@ -58,6 +58,10 @@ private fun DashboardRow(dashboard: DashboardSession, nowMs: Long) {
       Plain(strings.duration((nowMs - dashboard.connectedAtEpochMs).coerceAtLeast(0)))
     }
     Column(Modifier.weight(SCREEN_WEIGHT), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      if (dashboard.isStreamDeck) {
+        Plain(strings.screenNone)
+        return@Column
+      }
       when (ScreenOn.of(dashboard.wakeLock)) {
         ScreenOn.NotReported -> Marked(DesktopIcons.HourglassTop, VdtColors.DarkGray, strings.screenNotReported)
 

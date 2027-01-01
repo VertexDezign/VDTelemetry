@@ -29,6 +29,16 @@ class DashboardSessionsTest {
   }
 
   @Test
+  fun `the Stream Deck plugin is told from a dashboard`() {
+    val sessions = DashboardSessions()
+    sessions.open(1, "127.0.0.1", chrome, page = "a")
+    sessions.open(2, "127.0.0.1", "VDTerminal-StreamDeck (OpenDeck; Linux)")
+
+    assertEquals(listOf(false, true), sessions.sessions.value.map { it.isStreamDeck })
+    assertEquals("OpenDeck on Linux", sessions.sessions.value[1].browser)
+  }
+
+  @Test
   fun `a report goes to its own page, not to another one from the same address`() {
     val sessions = DashboardSessions()
     sessions.open(1, "192.168.1.20", chrome, page = "a")
