@@ -1,4 +1,4 @@
-package net.vertexdezign.vdt.app.widgets
+package net.vertexdezign.vdt.control
 
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ControlTarget
@@ -29,16 +29,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The action buttons' catalog: which state each action reads, and the absolute command a tap sends
- * from it. These tests are the place to look first if a button shows the wrong state, because the
+ * The switches' catalog: which state each action reads, and the absolute command a press sends
+ * from it. These tests are the place to look first if a button or a key shows the wrong state, because the
  * catalog is the only part that knows the model.
  */
-class TileActionsTest {
-  private fun action(id: String) = TileActions.byId(id) ?: error("no action $id")
+class SwitchesTest {
+  private fun action(id: String) = Switches.byId(id) ?: error("no action $id")
 
   @Test
   fun idsAreUniqueAndThePersistedOnesStayPut() {
-    val ids = TileActions.all.map { it.id }
+    val ids = Switches.all.map { it.id }
     assertEquals(ids.size, ids.toSet().size)
     // Page layouts store these. Renaming one breaks every button placed with it.
     for (id in listOf("engine", "speedSync", "light.beacon", "hazard", "fold.rear", "power.selected", "lower.front")) {
@@ -48,7 +48,7 @@ class TileActionsTest {
 
   @Test
   fun offTheVehicleNothingIsAvailable() {
-    for (action in TileActions.all) assertNull(action.stateOf(null), action.id)
+    for (action in Switches.all) assertNull(action.stateOf(null), action.id)
   }
 
   @Test
@@ -75,6 +75,18 @@ class TileActionsTest {
     assertEquals(ClientMessage.SetTurnLight(TurnLightState.OFF), on.command)
     val off = action("hazard").stateOf(Vehicle(lights = Lights(indicator = Indicator())))!!
     assertEquals(ClientMessage.SetTurnLight(TurnLightState.HAZARD), off.command)
+  }
+
+  @Test
+  fun aSignalIsNotOnWhileTheHazardsAre() {
+    // The mod reports hazards as both sides lit. Pressing left then asks for left, not for off.
+    val hazards = Vehicle(lights = Lights(indicator = Indicator(left = true, right = true, hazard = true)))
+    val left = action("turn.left").stateOf(hazards)!!
+    assertFalse(left.on)
+    assertEquals(ClientMessage.SetTurnLight(TurnLightState.LEFT), left.command)
+
+    val signalling = Vehicle(lights = Lights(indicator = Indicator(right = true)))
+    assertEquals(ClientMessage.SetTurnLight(TurnLightState.OFF), action("turn.right").stateOf(signalling)!!.command)
   }
 
   @Test

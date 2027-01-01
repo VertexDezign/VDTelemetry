@@ -26,3 +26,21 @@ external val process: Process
 external fun encodeURIComponent(text: String): String
 
 external fun setTimeout(block: () -> Unit, ms: Int)
+
+/** Used only while the plugin is packed, see [PluginFiles]. */
+@JsModule("fs")
+external object Fs {
+  fun mkdirSync(path: String, options: MkdirOptions)
+
+  fun writeFileSync(path: String, text: String)
+}
+
+external interface MkdirOptions {
+  var recursive: Boolean
+}
+
+fun MkdirOptions(recursive: Boolean): MkdirOptions {
+  val options = js("({})").unsafeCast<MkdirOptions>()
+  options.recursive = recursive
+  return options
+}

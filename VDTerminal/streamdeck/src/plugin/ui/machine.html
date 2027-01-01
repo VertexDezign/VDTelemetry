@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <style>
+      body { margin: 12px; font: 13px sans-serif; color: #d8d8d8; }
+      label { display: flex; gap: 12px; align-items: center; }
+      select { flex: 1; padding: 5px; color: #f4f4f4; background: #3d3d3d; border: 1px solid #666; border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <label>
+      <span id="label">Machine</span>
+      <!-- The values are MachineSlot's tokens. -->
+      <select id="slot">
+        <option value="selected">Selected in the game</option>
+        <option value="vehicle">Vehicle</option>
+        <option value="front">Front</option>
+        <option value="rear">Rear</option>
+      </select>
+    </label>
+    <script>
+      const german = {
+        label: "Maschine",
+        selected: "Im Spiel ausgewählt",
+        vehicle: "Fahrzeug",
+        front: "Vorne",
+        rear: "Hinten",
+      };
+
+      // Called by the deck software once the page has loaded.
+      function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+        const slot = document.getElementById("slot");
+        if (JSON.parse(info).application.language === "de") {
+          document.getElementById("label").textContent = german.label;
+          for (const option of slot.options) option.textContent = german[option.value];
+        }
+        slot.value = JSON.parse(actionInfo).payload.settings.slot ?? "selected";
+
+        const socket = new WebSocket("ws://127.0.0.1:" + port);
+        socket.onopen = () => socket.send(JSON.stringify({ event: registerEvent, uuid }));
+        slot.onchange = () =>
+          socket.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { slot: slot.value } }));
+      }
+    </script>
+  </body>
+</html>

@@ -58,6 +58,8 @@ import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.app.widgets.WidgetSettings
+import net.vertexdezign.vdt.control.MachineSlot
+import net.vertexdezign.vdt.control.findImplement
 import net.vertexdezign.vdt.model.FillUnit
 import net.vertexdezign.vdt.model.FoldableState
 import net.vertexdezign.vdt.model.Hitch
@@ -87,11 +89,13 @@ private const val KEY_MERGED = "merged"
  * configurable widget is what lets a page put front on the left, the map in the middle and rear on the
  * right — an arrangement the fixed two-column panel could not express.
  */
-enum class RigSlot(val target: ControlTarget) {
-  VEHICLE(ControlTarget.VEHICLE),
-  FRONT(ControlTarget.FRONT),
-  REAR(ControlTarget.BACK),
+enum class RigSlot(private val slot: MachineSlot) {
+  VEHICLE(MachineSlot.VEHICLE),
+  FRONT(MachineSlot.FRONT),
+  REAR(MachineSlot.REAR),
   ;
+
+  val target: ControlTarget get() = slot.target
 
   fun label(strings: Strings): String = when (this) {
     VEHICLE -> strings.vehicle.slotVehicle
@@ -100,12 +104,7 @@ enum class RigSlot(val target: ControlTarget) {
   }
 
   /** The `position` the mod exports for this slot; null for the vehicle, which is not an implement. */
-  val implementPosition: String?
-    get() = when (this) {
-      VEHICLE -> null
-      FRONT -> "FRONT"
-      REAR -> "BACK"
-    }
+  val implementPosition: String? get() = slot.position
 }
 
 /** What a slot shows, read off either the vehicle or an implement — the two speak the same shape. */
@@ -124,19 +123,6 @@ private data class RigSlotState(
   val tensionBelts: TensionBelts? = null,
   val broken: Boolean = false,
 )
-
-/**
- * The machine at export position [pos], searched depth-first so a chain's head wins over anything
- * hitched behind it. Internal so the action buttons resolve a position to the same machine this
- * panel shows for it — two tiles naming "Rear" must never be reading different implements.
- */
-internal fun findImplement(list: List<Implement>, pos: String): Implement? {
-  for (imp in list) {
-    if (imp.position == pos) return imp
-    findImplement(imp.implement, pos)?.let { return it }
-  }
-  return null
-}
 
 /** An implement's own fill units plus every child's — a trailer chain reads as one load. */
 private fun collectFillUnits(imp: Implement?): List<FillUnit> {

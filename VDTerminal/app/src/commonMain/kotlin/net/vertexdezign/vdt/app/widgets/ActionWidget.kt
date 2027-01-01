@@ -18,6 +18,8 @@ import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.state.LocalVdtStore
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.control.Switches
+import net.vertexdezign.vdt.control.VehicleSwitch
 
 /**
  * One switch on the vehicle as a tile of its own: Speed Sync, a light, the engine, or fold/power/lower
@@ -26,7 +28,7 @@ import net.vertexdezign.vdt.app.theme.VdtColors
  *
  * It is one configurable type with the action as per-instance config, not one type per action. The
  * reasons are the shortcut's: one row in the picker however many actions there are, and as many
- * buttons on a page as anyone wants. The actions are [TileActions].
+ * buttons on a page as anyone wants. The actions are [Switches].
  *
  * The tile has three looks. **On** is a filled green square with [VdtColors.OnFill] ink. **Off** is the
  * plain panel square. **Unavailable** (nothing to switch: no vehicle, no beacon, nothing hitched at the
@@ -48,14 +50,14 @@ object ActionWidget : Widget {
   override val minWidth = 56.dp
   override val minHeight = 56.dp
 
-  /** The config key naming the [TileAction] this button performs. */
+  /** The config key naming the [VehicleSwitch] this button performs. */
   const val ACTION_KEY = "action"
 
   @Composable
   private fun actionOption() = ConfigOption(
     key = ACTION_KEY,
     label = LocalStrings.current.widgets.action,
-    choices = TileActions.all.map { ConfigOption.Choice(it.id, it.title(LocalStrings.current), it.icon) },
+    choices = Switches.all.map { ConfigOption.Choice(it.id, it.title(LocalStrings.current), it.icon.vector) },
   )
 
   @Composable
@@ -70,7 +72,7 @@ object ActionWidget : Widget {
 
     // An id no longer in the catalog (an action renamed away) says so instead of quietly becoming the
     // first action. Switching the engine off is not a good thing to do by default.
-    val action = actionOption().resolve(config)?.let(TileActions::byId)
+    val action = actionOption().resolve(config)?.let(Switches::byId)
     if (action == null) {
       IconTile(
         Icons.AutoMirrored.Filled.HelpOutline,
@@ -85,7 +87,7 @@ object ActionWidget : Widget {
     val state = action.stateOf(telemetry?.vehicle, network)
     if (state == null) {
       IconTile(
-        action.icon,
+        action.icon.vector,
         title,
         modifier,
         interactionModifier = Modifier.semantics { contentDescription = "$title, ${strings.widgets.unavailable}" },
@@ -109,7 +111,7 @@ object ActionWidget : Widget {
         else -> VdtColors.DarkGray
       }
     IconTile(
-      state.icon,
+      state.icon.vector,
       title,
       modifier,
       interactionModifier =

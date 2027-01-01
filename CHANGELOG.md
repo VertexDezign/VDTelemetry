@@ -24,6 +24,7 @@ How this file is used (README.md, "Changelog"):
 - Realistic Harvesting: the Systems page shows moisture, dew and the drying forecast, where the engine power goes, fuel use, slope and wear on a machine of tier 3. (#219)
 - Realistic Harvesting: a clogged feeder can be reversed from the tablet. (#219)
 - Realistic Harvesting: the mod's factory profiles can be loaded, and your own profiles overwritten, from the tablet. (#219)
+- The action button can be a left or right indicator.
 
 ### Changed
 

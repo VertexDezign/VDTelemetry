@@ -1,4 +1,4 @@
-package net.vertexdezign.vdt.app.panels
+package net.vertexdezign.vdt.control
 
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.TireMode

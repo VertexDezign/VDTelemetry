@@ -18,7 +18,11 @@ data class DeckEvent(
 ) {
   /** [controller] is `Keypad`, or `Infobar` on a Stream Deck Neo under OpenDeck. */
   @Serializable
-  data class Payload(val controller: String = "Keypad")
+  data class Payload(val controller: String = "Keypad", val settings: Settings = Settings())
+
+  /** What `ui/machine.html` saves: [slot] is a [net.vertexdezign.vdt.control.MachineSlot.token]. */
+  @Serializable
+  data class Settings(val slot: String? = null)
 }
 
 /**

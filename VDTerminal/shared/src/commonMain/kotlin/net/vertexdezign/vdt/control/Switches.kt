@@ -1,0 +1,253 @@
+package net.vertexdezign.vdt.control
+
+import net.vertexdezign.vdt.ClientMessage
+import net.vertexdezign.vdt.CruiseAction
+import net.vertexdezign.vdt.LightTarget
+import net.vertexdezign.vdt.TirePressureScope
+import net.vertexdezign.vdt.TurnLightState
+import net.vertexdezign.vdt.model.AutoDriveData
+import net.vertexdezign.vdt.model.FoldableState
+import net.vertexdezign.vdt.model.Indicator
+import net.vertexdezign.vdt.model.Lights
+import net.vertexdezign.vdt.model.MotorState
+import net.vertexdezign.vdt.model.TireMode
+import net.vertexdezign.vdt.model.Vehicle
+
+/** What a switch is called; the dashboard and the Stream Deck plugin each have their own words for it. */
+enum class SwitchName {
+  ENGINE,
+  SPEED_SYNC,
+  CRUISE,
+  AUTO_DRIVE,
+  GUIDE_LINES,
+  TIRE_PRESSURE,
+  BEACON,
+  LOW_BEAM,
+  HIGH_BEAM,
+  WORK_FRONT,
+  WORK_REAR,
+  TURN_LEFT,
+  TURN_RIGHT,
+  HAZARD,
+  FOLD,
+  POWER,
+  LOWER,
+}
+
+/** What is drawn for a switch, which for some depends on the state it is in. */
+enum class SwitchIcon {
+  ENGINE,
+  ENGINE_OFF,
+  SPEED_SYNC,
+  CRUISE,
+  AUTO_DRIVE,
+  GUIDE_LINES,
+  TIRE_PRESSURE,
+  BEACON,
+  LOW_BEAM,
+  HIGH_BEAM,
+  WORK_FRONT,
+  WORK_REAR,
+  TURN_LEFT,
+  TURN_RIGHT,
+  HAZARD,
+  UNFOLDED,
+  FOLDED,
+  POWER,
+  POWER_OFF,
+  LOWERED,
+  RAISED,
+}
+
+/**
+ * The word shown with a switch, saying which state it is in.
+ *
+ * The word is there because the fill alone is not enough. Fill and brightness do differ between on
+ * and off, but a lamp keeps its icon in both states, and the design rules require two states to
+ * differ in a word or a shape as well as in colour (`VDTerminal/README.md` → "Design rules").
+ */
+enum class StateWord { ON, OFF, LOWERED, RAISED, FOLDED, UNFOLDED, ROAD, FIELD, MIXED }
+
+/**
+ * What one switch shows right now, and what a press on it would send.
+ *
+ * [icon] is the icon for the *state*: a machine folded and unfolded, or an engine running and off, differ in shape, not
+ * just in fill. [on] drives the fill.
+ *
+ * [command] is null when the game would refuse the press right now (Speed Sync with nothing in range,
+ * AutoDrive with no destination). The switch is still drawn with its state, but it does nothing when
+ * pressed. That is not the same as having no state at all, where [VehicleSwitch.stateOf] returns null and
+ * the switch says it is unavailable.
+ */
+data class SwitchState(val on: Boolean, val word: StateWord, val icon: SwitchIcon, val command: ClientMessage?)
+
+/**
+ * One switch on the vehicle or on a machine of its rig: what the dashboard's action button and a Stream Deck key can be
+ * pointed at.
+ *
+ * [id] is persisted in page layouts, so it must never change once shipped. [icon] is the switch's
+ * identity in a picker and where it has no state to show. [slot] is the machine it acts on, for the switches that exist
+ * once per machine.
+ *
+ * Every command here carries the **absolute** target worked out from the state being shown, never a
+ * toggle. The command channel can drop or repeat a message, and a repeated "set on" does no harm
+ * where a repeated toggle would switch the light straight back off (see [ClientMessage]). The game's
+ * raw input actions are deliberately not offered for the same reason: pressing a key is a toggle.
+ * One-shot actions (unloading a bale, resetting the counter) are left out because they have no state
+ * to show.
+ */
+class VehicleSwitch internal constructor(
+  val id: String,
+  val name: SwitchName,
+  val icon: SwitchIcon,
+  val slot: MachineSlot? = null,
+  private val read: (Vehicle, AutoDriveData?) -> SwitchState?,
+) {
+  /**
+   * The state on [vehicle], or null when there is none to show: no vehicle, or a vehicle without
+   * this switch (no beacon, no Speed Sync installed, nothing hitched at the rear). [autoDrive] is
+   * AutoDrive's network channel, which is needed only to tell whether a start would be refused.
+   */
+  fun stateOf(vehicle: Vehicle?, autoDrive: AutoDriveData? = null): SwitchState? = vehicle?.let { read(it, autoDrive) }
+}
+
+/** An on/off switch: the fill and the word carry the state, and [icon] only where it has a shape for each. */
+private fun onOff(on: Boolean, icon: SwitchIcon, command: ClientMessage?) =
+  SwitchState(on, if (on) StateWord.ON else StateWord.OFF, icon, command)
+
+private fun light(id: String, name: SwitchName, icon: SwitchIcon, target: LightTarget, get: (Lights) -> Boolean?) =
+  VehicleSwitch(id, name, icon) { v, _ ->
+    v.lights?.let(get)?.let { on -> onOff(on, icon, ClientMessage.SetLight(target, !on)) }
+  }
+
+/** Left, right and hazard are one setting in the game: choosing one replaces the others, and off clears them all. */
+private fun turnLight(
+  id: String,
+  name: SwitchName,
+  icon: SwitchIcon,
+  target: TurnLightState,
+  get: (Indicator) -> Boolean,
+) = VehicleSwitch(id, name, icon) { v, _ ->
+  v.lights?.indicator?.let(get)?.let { on ->
+    onOff(on, icon, ClientMessage.SetTurnLight(if (on) TurnLightState.OFF else target))
+  }
+}
+
+/** Fold, power and lower, for each [MachineSlot]. */
+private fun machineSwitches(slot: MachineSlot): List<VehicleSwitch> = listOf(
+  VehicleSwitch("fold.${slot.token}", SwitchName.FOLD, SwitchIcon.UNFOLDED, slot) { v, _ ->
+    v.machineAt(slot)?.foldable?.let { f ->
+      val extended = f == FoldableState.EXTENDED
+      SwitchState(
+        on = extended,
+        word = if (extended) StateWord.UNFOLDED else StateWord.FOLDED,
+        icon = if (extended) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
+        // `on` means *folded* on the wire, so an unfolded machine is sent `on = true`.
+        command = ClientMessage.SetFolded(slot.target, on = extended),
+      )
+    }
+  },
+  VehicleSwitch("power.${slot.token}", SwitchName.POWER, SwitchIcon.POWER, slot) { v, _ ->
+    v.machineAt(slot)?.isTurnedOn?.let { on ->
+      onOff(on, if (on) SwitchIcon.POWER else SwitchIcon.POWER_OFF, ClientMessage.SetActivated(slot.target, !on))
+    }
+  },
+  VehicleSwitch("lower.${slot.token}", SwitchName.LOWER, SwitchIcon.LOWERED, slot) { v, _ ->
+    v.machineAt(slot)?.lowered?.let { down ->
+      SwitchState(
+        on = down,
+        word = if (down) StateWord.LOWERED else StateWord.RAISED,
+        icon = if (down) SwitchIcon.LOWERED else SwitchIcon.RAISED,
+        command = ClientMessage.SetLowered(slot.target, !down),
+      )
+    }
+  },
+)
+
+/** Every switch there is, in the order a picker lists them. */
+object Switches {
+  val all: List<VehicleSwitch> =
+    listOf(
+      VehicleSwitch("engine", SwitchName.ENGINE, SwitchIcon.ENGINE) { v, _ ->
+        v.motor?.let { motor ->
+          // Running and nothing looser, as on the engine panel: a key turned or a starter cranking
+          // is not a running engine, and a press from either asks for ON again rather than cancelling.
+          val running = motor.state.isRunning
+          onOff(
+            running,
+            if (motor.state == MotorState.OFF) SwitchIcon.ENGINE_OFF else SwitchIcon.ENGINE,
+            ClientMessage.SetMotorState(on = !running),
+          )
+        }
+      },
+      VehicleSwitch("speedSync", SwitchName.SPEED_SYNC, SwitchIcon.SPEED_SYNC) { v, _ ->
+        // Inert where the mod's own key would refuse (nothing in range, a helper driving), as on the
+        // engine panel. The switch stays, so it is there to use when you pull up beside the combine.
+        v.speedSync?.let {
+          onOff(it.active, SwitchIcon.SPEED_SYNC, ClientMessage.SetSpeedSync(!it.active).takeIf { _ -> it.available })
+        }
+      },
+      VehicleSwitch("cruise", SwitchName.CRUISE, SwitchIcon.CRUISE) { v, _ ->
+        v.cruiseControl?.let {
+          val on = it.active == true
+          onOff(
+            on,
+            SwitchIcon.CRUISE,
+            ClientMessage.SetCruiseControl(if (on) CruiseAction.DISABLE else CruiseAction.ENABLE),
+          )
+        }
+      },
+      VehicleSwitch("autoDrive", SwitchName.AUTO_DRIVE, SwitchIcon.AUTO_DRIVE) { v, network ->
+        v.autoDrive?.let { ad ->
+          // A start is refused without a destination or a route network, as AutoDrive's own button
+          // refuses it. Stopping is always allowed.
+          val canStart = ad.target != null && network?.destinations?.isNotEmpty() == true
+          onOff(
+            ad.active,
+            SwitchIcon.AUTO_DRIVE,
+            ClientMessage.SetAutoDriveActive(!ad.active).takeIf { ad.active || canStart },
+          )
+        }
+      },
+      VehicleSwitch("guideLines", SwitchName.GUIDE_LINES, SwitchIcon.GUIDE_LINES) { v, _ ->
+        v.gps?.let {
+          onOff(it.linesVisible, SwitchIcon.GUIDE_LINES, ClientMessage.SetGpsLinesVisible(!it.linesVisible))
+        }
+      },
+      VehicleSwitch("tirePressure", SwitchName.TIRE_PRESSURE, SwitchIcon.TIRE_PRESSURE) { v, _ ->
+        TireRig.of(v)?.let { rig ->
+          // Road and field are two modes, not on and off. The fill marks field, the mode that
+          // changes how the machine drives, and the word always names which mode it is in. A mixed
+          // rig goes to road, as the whole-rig key does.
+          val mode = rig.mode
+          SwitchState(
+            on = mode == TireMode.FIELD,
+            word = when (mode) {
+              TireMode.ROAD -> StateWord.ROAD
+              TireMode.FIELD -> StateWord.FIELD
+              else -> StateWord.MIXED
+            },
+            icon = SwitchIcon.TIRE_PRESSURE,
+            command = ClientMessage.SetTirePressure(TirePressureScope.ALL, rig.switchesToRoad),
+          )
+        }
+      },
+      light("light.beacon", SwitchName.BEACON, SwitchIcon.BEACON, LightTarget.BEACON) { it.beaconLight },
+      light("light.lowBeam", SwitchName.LOW_BEAM, SwitchIcon.LOW_BEAM, LightTarget.LOW_BEAM) { it.light?.lowBeam },
+      light("light.highBeam", SwitchName.HIGH_BEAM, SwitchIcon.HIGH_BEAM, LightTarget.HIGH_BEAM) { it.light?.highBeam },
+      light("light.workFront", SwitchName.WORK_FRONT, SwitchIcon.WORK_FRONT, LightTarget.WORK_FRONT) {
+        it.workLight?.front
+      },
+      light("light.workRear", SwitchName.WORK_REAR, SwitchIcon.WORK_REAR, LightTarget.WORK_BACK) {
+        it.workLight?.back
+      },
+      // The mod reports hazards as both sides at once; a signal is on only when it is the one chosen.
+      turnLight("turn.left", SwitchName.TURN_LEFT, SwitchIcon.TURN_LEFT, TurnLightState.LEFT) { it.left && !it.hazard },
+      turnLight("turn.right", SwitchName.TURN_RIGHT, SwitchIcon.TURN_RIGHT, TurnLightState.RIGHT) {
+        it.right && !it.hazard
+      },
+      turnLight("hazard", SwitchName.HAZARD, SwitchIcon.HAZARD, TurnLightState.HAZARD) { it.hazard },
+    ) + MachineSlot.entries.flatMap(::machineSwitches)
+
+  fun byId(id: String): VehicleSwitch? = all.firstOrNull { it.id == id }
+}

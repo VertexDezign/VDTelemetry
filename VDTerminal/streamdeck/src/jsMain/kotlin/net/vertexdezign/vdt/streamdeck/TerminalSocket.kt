@@ -3,10 +3,13 @@ package net.vertexdezign.vdt.streamdeck
 import kotlinx.serialization.json.Json
 import net.vertexdezign.vdt.ClientMessage
 import net.vertexdezign.vdt.ServerMessage
-import net.vertexdezign.vdt.model.VdtData
 
 /** The connection to VDTerminal, retried for as long as the plugin runs: the game and the terminal come and go. */
-class TerminalSocket(private val url: String, private val onTelemetry: (VdtData?) -> Unit) {
+class TerminalSocket(
+  private val url: String,
+  private val onMessage: (ServerMessage) -> Unit,
+  private val onLost: () -> Unit,
+) {
   private val json =
     Json {
       ignoreUnknownKeys = true
@@ -26,7 +29,7 @@ class TerminalSocket(private val url: String, private val onTelemetry: (VdtData?
     next.onclose = {
       if (socket != null) log("lost $url")
       socket = null
-      onTelemetry(null)
+      onLost()
       setTimeout(::connect, RETRY_MS)
     }
   }
@@ -39,22 +42,22 @@ class TerminalSocket(private val url: String, private val onTelemetry: (VdtData?
   }
 
   private fun receive(text: String) {
-    // Every channel arrives here, the map among them; only the telemetry is worth decoding.
-    if (!text.startsWith(TELEMETRY_PREFIX)) return
+    // Every channel arrives here, the map among them; only what the keys read is worth decoding.
+    if (READ.none(text::startsWith)) return
     val message =
       try {
         json.decodeFromString(ServerMessage.serializer(), text)
       } catch (e: Exception) {
-        log("ignoring unreadable telemetry: ${e.message}")
+        log("ignoring an unreadable message: ${e.message}")
         return
       }
-    if (message is ServerMessage.Telemetry) onTelemetry(message.data)
+    onMessage(message)
   }
 
   private companion object {
     const val RETRY_MS = 2000
 
     /** kotlinx.serialization writes the discriminator first. */
-    const val TELEMETRY_PREFIX = """{"type":"telemetry""""
+    val READ = listOf("""{"type":"telemetry"""", """{"type":"autoDrive"""")
   }
 }

@@ -5,8 +5,8 @@ came from StarDeck, Star Citizen's plugin. The first target is a Stream Deck Neo
 [OpenDeck](https://github.com/nekename/OpenDeck) on Linux; the plugin format is Elgato's, so Windows and macOS should
 follow.
 
-Status: **test version works on the real device** (2027-01-01). The order of the steps is settled. Which keys belong on
-a Neo's eight is not, and is best decided by driving with step 1.
+Status: **step 1 is built and works in the game** on the real device (2027-01-01). The order of the
+steps is settled. Which keys belong on a Neo's eight is not, and is best decided by driving with step 1.
 
 ## What the test version settled
 
@@ -31,30 +31,21 @@ Read in OpenDeck's 2.14.4 source.
   a state, since a colour alone never carries one here.
 - **Every new image marks the profile as changed**, and OpenDeck writes changed profiles to disk every 30 s. Send an
   image only when it differs, as the test version does, and round what is shown.
-- **OpenDeck draws the images in its own window.** Not checked separately: whether keys keep updating while that window
-  is hidden.
+- **OpenDeck draws the images in its own window**, but keys keep updating while that window is hidden.
 
 ## Steps
 
-### 1. Switches
+### 1. Switches (built)
 
-The dashboard's action button already has the list this needs: `TileActions` (`app/widgets/TileActions.kt`) says for
-each switch what state it is in, which word names it, and which absolute command a press sends, null where the game
-would refuse. It covers the engine, Speed Sync, cruise control, AutoDrive, guide lines, tyre pressure, the lights and
-hazards, and fold / power / lower for the vehicle, front, rear and selected machine.
+The dashboard's action button and the plugin read one list, `Switches` in `shared`: what state a switch is in, which
+word names it, and which absolute command a press sends. Each side has its own words and drawing for it. Left and right
+indicators were added to it, so the dashboard has them too.
 
-- **Move that list to `shared`** and let the dashboard and the plugin both read it. What ties it to the app is
-  `ImageVector` and `Strings`; replace them with a glyph enum and the `StateWord` enum, which each side maps to its own
-  drawing and wording. `TireRig`, `RigSlot` and `findImplement` move along. The ids are saved in page layouts and must
-  not change.
-- **One entry per switch in OpenDeck's list.** Fold, power and lower are one entry each, with the machine as a setting;
-  the default is the selected machine.
-- **Indicators left and right** are not in the list yet. Add them there, so the dashboard gets them too.
-- **A press the game ignores must show.** If the state has not followed after about a second, flash the warning mark.
-  Folding needs a check first: its state may only change once the machine has finished moving.
-- **Glyphs.** `ClusterIcons` are path strings already and can be shared as such. The Material icons need their path data
-  copied in.
-- **Languages.** English and German, following the game's language as the dashboard does.
+- Every switch is an entry of its own in OpenDeck's list. Fold, power and lower are one entry each, with the machine as
+  a setting; the default is the selected one.
+- A press that cannot be sent, or that the game has not followed after 2 s, flashes the warning mark. Folding is left
+  out of the second: a machine that folds through a middle position can report the change late.
+- The manifest and the icons are written from the same list while the plugin is packed.
 
 ### 2. Infobar views
 
@@ -90,5 +81,5 @@ PC. The panel is plain HTML inside the plugin.
 - **Elgato's own software is untested.** It may reject a manifest that names the `Infobar` controller. OpenDeck merges a
   `manifest.linux.json` over the manifest, which would be the place to keep it apart.
 - **Two things the server does not know about yet:** the plugin counts as a connected dashboard, and it is sent every
-  channel though it reads only telemetry (AutoDrive's as well, from step 1). Harmless on one PC.
+  channel though it reads only telemetry and AutoDrive. Harmless on one PC.
 - **Ready-made profiles**, as StarDeck ships them: whether OpenDeck can import one from a plugin is not checked.

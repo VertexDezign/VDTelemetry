@@ -1,0 +1,74 @@
+package net.vertexdezign.vdt.streamdeck
+
+import net.vertexdezign.vdt.control.MachineSlot
+import net.vertexdezign.vdt.control.SwitchIcon
+import net.vertexdezign.vdt.control.SwitchName
+import net.vertexdezign.vdt.control.Switches
+import net.vertexdezign.vdt.control.VehicleSwitch
+
+const val PLUGIN_ID = "net.vertexdezign.vdterminal"
+
+/**
+ * One entry in the deck software's list of actions.
+ *
+ * [uuid] is saved with every placed key, so it must never change once released. Elgato allows only lower case, digits,
+ * dots and hyphens in it.
+ */
+sealed class DeckAction(id: String, val title: String, val tooltip: String, val icon: SwitchIcon) {
+  val uuid = "$PLUGIN_ID.${id.lowercase()}"
+
+  /** Where it can be placed; `Infobar` is OpenDeck's name for the Stream Deck Neo's. */
+  open val controllers: List<String> = listOf("Keypad")
+
+  /** The settings page, when it has settings. */
+  open val inspector: String? = null
+}
+
+/** A switch there is one of, such as a light. */
+class SwitchAction(val switch: VehicleSwitch) :
+  DeckAction(switch.id, switch.name.title, "Switch it, and show its state", switch.icon)
+
+/** Fold, power or lower: one entry, with the machine it acts on as its setting. */
+class MachineAction(private val name: SwitchName, private val switches: List<VehicleSwitch>) :
+  DeckAction(name.name, name.title, "For the selected machine, or for a fixed position", switches.first().icon) {
+  override val inspector = "ui/machine.html"
+
+  /** [slot] is a [MachineSlot.token]; without one it is the selected machine. */
+  fun switchFor(slot: String?): VehicleSwitch =
+    switches.firstOrNull { it.slot?.token == slot } ?: switches.first { it.slot == MachineSlot.SELECTED }
+}
+
+object SpeedAction : DeckAction("speed", "Speed", "Current speed and the cruise control target", SwitchIcon.CRUISE) {
+  override val controllers = listOf("Keypad", "Infobar")
+}
+
+object DeckActions {
+  val all: List<DeckAction> =
+    Switches.all.filter { it.slot == null }.map(::SwitchAction) +
+      Switches.all.filter { it.slot != null }.groupBy { it.name }.map { (name, list) -> MachineAction(name, list) } +
+      SpeedAction
+
+  fun byUuid(uuid: String): DeckAction? = all.firstOrNull { it.uuid == uuid }
+}
+
+/** English only: the deck software lists the actions before there is a game to take a language from. */
+private val SwitchName.title: String
+  get() = when (this) {
+    SwitchName.ENGINE -> "Engine"
+    SwitchName.SPEED_SYNC -> "Speed sync"
+    SwitchName.CRUISE -> "Cruise control"
+    SwitchName.AUTO_DRIVE -> "AutoDrive"
+    SwitchName.GUIDE_LINES -> "Guide lines"
+    SwitchName.TIRE_PRESSURE -> "Tyre pressure"
+    SwitchName.BEACON -> "Beacon"
+    SwitchName.LOW_BEAM -> "Low beam"
+    SwitchName.HIGH_BEAM -> "High beam"
+    SwitchName.WORK_FRONT -> "Front work lights"
+    SwitchName.WORK_REAR -> "Rear work lights"
+    SwitchName.TURN_LEFT -> "Turn left"
+    SwitchName.TURN_RIGHT -> "Turn right"
+    SwitchName.HAZARD -> "Hazard lights"
+    SwitchName.FOLD -> "Fold"
+    SwitchName.POWER -> "Power"
+    SwitchName.LOWER -> "Lower"
+  }

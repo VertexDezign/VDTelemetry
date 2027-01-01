@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import net.vertexdezign.vdt.control.Glyph
 
 /**
  * The cluster's telltale glyphs, drawn rather than borrowed from Material.
@@ -26,15 +27,15 @@ import androidx.compose.ui.unit.dp
  */
 object ClusterIcons {
   /** Signal arrows. Chunky and near the full viewport: they are the two lamps read from furthest off-axis. */
-  val TurnLeft = telltale("TurnLeft") { fill("M13.5 3.5 L2.5 12 L13.5 20.5 L13.5 15.6 L21 15.6 L21 8.4 L13.5 8.4 Z") }
-  val TurnRight = telltale("TurnRight") { fill("M10.5 3.5 L21.5 12 L10.5 20.5 L10.5 15.6 L3 15.6 L3 8.4 L10.5 8.4 Z") }
+  val TurnLeft = telltale("TurnLeft", Glyph.TurnLeft)
+  val TurnRight = telltale("TurnRight", Glyph.TurnRight)
 
   /** The hazard triangle, hollow — the outline is the symbol, a solid triangle is a different lamp. */
-  val Hazard = telltale("Hazard") { fill("M12 2.6 L22.6 21 L1.4 21 Z M12 7.6 L19 19 L5 19 Z", PathFillType.EvenOdd) }
+  val Hazard = telltale("Hazard", Glyph.Hazard)
 
   /** Headlamps: the same lens, told apart by where the light goes — straight ahead, or dipped. */
-  val HighBeam = telltale("HighBeam") { fill("$LAMP $HIGH_BEAM_RAYS") }
-  val LowBeam = telltale("LowBeam") { fill("$LAMP $LOW_BEAM_RAYS") }
+  val HighBeam = telltale("HighBeam", Glyph.HighBeam)
+  val LowBeam = telltale("LowBeam", Glyph.LowBeam)
 
   /**
    * Work lights, as the machine itself shows them: the tractor with a beam off the cab roof, thrown
@@ -44,26 +45,11 @@ object ClusterIcons {
    * panel too, and a tractor pointing one way on the art and the other way on the button over it is
    * a picture that fights itself.
    */
-  val WorkFront = telltale("WorkFront") {
-    mirrored {
-      tractor(scale = 0.75f, dx = -1f, dy = 5f)
-      fill("M11.5 7.5 L23 3 L23 8.8 Z")
-    }
-  }
-  val WorkRear = telltale("WorkRear") {
-    mirrored {
-      tractor(scale = 0.75f, dx = 6f, dy = 5f)
-      fill("M12.5 7.5 L1 3 L1 8.8 Z")
-    }
-  }
+  val WorkFront = telltale("WorkFront", Glyph.WorkFront)
+  val WorkRear = telltale("WorkRear", Glyph.WorkRear)
 
   /** A rotating beacon: dome, base, and the light coming off it. */
-  val Beacon = telltale("Beacon") {
-    fill(
-      "M7 17 C7 11.5 9 9 12 9 C15 9 17 11.5 17 17 Z M5.2 17 H18.8 V20 H5.2 Z " +
-        "M2.8 7.2 L5.2 9.6 L6.4 8.4 L4 6 Z M20 6 L17.6 8.4 L18.8 9.6 L21.2 7.2 Z M11.15 4 L11.15 6.6 L12.85 6.6 L12.85 4 Z",
-    )
-  }
+  val Beacon = telltale("Beacon", Glyph.Beacon)
 
   /** The parking brake's (P). */
   val ParkingBrake = telltale("ParkingBrake") {
@@ -210,15 +196,7 @@ object ClusterIcons {
    * fills. Symmetric, so it has no side to face. Each arc is a band of a ring, ±48° either side of
    * the horizontal; none of them overlap, so the winding has nothing to union.
    */
-  val SpeedSync = telltale("SpeedSync") {
-    fill(
-      "M9.5 12 A2.5 2.5 0 1 1 14.5 12 A2.5 2.5 0 1 1 9.5 12 Z " +
-        "M16.88 6.58 A7.3 7.3 0 0 1 16.88 17.42 L15.48 15.86 A5.2 5.2 0 0 0 15.48 8.14 Z " +
-        "M7.12 17.42 A7.3 7.3 0 0 1 7.12 6.58 L8.52 8.14 A5.2 5.2 0 0 0 8.52 15.86 Z " +
-        "M19.23 3.97 A10.8 10.8 0 0 1 19.23 20.03 L17.82 18.47 A8.7 8.7 0 0 0 17.82 5.53 Z " +
-        "M4.77 20.03 A10.8 10.8 0 0 1 4.77 3.97 L6.18 5.53 A8.7 8.7 0 0 0 6.18 18.47 Z",
-    )
-  }
+  val SpeedSync = telltale("SpeedSync", Glyph.SpeedSync)
 
   /**
    * The working-speed limit: the ring of a road speed-limit sign, empty, because the number goes
@@ -377,18 +355,6 @@ private const val FAN_BLADES =
     "M13.23 13.54 C12.78 15.77 14.59 17.75 16.94 16.88 C18.57 15.98 18.31 13.24 14.22 11.99 Z " +
     "M10.05 12.3 C8.34 10.79 5.73 11.37 5.3 13.84 C5.27 15.7 7.77 16.84 10.9 13.93 Z"
 
-/**
- * The tractor, drawn once: cab with the window knocked out, hood, and two wheels with their hubs.
- * Four lamps are built on it, each placing it with [scale]/[dx]/[dy] to leave room for what it has
- * to say — so the machine is the same machine on all of them.
- */
-private const val TRACTOR =
-  "M4.5 4 H13 V11 H21.5 V15 H4.5 Z M6.2 5.6 H11.3 V9.4 H6.2 Z " +
-    "M3.2 16.5 A4.3 4.3 0 1 1 11.8 16.5 A4.3 4.3 0 1 1 3.2 16.5 Z " +
-    "M5.9 16.5 A1.6 1.6 0 1 1 9.1 16.5 A1.6 1.6 0 1 1 5.9 16.5 Z " +
-    "M16 17.5 A3 3 0 1 1 22 17.5 A3 3 0 1 1 16 17.5 Z " +
-    "M17.9 17.5 A1.1 1.1 0 1 1 20.1 17.5 A1.1 1.1 0 1 1 17.9 17.5 Z"
-
 /** One wave of [ClusterIcons.Air], centred on [y]. Three of them stacked make the glyph. */
 private fun airCourse(y: Float): String =
   "M2 $y C5.2 ${y - 2} 8.4 ${y + 2} 11.6 $y C14.8 ${y - 2} 18 ${y + 2} 21.2 $y " +
@@ -450,18 +416,6 @@ private const val BRAKE_ARCS =
 
 private const val SPANNER_JAW =
   "M17.63 2.47 A4.8 4.8 0 1 0 21.53 6.37 L19.46 6.73 A2.7 2.7 0 1 1 17.27 4.54 Z"
-
-/** The headlamp lens both beam lamps are built on, and the two ways light leaves it. */
-private const val LAMP = "M13.5 4.8 C19.4 4.8 22 8 22 12 C22 16 19.4 19.2 13.5 19.2 Z"
-
-private const val HIGH_BEAM_RAYS =
-  "M2.2 6.6 L10.8 6.6 L10.8 5 L2.2 5 Z M2.2 9.8 L10.8 9.8 L10.8 8.2 L2.2 8.2 Z " +
-    "M2.2 13 L10.8 13 L10.8 11.4 L2.2 11.4 Z M2.2 16.2 L10.8 16.2 L10.8 14.6 L2.2 14.6 Z " +
-    "M2.2 19.4 L10.8 19.4 L10.8 17.8 L2.2 17.8 Z"
-
-private const val LOW_BEAM_RAYS =
-  "M10.56 4.84 L2.36 7.44 L2.84 8.96 L11.04 6.36 Z M10.56 8.44 L2.36 11.04 L2.84 12.56 L11.04 9.96 Z " +
-    "M10.56 12.04 L2.36 14.64 L2.84 16.16 L11.04 13.56 Z M10.56 15.64 L2.36 18.24 L2.84 19.76 L11.04 17.16 Z"
 
 /** Both axles and the shaft between them: what [ClusterIcons.Awd] and the two diff locks share. */
 private const val DRIVETRAIN =
@@ -546,16 +500,11 @@ private fun ImageVector.Builder.fill(pathData: String, fillType: PathFillType = 
   addPath(addPathNodes(pathData), pathFillType = fillType, fill = SolidColor(Color.Black))
 }
 
-/** The shared tractor, scaled by [scale] and moved to ([dx], [dy]) in viewport units. */
-private fun ImageVector.Builder.tractor(scale: Float, dx: Float, dy: Float) {
-  addGroup(scaleX = scale, scaleY = scale, translationX = dx, translationY = dy)
-  fill(TRACTOR, PathFillType.EvenOdd)
-  clearGroup()
-}
-
-/** [block] flipped about the middle of the viewport, for the glyphs that face the other way. */
-private fun ImageVector.Builder.mirrored(block: ImageVector.Builder.() -> Unit) {
-  addGroup(scaleX = -1f, translationX = 24f)
-  block()
-  clearGroup()
+/** A glyph the Stream Deck plugin draws as well; `shared` holds its paths. */
+private fun telltale(name: String, glyph: Glyph): ImageVector = telltale(name) {
+  for (layer in glyph.layers) {
+    addGroup(scaleX = layer.scaleX, scaleY = layer.scaleY, translationX = layer.dx, translationY = layer.dy)
+    fill(layer.path, if (layer.evenOdd) PathFillType.EvenOdd else PathFillType.NonZero)
+    clearGroup()
+  }
 }
