@@ -19,6 +19,7 @@ import net.vertexdezign.vdt.model.HarvesterQuality
 import net.vertexdezign.vdt.model.HarvesterSection
 import net.vertexdezign.vdt.model.HarvesterStrategy
 import net.vertexdezign.vdt.model.Implement
+import net.vertexdezign.vdt.model.MachineModel
 import net.vertexdezign.vdt.model.MixState
 import net.vertexdezign.vdt.model.MotorState
 import net.vertexdezign.vdt.model.PfMode
@@ -170,6 +171,23 @@ class VdtModelTest {
     assertEquals("cutter", v.implement[0].type)
 
     assertJsonRoundTrips(data)
+  }
+
+  @Test
+  fun readsWhichModelOfMachineItIs() {
+    // The key has to be the same on every PC: no drive, no game folder and no mods folder in it.
+    val baseGame = assertNotNull(capture("vehicle_baseGame.json").vehicle)
+    assertEquals(MachineModel("data/vehicles/claas/evion450/evion450.xml", "CLAAS EVION 450"), baseGame.model)
+    val mod = assertNotNull(capture("vehicle_mod.json").vehicle)
+    assertEquals(MachineModel("FS25_MercedesVario/rtw/rtw.xml", "Mercedes-Benz Trucks 615 D"), mod.model)
+
+    // The same combine with a helper driving: the name says so, the model doesn't.
+    val helper = assertNotNull(capture("combine_helper.json").vehicle)
+    assertEquals("CLAAS EVION 450 (KI-Helfer G)", helper.name)
+    assertEquals(baseGame.model, helper.model)
+
+    // From before mod version 42: not reported, rather than a model without a name.
+    assertNull(model("combine.json").vehicle?.model)
   }
 
   @Test

@@ -878,8 +878,6 @@ Built 2026-12-29. What nobody has checked yet:
   refine the model's key there; `PageVehicle` can take another field without breaking stored pages.
 - **Pages of a vehicle one no longer has** can only be edited or deleted by sitting in that model again. The issue wanted
   editing in the vehicle only, for now.
-- **In the game.** `vehicle.model` was never seen in a real export; the key and the name without the helper's are from
-  the engine's sources. The next capture of any vehicle has them.
 
 ## The Safari 27.2 skiko workaround
 
