@@ -39,6 +39,22 @@ class DashboardSessionsTest {
   }
 
   @Test
+  fun `a dashboard without a page does not report for the Stream Deck plugin on the same PC`() {
+    val deck = "VDTerminal-StreamDeck (OpenDeck; Linux)"
+    val sessions = DashboardSessions()
+    sessions.open(1, "127.0.0.1", chrome)
+    sessions.open(2, "127.0.0.1", deck)
+
+    sessions.report("127.0.0.1", null, held)
+    sessions.usesProfile("127.0.0.1", null, "p1")
+    // One that connects after the reports does not inherit them either.
+    sessions.open(3, "127.0.0.1", deck)
+
+    assertEquals(listOf(held, null, null), sessions.sessions.value.map { it.wakeLock })
+    assertEquals(listOf("p1", null, null), sessions.sessions.value.map { it.profile })
+  }
+
+  @Test
   fun `a report goes to its own page, not to another one from the same address`() {
     val sessions = DashboardSessions()
     sessions.open(1, "192.168.1.20", chrome, page = "a")

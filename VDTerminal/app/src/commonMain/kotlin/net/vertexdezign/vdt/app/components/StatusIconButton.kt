@@ -30,6 +30,8 @@ enum class StatusColor { White, Green }
  * that fit several of these into a tile whose size they don't choose — three full-width ones stacked in
  * a narrow tile, eight round ones over the Lighting panel's schematic — where the default 48dp overruns
  * the space before the rest of the panel gets any.
+ *
+ * [label] is what a screen reader says: the button has no text of its own.
  */
 @Composable
 fun StatusIconButton(
@@ -40,6 +42,7 @@ fun StatusIconButton(
   round: Boolean = false,
   height: Dp = 48.dp,
   diameter: Dp = 48.dp,
+  label: String? = null,
   onClick: (() -> Unit)? = null,
 ) {
   val shape = if (round) CircleShape else RoundedCornerShape(4.dp)
@@ -78,7 +81,7 @@ fun StatusIconButton(
   Box(base, contentAlignment = Alignment.Center) {
     Icon(
       icon,
-      contentDescription = null,
+      contentDescription = label,
       tint = contentColor,
       modifier = Modifier.size(if (round) diameter * 0.42f else 20.dp),
     )

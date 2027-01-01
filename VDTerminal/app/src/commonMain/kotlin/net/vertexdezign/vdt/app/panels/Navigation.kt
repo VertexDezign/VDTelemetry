@@ -173,9 +173,10 @@ fun Navigation(
       }
 
       // Only offered where it has an effect: no gps subtree means the vehicle has no steering spec,
-      // so there is nothing to engage and no guide lines to hide. The tap sends the ABSOLUTE target, like every other
-      // command (see ClientMessage) — never a toggle.
+      // so there is nothing to engage and no guide lines to hide. The tap sends the ABSOLUTE target,
+      // like every other command (see ClientMessage) — never a toggle.
       if (gps != null) {
+        fun labelled(name: String, on: Boolean) = "$name ${if (on) strings.vehicle.lampOn else strings.vehicle.lampOff}"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           // Greyed and inert while the game has no line to follow; the lamp above names it.
           val steer = vehicle.steeringAssistCommand
@@ -184,6 +185,7 @@ fun Navigation(
             Modifier.weight(1f),
             active = steer != null,
             color = if (gps.active) StatusColor.Green else StatusColor.White,
+            label = labelled(strings.vehicle.steeringAssist, gps.active),
             onClick = steer?.let { { onCommand(it) } },
           )
           StatusIconButton(
@@ -191,6 +193,7 @@ fun Navigation(
             Modifier.weight(1f),
             active = true,
             color = if (gps.linesVisible) StatusColor.Green else StatusColor.White,
+            label = labelled(strings.vehicle.guideLines, gps.linesVisible),
             onClick = { onCommand(ClientMessage.SetGpsLinesVisible(on = !gps.linesVisible)) },
           )
         }

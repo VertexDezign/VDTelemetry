@@ -35,7 +35,8 @@ data class DashboardSession(
  * page is kept, for the socket a page opens again after a dropped connection.
  *
  * A page without an id (one loaded from an older server before it restarted) still gets joined by
- * address, as it was before there were ids.
+ * address, as it was before there were ids. The Stream Deck plugin has no id either, but reports nothing,
+ * so what a dashboard on the same PC reports is never taken for its own.
  */
 class DashboardSessions(private val now: () -> Long = System::currentTimeMillis) {
   private val state = MutableStateFlow<List<DashboardSession>>(emptyList())
@@ -58,6 +59,7 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   @Synchronized
   fun open(id: Long, address: String, userAgent: String?, page: String? = null) {
     val key = key(address, page)
+    val isStreamDeck = DeckAgent.parse(userAgent) != null
     val session =
       DashboardSession(
         id,
@@ -65,9 +67,9 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
         browserSummary(userAgent),
         now(),
         page,
-        lastReport[key],
-        lastProfile[key],
-        isStreamDeck = DeckAgent.parse(userAgent) != null,
+        lastReport[key].takeUnless { isStreamDeck },
+        lastProfile[key].takeUnless { isStreamDeck },
+        isStreamDeck,
       )
     state.update { it + session }
   }
@@ -99,7 +101,9 @@ class DashboardSessions(private val now: () -> Long = System::currentTimeMillis)
   }
 
   private fun updateSessions(key: String, change: (DashboardSession) -> DashboardSession) {
-    state.update { sessions -> sessions.map { if (key(it.address, it.page) == key) change(it) else it } }
+    state.update { sessions ->
+      sessions.map { if (!it.isStreamDeck && key(it.address, it.page) == key) change(it) else it }
+    }
   }
 
   private fun key(address: String, page: String?) = if (page != null) "page:$page" else "address:$address"
