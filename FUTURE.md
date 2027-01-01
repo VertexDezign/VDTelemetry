@@ -730,7 +730,6 @@ functions, the display views and the address setting.
 - **OpenDeck's plugin store**, a pull request to its registry, once a release carries the plugin.
 - **The plugin is sent every channel** though it reads only telemetry and AutoDrive. Harmless on one PC.
 - **Ready-made profiles**, as StarDeck ships them: whether OpenDeck can import one from a plugin is not checked.
-- **A photo for the project page.** The plugin is one sentence there; a feature row needs a picture.
 
 ## Languages (#132), what it left
 
