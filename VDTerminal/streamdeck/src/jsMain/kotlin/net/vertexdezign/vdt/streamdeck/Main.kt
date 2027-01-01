@@ -19,5 +19,5 @@ fun main() {
     process.exit(1)
     return
   }
-  Plugin(port, registerEvent, pluginId, process.env.VDT_URL as? String ?: "ws://127.0.0.1:3001/ws")
+  Plugin(port, registerEvent, pluginId)
 }

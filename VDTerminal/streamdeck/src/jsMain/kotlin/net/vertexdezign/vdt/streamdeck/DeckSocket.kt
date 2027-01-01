@@ -24,9 +24,16 @@ data class DeckEvent(
    * What is saved with a placed key. The pages in `ui/` write [slot], a [net.vertexdezign.vdt.control.MachineSlot.token],
    * and [view], the [DisplayView.id] a display is fixed to. [current] is written by the plugin: the view a display that
    * is not fixed was last stepped to.
+   *
+   * [address] is not a key's: it arrives on its own as the plugin's global settings, see [terminalUrl].
    */
   @Serializable
-  data class Settings(val slot: String? = null, val view: String? = null, val current: String? = null)
+  data class Settings(
+    val slot: String? = null,
+    val view: String? = null,
+    val current: String? = null,
+    val address: String? = null,
+  )
 }
 
 /**
@@ -47,6 +54,13 @@ class DeckSocket(port: String, registerEvent: String, pluginId: String, private 
         buildJsonObject {
           put("event", registerEvent)
           put("uuid", pluginId)
+        },
+      )
+      // Answered with didReceiveGlobalSettings, empty ones included.
+      send(
+        buildJsonObject {
+          put("event", "getGlobalSettings")
+          put("context", pluginId)
         },
       )
     }

@@ -38,16 +38,12 @@ private class Press(val shown: SwitchState) {
 }
 
 /** Ties the two connections together: telemetry redraws the keys, a key press becomes a command. */
-class Plugin(port: String, registerEvent: String, pluginId: String, terminalUrl: String) {
+class Plugin(port: String, registerEvent: String, pluginId: String) {
   private val tiles = mutableMapOf<String, Tile>()
   private var data: VdtData? = null
   private var autoDrive: AutoDriveData? = null
   private val deck = DeckSocket(port, registerEvent, pluginId, ::onDeckEvent)
-  private val terminal = TerminalSocket(terminalUrl, ::onTerminalMessage, ::onTerminalLost)
-
-  init {
-    terminal.connect()
-  }
+  private val terminal = TerminalSocket(::onTerminalMessage, ::onTerminalLost)
 
   private fun onTerminalMessage(message: ServerMessage) {
     when (message) {
@@ -76,6 +72,9 @@ class Plugin(port: String, registerEvent: String, pluginId: String, terminalUrl:
 
   private fun onDeckEvent(event: DeckEvent) {
     when (event.event) {
+      // Once after the start, and whenever the address is edited.
+      "didReceiveGlobalSettings" -> terminal.connectTo(event.payload.settings.address)
+
       // The settings arrive again whenever they are edited, and may point the key at another machine.
       "willAppear", "didReceiveSettings" -> {
         val action = DeckActions.byUuid(event.action) ?: return

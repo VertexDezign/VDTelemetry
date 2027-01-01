@@ -21,7 +21,7 @@ project (it replaced an earlier React/Vite + Go stack, which is no longer in thi
 - **`streamdeck`** (Kotlin/JS, Node 22+) — a Stream Deck plugin for OpenDeck and Elgato's software, talking to
   the server's WebSocket. `./gradlew :streamdeck:packagePlugin` writes
   `streamdeck/build/distributions/vd-terminal.streamDeckPlugin`, installed from OpenDeck's Plugins tab. It looks for
-  the server on `ws://127.0.0.1:3001/ws`; `VDT_URL` overrides that. In no release yet.
+  the server on this PC, port 3001; any key's settings page in the deck software takes another address. In no release yet.
 
 ## What it shows
 

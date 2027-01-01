@@ -5,7 +5,7 @@ came from StarDeck, Star Citizen's plugin. The first target is a Stream Deck Neo
 [OpenDeck](https://github.com/nekename/OpenDeck) on Linux; the plugin format is Elgato's, so Windows and macOS should
 follow.
 
-Status: **steps 1 to 3 are built and work in the game** on the real device (2027-01-01). The order of the steps is
+Status: **steps 1 to 4 are built and work in the game** on the real device (2027-01-01). The order of the steps is
 settled. Which keys belong on a Neo's eight is not, and is best decided by driving with step 1.
 
 ## What the test version settled
@@ -67,10 +67,13 @@ One key per function: unload, cover, pipe, tip side, straw, work mode, auto drop
   the next one. Where the glyph does not say what a key is for, the function is written under it.
 - The stepping rules are shared with the ISOBUS panel's chips (`MachineSwitches.kt`).
 
-### 4. Settings
+### 4. VDTerminal's address (built)
 
-VDTerminal's address in OpenDeck's settings panel instead of `VDT_URL`. This is also what lets the deck sit on a second
-PC. The panel is plain HTML inside the plugin.
+Every key's settings page ends with the address, saved once for the whole plugin. It takes what VDTerminal's Connect page
+shows, or just a name; empty means this PC on port 3001. This is what lets the deck sit on a second PC. It replaces
+`VDT_URL`, which only a developer could set.
+
+- **VDTerminal's own https address does not work**: Node refuses its self-made certificate. The page asks for the http one.
 
 ### 5. Release
 

@@ -8,6 +8,8 @@ external class WebSocket(url: String) {
   var onerror: (() -> Unit)?
 
   fun send(data: String)
+
+  fun close()
 }
 
 external interface MessageEvent {
@@ -16,7 +18,6 @@ external interface MessageEvent {
 
 external interface Process {
   val argv: Array<String>
-  val env: dynamic
 
   fun exit(code: Int)
 }

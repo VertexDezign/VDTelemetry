@@ -27,7 +27,7 @@ object PluginFiles {
     put("Name", "VDTerminal")
     put("Author", "VertexDezign")
     put("Description", "Farming Simulator 25 on your Stream Deck, through VDTerminal.")
-    put("Version", "0.4.0")
+    put("Version", "0.5.0")
     put("SDKVersion", 2)
     putJsonObject("Software") { put("MinimumVersion", "6.6") }
     put("Icon", PLUGIN_ICON)
@@ -54,7 +54,7 @@ object PluginFiles {
     put("Tooltip", action.tooltip)
     put("Icon", iconOf(action))
     putJsonArray("Controllers") { for (controller in action.controllers) add(controller) }
-    action.inspector?.let { put("PropertyInspectorPath", it) }
+    put("PropertyInspectorPath", action.inspector)
     putJsonArray("States") {
       addJsonObject {
         put("Image", iconOf(action))

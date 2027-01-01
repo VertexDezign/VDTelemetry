@@ -21,8 +21,8 @@ sealed class DeckAction(id: String, val title: String, val tooltip: String, val 
   /** Where it can be placed; `Infobar` is OpenDeck's name for the Stream Deck Neo's. */
   open val controllers: List<String> = listOf("Keypad")
 
-  /** The settings page, when it has settings. */
-  open val inspector: String? = null
+  /** The settings page. Each ends with VDTerminal's address; this one has nothing else. */
+  open val inspector: String = "ui/connection.html"
 }
 
 /** A switch there is one of, such as a light. */
