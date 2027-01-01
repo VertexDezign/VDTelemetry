@@ -721,8 +721,9 @@ start, and the order of the addresses behind the QR code. The rest is unit-teste
 Built and used in the game on a Stream Deck Neo under OpenDeck 2.14 on Linux (2027-01-01): every switch, the machine
 functions, the display views and the address setting.
 
-- **Elgato's own software and Windows are untested.** Elgato's may reject a manifest that names the `Infobar` controller,
-  which is OpenDeck's. OpenDeck merges a `manifest.linux.json` over the manifest, the place to keep it apart.
+- **Elgato's own software and Windows are untested.** The manifest and the infobar's layout pass Elgato's published
+  schemas, and the infobar is drawn as its docs describe (`setFeedback`, from Stream Deck 7.6), but nobody has run it
+  there. To see first: whether it installs, whether the keys draw, and whether the SVG fills the Neo's infobar.
 - **The release job** has not run yet: try it with a `workflow_dispatch` before the next tag.
 - **OpenDeck's plugin store**, a pull request to its registry, once a release carries the plugin.
 - **Two things the server does not know about:** the plugin counts as a connected dashboard, and it is sent every channel

@@ -16,7 +16,7 @@ data class DeckEvent(
   val context: String = "",
   val payload: Payload = Payload(),
 ) {
-  /** [controller] is `Keypad`, or `Infobar` on a Stream Deck Neo under OpenDeck. */
+  /** [controller] is a [Controller.id]. */
   @Serializable
   data class Payload(val controller: String = "Keypad", val settings: Settings = Settings())
 
@@ -77,6 +77,25 @@ class DeckSocket(port: String, registerEvent: String, pluginId: String, private 
         put("image", "data:image/svg+xml;charset=utf8," + encodeURIComponent(svg))
         put("target", 0)
       }
+    },
+  )
+
+  /** Has Elgato's software draw an infobar with the plugin's own layout, which is one image across all of it. */
+  fun setInfobarLayout(context: String) = send(
+    buildJsonObject {
+      put("event", "setFeedbackLayout")
+      put("context", context)
+      putJsonObject("payload") { put("layout", "layouts/infobar.json") }
+    },
+  )
+
+  /** Fills that layout's image. */
+  fun setInfobarImage(context: String, svg: String) = send(
+    buildJsonObject {
+      put("event", "setFeedback")
+      put("context", context)
+      // In base64, the one form of SVG data URL Elgato documents for a layout.
+      putJsonObject("payload") { put("image", "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64")) }
     },
   )
 

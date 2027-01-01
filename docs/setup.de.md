@@ -215,8 +215,12 @@ Datei weiter. Wer sie bekommt, fügt sie mit **Importieren** hinzu.
 ## Tasten auf einem Stream Deck
 
 Auf einem Stream Deck zeigen die Tasten den echten Zustand der Maschine und schalten ihn um. Dafür gibt es ein Plugin für
-[OpenDeck](https://github.com/nekename/OpenDeck), ein freies Programm für Stream Decks. Gebaut und getestet ist es unter
-Linux mit einem Stream Deck Neo; unter Windows und in Elgatos eigener Software hat es noch niemand ausprobiert.
+[OpenDeck](https://github.com/nekename/OpenDeck), ein freies Programm für Stream Decks, und für Elgatos eigene Software.
+Getestet ist es unter Linux, in OpenDeck mit einem Stream Deck Neo. **Unter Windows und in Elgatos Software hat es noch
+niemand ausprobiert** — wenn du es tust, [sag uns](https://github.com/VertexDezign/VDTelemetry/issues) bitte, wie es lief.
+
+In **Elgatos Software** (ab Version 7.6) lädst du die Datei aus Schritt 2 unten herunter und öffnest sie mit einem
+Doppelklick; Node.js brauchst du dafür nicht. In **OpenDeck**:
 
 1. Installiere [Node.js](https://nodejs.org) **22 oder neuer**. Damit führt OpenDeck das Plugin aus. (Stammt OpenDeck von
    Flathub, muss Node.js im System selbst installiert sein, nicht als Flatpak.)

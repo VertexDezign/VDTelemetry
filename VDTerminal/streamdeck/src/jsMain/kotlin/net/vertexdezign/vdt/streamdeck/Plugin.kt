@@ -8,7 +8,7 @@ import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.VdtData
 
 /** One placed key or infobar. [drawn] is the last image sent, so an unchanged one is not sent again. */
-private class Tile(val action: DeckAction, val controller: String, settings: DeckEvent.Settings) {
+private class Tile(val action: DeckAction, val controller: Controller, settings: DeckEvent.Settings) {
   val switch: VehicleSwitch? =
     when (action) {
       is SwitchAction -> action.switch
@@ -74,8 +74,10 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
       // The settings arrive again whenever they are edited, and may point the key at another machine.
       "willAppear", "didReceiveSettings" -> {
         val action = DeckActions.byUuid(event.action) ?: return
-        val tile = Tile(action, event.payload.controller, event.payload.settings)
+        val tile = Tile(action, Controller.of(event.payload.controller), event.payload.settings)
         tiles[event.context] = tile
+        // Asked for anew each time it appears: the software does not remember it.
+        if (tile.controller == Controller.ELGATO_INFOBAR) deck.setInfobarLayout(event.context)
         draw(event.context, tile)
       }
 
@@ -128,7 +130,11 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
     val image = image(tile)
     if (image == tile.drawn) return
     tile.drawn = image
-    deck.setImage(context, image)
+    if (tile.controller == Controller.ELGATO_INFOBAR) {
+      deck.setInfobarImage(context, image)
+    } else {
+      deck.setImage(context, image)
+    }
   }
 
   private fun image(tile: Tile): String {
@@ -144,14 +150,22 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
   }
 
   private fun display(now: VdtData?, tile: Tile, words: DeckWords): String {
-    val infobar = tile.controller == "Infobar"
-    if (now == null) return if (infobar) KeyArt.offlineInfobar(words) else KeyArt.offlineKey(words)
+    val infobar = when (tile.controller) {
+      Controller.KEY -> null
+      Controller.OPENDECK_INFOBAR -> InfobarSize.OPENDECK
+      Controller.ELGATO_INFOBAR -> InfobarSize.ELGATO
+    }
+    if (now == null) return infobar?.let { KeyArt.offlineInfobar(words, it) } ?: KeyArt.offlineKey(words)
     return when (val view = tile.fixedView ?: tile.steppedView) {
-      DisplayView.Speed ->
-        speedReading(now).let { if (infobar) KeyArt.speedInfobar(it, words) else KeyArt.speedKey(it, words) }
+      DisplayView.Speed -> {
+        val speed = speedReading(now)
+        infobar?.let { KeyArt.speedInfobar(speed, words, it) } ?: KeyArt.speedKey(speed, words)
+      }
 
-      DisplayView.Fuel, is DisplayView.Fill ->
-        levelReading(now, view, words).let { if (infobar) KeyArt.levelInfobar(it) else KeyArt.levelKey(it) }
+      DisplayView.Fuel, is DisplayView.Fill -> {
+        val level = levelReading(now, view, words)
+        infobar?.let { KeyArt.levelInfobar(level, it) } ?: KeyArt.levelKey(level)
+      }
     }
   }
 

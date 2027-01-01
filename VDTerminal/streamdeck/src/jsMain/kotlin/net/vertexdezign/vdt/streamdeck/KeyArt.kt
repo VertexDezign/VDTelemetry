@@ -8,6 +8,9 @@ import net.vertexdezign.vdt.control.SwitchIcon
 import net.vertexdezign.vdt.control.SwitchState
 import net.vertexdezign.vdt.control.VehicleSwitch
 
+/** The Stream Deck Neo's infobar in pixels: all of the screen under OpenDeck, what Elgato's software leaves of it there. */
+enum class InfobarSize(val width: Int, val height: Int) { OPENDECK(248, 58), ELGATO(232, 50) }
+
 /**
  * What the keys and the infobar look like, as SVG. The deck software rasterizes it.
  *
@@ -23,10 +26,6 @@ object KeyArt {
   /** Characters times font size that fit across a key, for bold text of the usual mix of letters. */
   private const val LINE_WIDTH = 224
   private const val SMALLEST_TEXT = 14
-
-  /** The Stream Deck Neo's infobar, in pixels. */
-  private const val INFOBAR_WIDTH = 248
-  private const val INFOBAR_HEIGHT = 58
 
   /** An entry in the deck software's list: the bare glyph. */
   fun icon(glyph: Glyph): String = svg(144, 144, glyph(glyph, x = 24, y = 24, size = 96, fill = "#FFF"))
@@ -108,7 +107,8 @@ object KeyArt {
       bar(level, x = 12, y = 104, width = 120, height = 24),
   )
 
-  fun levelInfobar(level: LevelReading): String = infobar(
+  fun levelInfobar(level: LevelReading, size: InfobarSize): String = infobar(
+    size,
     text(shortened(level.title, 17), x = 6, y = 21, size = 17, fill = DIM, anchor = "start") +
       text(percent(level), x = 242, y = 24, size = 26, fill = LIT, anchor = "end") +
       bar(level, x = 6, y = 33, width = 236, height = 19),
@@ -134,7 +134,8 @@ object KeyArt {
       cruise(speed, words, x = 72, y = 132, size = 22),
   )
 
-  fun speedInfobar(speed: SpeedReading, words: DeckWords): String = infobar(
+  fun speedInfobar(speed: SpeedReading, words: DeckWords, size: InfobarSize): String = infobar(
+    size,
     text(speed.value, x = 84, y = 46, size = 48, fill = LIT, anchor = "end") +
       text(speed.unit, x = 92, y = 46, size = 20, fill = DIM, anchor = "start") +
       cruise(speed, words, x = 240, y = 46, size = 20, anchor = "end"),
@@ -143,8 +144,8 @@ object KeyArt {
   fun offlineKey(words: DeckWords): String =
     key(plate = "#000", body = text(words.offline, x = 72, y = 82, size = 28, fill = FAINT))
 
-  fun offlineInfobar(words: DeckWords): String =
-    infobar(text(words.offline, x = INFOBAR_WIDTH / 2, y = 37, size = 24, fill = FAINT))
+  fun offlineInfobar(words: DeckWords, size: InfobarSize): String =
+    infobar(size, text(words.offline, x = InfobarSize.OPENDECK.width / 2, y = 37, size = 24, fill = FAINT))
 
   /** The word carries whether cruise control is running; the brightness only repeats it. */
   private fun cruise(
@@ -163,8 +164,22 @@ object KeyArt {
   private fun rect(x: Int, y: Int, width: Int, height: Int, fill: String): String =
     """<rect x="$x" y="$y" width="$width" height="$height" fill="$fill"/>"""
 
-  private fun infobar(body: String): String =
-    svg(INFOBAR_WIDTH, INFOBAR_HEIGHT, """<rect width="$INFOBAR_WIDTH" height="$INFOBAR_HEIGHT" fill="#000"/>$body""")
+  /** [body] is laid out for OpenDeck's infobar, and scaled and centred on the smaller one. */
+  private fun infobar(size: InfobarSize, body: String): String {
+    val scale = minOf(
+      size.width / InfobarSize.OPENDECK.width.toDouble(),
+      size.height / InfobarSize.OPENDECK.height.toDouble(),
+    )
+    val left = (size.width - InfobarSize.OPENDECK.width * scale) / 2
+    val fitted = if (size ==
+      InfobarSize.OPENDECK
+    ) {
+      body
+    } else {
+      """<g transform="translate($left 0) scale($scale)">$body</g>"""
+    }
+    return svg(size.width, size.height, """<rect width="${size.width}" height="${size.height}" fill="#000"/>$fitted""")
+  }
 
   private fun key(plate: String, body: String): String =
     svg(144, 144, """<rect width="144" height="144" fill="$plate"/>$body""")

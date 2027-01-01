@@ -34,6 +34,9 @@ tasks.named<NodeJsExec>("jsNodeProductionRun") {
   description = "Writes the plugin's manifest and icons."
   args("--write-files", pluginFiles.get().asFile.absolutePath, pluginVersion)
   outputs.dir(pluginFiles)
+  // Emptied first: an icon from an earlier build would be packed, and OpenDeck takes an old .svg over a new .png.
+  val folder = pluginFiles.get().asFile
+  doFirst { folder.deleteRecursively() }
 }
 
 // What a player installs: OpenDeck -> Plugins -> install from file. The folder inside the archive is the plugin's id,

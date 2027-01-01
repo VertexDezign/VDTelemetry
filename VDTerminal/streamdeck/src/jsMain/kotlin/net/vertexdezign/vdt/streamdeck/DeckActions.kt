@@ -18,8 +18,8 @@ const val PLUGIN_ID = "net.vertexdezign.vdterminal"
 sealed class DeckAction(id: String, val title: String, val tooltip: String, val icon: Glyph) {
   val uuid = "$PLUGIN_ID.${id.lowercase()}"
 
-  /** Where it can be placed; `Infobar` is OpenDeck's name for the Stream Deck Neo's. */
-  open val controllers: List<String> = listOf("Keypad")
+  /** Whether it can go on a Stream Deck Neo's infobar as well as on a key. */
+  open val fitsInfobar: Boolean = false
 
   /** The settings page. Each ends with VDTerminal's address; this one has nothing else. */
   open val inspector: String = "ui/connection.html"
@@ -48,7 +48,7 @@ class MachineAction(name: SwitchName, private val switches: List<VehicleSwitch>)
 /** Speed, fuel or a fill level, on a key or the infobar; see [DisplayView]. */
 object DisplayAction :
   DeckAction("display", "Display", "Speed and cruise control, fuel, or a fill level", SwitchIcon.CRUISE.glyph) {
-  override val controllers = listOf("Keypad", "Infobar")
+  override val fitsInfobar = true
   override val inspector = "ui/display.html"
 }
 

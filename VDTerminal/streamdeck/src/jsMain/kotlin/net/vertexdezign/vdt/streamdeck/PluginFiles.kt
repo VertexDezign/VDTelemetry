@@ -14,47 +14,71 @@ import kotlinx.serialization.json.putJsonObject
  * the deck software lists is always what the plugin can do.
  */
 object PluginFiles {
+  // Both are files in `src/plugin`. Elgato's software wants a PNG for the plugin, and one plain white glyph above its keys.
   private const val PLUGIN_ICON = "icons/plugin"
+  private const val CATEGORY_ICON = "icons/category"
+
+  /** The names OpenDeck looks for, by the system it runs on. */
+  private val OPENDECK_MANIFESTS = listOf("linux", "windows", "macos").map { "manifest.$it.json" }
 
   /** [version] is four numbers, which is what Elgato's software wants; OpenDeck only shows it. */
   fun write(folder: String, version: String) {
     Fs.mkdirSync("$folder/icons", MkdirOptions(recursive = true))
-    Fs.writeFileSync("$folder/manifest.json", manifest(version))
-    Fs.writeFileSync("$folder/$PLUGIN_ICON.svg", KeyArt.icon(DisplayAction.icon))
+    Fs.writeFileSync("$folder/manifest.json", manifest(version).toString())
+    for (name in OPENDECK_MANIFESTS) Fs.writeFileSync("$folder/$name", openDeckManifest().toString())
     for (action in DeckActions.all) Fs.writeFileSync("$folder/${iconOf(action)}.svg", KeyArt.icon(action.icon))
   }
 
-  private fun manifest(version: String): String = buildJsonObject {
+  /** The manifest as Elgato's software accepts it: its schema knows neither Linux nor OpenDeck's infobar. */
+  private fun manifest(version: String) = buildJsonObject {
+    put("\$schema", "https://schemas.elgato.com/streamdeck/plugins/manifest.json")
+    put("UUID", PLUGIN_ID)
     put("Name", "VDTerminal")
     put("Author", "VertexDezign")
     put("Description", "Farming Simulator 25 on your Stream Deck, through VDTerminal.")
     put("Version", version)
     put("SDKVersion", 2)
-    putJsonObject("Software") { put("MinimumVersion", "6.6") }
+    // The first with plugins on the Neo's infobar. Node 24 alone would do with 7.1.
+    putJsonObject("Software") { put("MinimumVersion", "7.6") }
     put("Icon", PLUGIN_ICON)
     put("Category", "VDTerminal")
-    put("CategoryIcon", PLUGIN_ICON)
+    put("CategoryIcon", CATEGORY_ICON)
     put("CodePath", "plugin.js")
     putJsonObject("Nodejs") { put("Version", "24") }
+    putJsonArray("OS") {
+      platform("windows", "10")
+      platform("mac", "13")
+    }
+    actions(infobar = Controller.ELGATO_INFOBAR)
+  }
+
+  /** What OpenDeck reads over the manifest. It replaces whole lists, so both are given in full. */
+  private fun openDeckManifest() = buildJsonObject {
     putJsonArray("OS") {
       platform("linux", "1")
       platform("windows", "10")
       platform("mac", "13")
     }
-    putJsonArray("Actions") { for (action in DeckActions.all) addJsonObject { action(action) } }
-  }.toString()
+    actions(infobar = Controller.OPENDECK_INFOBAR)
+  }
 
   private fun JsonArrayBuilder.platform(name: String, minimum: String) = addJsonObject {
     put("Platform", name)
     put("MinimumVersion", minimum)
   }
 
-  private fun JsonObjectBuilder.action(action: DeckAction) {
+  private fun JsonObjectBuilder.actions(infobar: Controller) =
+    putJsonArray("Actions") { for (action in DeckActions.all) addJsonObject { action(action, infobar) } }
+
+  private fun JsonObjectBuilder.action(action: DeckAction, infobar: Controller) {
     put("Name", action.title)
     put("UUID", action.uuid)
     put("Tooltip", action.tooltip)
     put("Icon", iconOf(action))
-    putJsonArray("Controllers") { for (controller in action.controllers) add(controller) }
+    putJsonArray("Controllers") {
+      add(Controller.KEY.id)
+      if (action.fitsInfobar) add(infobar.id)
+    }
     put("PropertyInspectorPath", action.inspector)
     putJsonArray("States") {
       addJsonObject {

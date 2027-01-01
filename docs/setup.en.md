@@ -200,8 +200,12 @@ which connected device uses which, and **Export** one to a file for a friend, wh
 ## Keys on a Stream Deck
 
 With a Stream Deck, its keys can show the machine's real state and change it. There is a plugin for
-[OpenDeck](https://github.com/nekename/OpenDeck), a free program for Stream Decks. It is built and tested on Linux with a
-Stream Deck Neo; on Windows and in Elgato's own software nobody has tried it yet.
+[OpenDeck](https://github.com/nekename/OpenDeck), a free program for Stream Decks, and for Elgato's own software. It is
+tested on Linux, in OpenDeck with a Stream Deck Neo. **On Windows and in Elgato's software nobody has tried it yet** — if
+you do, please [tell us](https://github.com/VertexDezign/VDTelemetry/issues) how it went.
+
+In **Elgato's software** (version 7.6 or newer), download the file from step 2 below and double-click it; you do not need
+Node.js. In **OpenDeck**:
 
 1. Install [Node.js](https://nodejs.org) **22 or newer**. OpenDeck runs the plugin with it. (With OpenDeck from Flathub,
    install Node.js on the system itself, not as a Flatpak.)

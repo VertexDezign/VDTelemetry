@@ -27,6 +27,14 @@ external interface Process {
 
 external val process: Process
 
+external class Buffer {
+  fun toString(encoding: String): String
+
+  companion object {
+    fun from(text: String): Buffer
+  }
+}
+
 external fun encodeURIComponent(text: String): String
 
 external fun setTimeout(block: () -> Unit, ms: Int)

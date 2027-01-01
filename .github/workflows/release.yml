@@ -462,8 +462,10 @@ jobs:
           if manifest["Version"] != os.environ["WANTED"]:
               bad.append(f"manifest says version {manifest['Version']!r}, expected {os.environ['WANTED']!r}")
 
-          wanted = {manifest["CodePath"], manifest["Icon"] + ".svg", "LICENSE", "NOTICE",
-                    "MaterialSymbols-Apache-2.0.txt", "ui/settings.js", "ui/settings.css"}
+          wanted = {manifest["CodePath"], manifest["Icon"] + ".png", manifest["Icon"] + "@2x.png",
+                    manifest["CategoryIcon"] + ".svg", "layouts/infobar.json", "LICENSE", "NOTICE",
+                    "MaterialSymbols-Apache-2.0.txt", "ui/settings.js", "ui/settings.css",
+                    "manifest.linux.json", "manifest.windows.json", "manifest.macos.json"}
           for action in manifest["Actions"]:
               wanted |= {action["Icon"] + ".svg", action["PropertyInspectorPath"]}
           bad += [f"missing from the plugin: {f}" for f in sorted(wanted) if root + f not in names]
@@ -523,7 +525,7 @@ jobs:
               mod)              what='the mod — unzip it, then put the `FS25_vdTelemetry.zip` inside, *unopened*, into your FS25 `mods` folder (FS25_additionalInputs is still needed)' ;;
               terminal-windows) what='the dashboard on Windows — unzip it, unzip the `VDTerminal-…-windows-x64.zip` inside, run `VDTerminal.exe`' ;;
               terminal-linux)   what='the dashboard on Linux — unzip it, unpack the `VDTerminal-…-linux-x64.tar.gz` inside; also holds the portable zip (needs a JDK 25+ of your own)' ;;
-              streamdeck)       what='the Stream Deck plugin for OpenDeck — unzip it, install the `.streamDeckPlugin` inside with *Install from file*' ;;
+              streamdeck)       what='the Stream Deck plugin — unzip it, then install the `.streamDeckPlugin` inside: in OpenDeck with *Install from file*, in the Elgato software by double-click' ;;
               *) continue ;;
             esac
             rows+="| [\`$name\`]($RUN_URL/artifacts/$id) | $what |"$'\n'
@@ -622,7 +624,7 @@ jobs:
           | `VDTerminal-…-windows-x64.zip` | the dashboard on Windows — unzip, run `VDTerminal.exe` |
           | `VDTerminal-…-linux-x64.tar.gz` | the dashboard on Linux (Proton players) |
           | `VDTerminal-…-portable.zip` | anything else — needs a JDK 25+ of your own |
-          | `VDTerminal-….streamDeckPlugin` | optional: live keys on a Stream Deck, in OpenDeck — needs Node.js 22+ |
+          | `VDTerminal-….streamDeckPlugin` | optional: live keys on a Stream Deck, in OpenDeck (needs Node.js 22+) or Elgato's software 7.6+ (untested) |
 
           The three archives of the terminal are the same program; the first two bring their own Java.
 
