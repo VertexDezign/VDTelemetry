@@ -12,8 +12,13 @@ import net.vertexdezign.vdt.model.MotorState
 import net.vertexdezign.vdt.model.TireMode
 import net.vertexdezign.vdt.model.Vehicle
 
-/** What a switch is called; the dashboard and the Stream Deck plugin each have their own words for it. */
-enum class SwitchName {
+/**
+ * What a switch is called; the dashboard and the Stream Deck plugin each have their own words for it.
+ *
+ * One that [isChoice] steps through several settings, such as bale sizes, instead of switching on and off. It is never
+ * on, but nothing is switched off either, so it is not drawn dimmed.
+ */
+enum class SwitchName(val isChoice: Boolean = false) {
   ENGINE,
   SPEED_SYNC,
   CRUISE,
@@ -29,17 +34,18 @@ enum class SwitchName {
   TURN_LEFT,
   TURN_RIGHT,
   HAZARD,
+  NEXT_MACHINE(isChoice = true),
   FOLD,
   POWER,
   LOWER,
   UNLOAD,
   COVER,
   PIPE,
-  TIP_SIDE,
-  STRAW,
-  WORK_MODE,
+  TIP_SIDE(isChoice = true),
+  STRAW(isChoice = true),
+  WORK_MODE(isChoice = true),
   AUTO_DROP,
-  BALE_SIZE,
+  BALE_SIZE(isChoice = true),
 }
 
 /** What is drawn for a switch, which for some depends on the state it is in. */
@@ -60,6 +66,7 @@ enum class SwitchIcon {
   TURN_LEFT,
   TURN_RIGHT,
   HAZARD,
+  NEXT_MACHINE,
   UNFOLDED,
   FOLDED,
   POWER,
@@ -121,21 +128,24 @@ enum class StateWord : StateLabel {
  * What one switch shows right now, and what a press on it would send.
  *
  * [icon] is the icon for the *state*: a machine folded and unfolded, or an engine running and off, differ in shape, not
- * just in fill. [on] drives the fill. A [choice] is one of several settings, such as a bale size: it is never on, but
- * nothing is switched off either, so it is not drawn dimmed.
+ * just in fill. [on] drives the fill.
  *
  * [command] is null when the game would refuse the press right now (Speed Sync with nothing in range,
  * AutoDrive with no destination). The switch is still drawn with its state, but it does nothing when
  * pressed. That is not the same as having no state at all, where [VehicleSwitch.stateOf] returns null and
  * the switch says it is unavailable.
+ *
+ * [second] goes with [command] where one press switches two machines; whoever sends a press sends all [commands].
  */
 data class SwitchState(
   val on: Boolean,
   val word: StateLabel,
   val icon: SwitchIcon,
   val command: ClientMessage?,
-  val choice: Boolean = false,
-)
+  val second: ClientMessage? = null,
+) {
+  val commands: List<ClientMessage> get() = listOfNotNull(command, second)
+}
 
 /**
  * One switch on the vehicle or on a machine of its rig: what the dashboard's action button and a Stream Deck key can be
@@ -298,6 +308,7 @@ object Switches {
         it.right && !it.hazard
       },
       turnLight("hazard", SwitchName.HAZARD, SwitchIcon.HAZARD, TurnLightState.HAZARD) { it.hazard },
+      VehicleSwitch("nextMachine", SwitchName.NEXT_MACHINE, SwitchIcon.NEXT_MACHINE) { v, _ -> nextMachine(v) },
     ) + MachineSlot.entries.flatMap(::machineSwitches)
 
   fun byId(id: String): VehicleSwitch? = all.firstOrNull { it.id == id }

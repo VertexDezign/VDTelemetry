@@ -141,7 +141,7 @@ class MachineSwitchesTest {
     val trailer = Tipping(TipState.CLOSED, preferredSide = 3, count = 3, sides = listOf("Hinten", "Links", "Rechts"))
     val shut = state("tipSide", Implement(tipping = trailer))!!
     assertEquals(StateText("Rechts"), shut.word)
-    assertTrue(shut.choice)
+    assertFalse(shut.on)
     assertEquals(ClientMessage.SetTipSide(back, 1), shut.command)
 
     val tipping = state("tipSide", Implement(tipping = trailer.copy(state = TipState.OPEN, side = 1)))!!

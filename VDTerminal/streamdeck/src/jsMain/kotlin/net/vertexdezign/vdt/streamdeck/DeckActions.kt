@@ -23,11 +23,27 @@ sealed class DeckAction(id: String, val title: String, val tooltip: String, val 
 
   /** The settings page. Each ends with VDTerminal's address; this one has nothing else. */
   open val inspector: String = "ui/connection.html"
+
+  /**
+   * What off and on are called where the user can give each its own picture, which the deck software then shows instead
+   * of ours. Null on a key that is not one or the other.
+   */
+  open val states: StateNames? = null
 }
+
+/** The order is the deck software's numbering: [off] is its state 0 and [on] its state 1. */
+class StateNames(val off: String, val on: String)
 
 /** A switch there is one of, such as a light. */
 class SwitchAction(val switch: VehicleSwitch) :
-  DeckAction(switch.id, switch.name.title, "Switch it, and show its state", switch.icon.glyph)
+  DeckAction(
+    switch.id,
+    switch.name.title,
+    if (switch.name.isChoice) "Choose the next one" else "Switch it, and show its state",
+    switch.icon.glyph,
+  ) {
+  override val states = switch.name.states
+}
 
 /** What a machine can do, such as fold or unload: one entry, with the machine it acts on as its setting. */
 class MachineAction(name: SwitchName, private val switches: List<VehicleSwitch>) :
@@ -38,7 +54,10 @@ class MachineAction(name: SwitchName, private val switches: List<VehicleSwitch>)
     "For the selected machine, or for a fixed position",
     switches.first().icon.glyph,
   ) {
-  override val inspector = "ui/machine.html"
+  /** The second also offers the front and rear together, which only some functions have. */
+  override val inspector =
+    if (switches.any { it.slot == MachineSlot.BOTH }) "ui/machines.html" else "ui/machine.html"
+  override val states = name.states
 
   /** [slot] is a [MachineSlot.token]; without one it is the selected machine. */
   fun switchFor(slot: String?): VehicleSwitch =
@@ -70,6 +89,15 @@ object DeckActions {
   fun byUuid(uuid: String): DeckAction? = all.firstOrNull { it.uuid == uuid }
 }
 
+private val SwitchName.states: StateNames?
+  get() = when (this) {
+    SwitchName.FOLD, SwitchName.PIPE -> StateNames("Folded", "Unfolded")
+    SwitchName.LOWER -> StateNames("Raised", "Lowered")
+    SwitchName.COVER -> StateNames("Closed", "Open")
+    SwitchName.TIRE_PRESSURE -> StateNames("Road", "Field")
+    else -> if (isChoice) null else StateNames("Off", "On")
+  }
+
 /** English only: the deck software lists the actions before there is a game to take a language from. */
 private val SwitchName.title: String
   get() = when (this) {
@@ -88,6 +116,7 @@ private val SwitchName.title: String
     SwitchName.TURN_LEFT -> "Turn left"
     SwitchName.TURN_RIGHT -> "Turn right"
     SwitchName.HAZARD -> "Hazard lights"
+    SwitchName.NEXT_MACHINE -> "Next machine"
     SwitchName.FOLD -> "Fold"
     SwitchName.POWER -> "Power"
     SwitchName.LOWER -> "Lower"

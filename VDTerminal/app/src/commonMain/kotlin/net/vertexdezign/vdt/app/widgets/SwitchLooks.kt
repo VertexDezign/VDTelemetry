@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Cached
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.ContentCut
@@ -57,6 +58,7 @@ private fun SwitchName.label(strings: Strings): String = when (this) {
   SwitchName.TURN_LEFT -> strings.cluster.turnLeft
   SwitchName.TURN_RIGHT -> strings.cluster.turnRight
   SwitchName.HAZARD -> strings.widgets.hazard
+  SwitchName.NEXT_MACHINE -> strings.widgets.nextMachine
   SwitchName.FOLD -> strings.widgets.fold
   SwitchName.POWER -> strings.widgets.power
   SwitchName.LOWER -> strings.widgets.lower
@@ -74,6 +76,7 @@ private fun MachineSlot.label(strings: Strings): String = when (this) {
   MachineSlot.VEHICLE -> strings.vehicle.slotVehicle
   MachineSlot.FRONT -> strings.vehicle.slotFront
   MachineSlot.REAR -> strings.vehicle.slotRear
+  MachineSlot.BOTH -> strings.widgets.slotBoth
   MachineSlot.SELECTED -> strings.widgets.slotSelected
 }
 
@@ -126,6 +129,7 @@ internal val SwitchIcon.vector: ImageVector
     SwitchIcon.TURN_LEFT -> ClusterIcons.TurnLeft
     SwitchIcon.TURN_RIGHT -> ClusterIcons.TurnRight
     SwitchIcon.HAZARD -> ClusterIcons.Hazard
+    SwitchIcon.NEXT_MACHINE -> Icons.Filled.Cached
     SwitchIcon.UNFOLDED -> Icons.Filled.UnfoldMore
     SwitchIcon.FOLDED -> Icons.Filled.UnfoldLess
     SwitchIcon.POWER -> Icons.Filled.PowerSettingsNew

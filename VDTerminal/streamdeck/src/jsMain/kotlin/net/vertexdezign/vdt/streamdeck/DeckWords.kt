@@ -58,6 +58,7 @@ private object English : DeckWords {
   }
 
   override fun function(name: SwitchName) = when (name) {
+    SwitchName.NEXT_MACHINE -> "Machine"
     SwitchName.COVER -> "Cover"
     SwitchName.PIPE -> "Pipe"
     SwitchName.TIP_SIDE -> "Tip side"
@@ -71,6 +72,7 @@ private object English : DeckWords {
     MachineSlot.VEHICLE -> "Vehicle"
     MachineSlot.FRONT -> "Front"
     MachineSlot.REAR -> "Rear"
+    MachineSlot.BOTH -> "Both"
     MachineSlot.SELECTED -> "Selected"
   }
 }
@@ -107,6 +109,7 @@ private object German : DeckWords {
   }
 
   override fun function(name: SwitchName) = when (name) {
+    SwitchName.NEXT_MACHINE -> "Maschine"
     SwitchName.COVER -> "Abdeckung"
     SwitchName.PIPE -> "Rohr"
     SwitchName.TIP_SIDE -> "Kippseite"
@@ -120,6 +123,7 @@ private object German : DeckWords {
     MachineSlot.VEHICLE -> "Fahrzeug"
     MachineSlot.FRONT -> "Vorne"
     MachineSlot.REAR -> "Hinten"
+    MachineSlot.BOTH -> "Beide"
     MachineSlot.SELECTED -> "Ausgewählt"
   }
 }

@@ -14,63 +14,90 @@ import net.vertexdezign.vdt.model.Pipe
 import net.vertexdezign.vdt.model.PipeState
 import net.vertexdezign.vdt.model.TipState
 import net.vertexdezign.vdt.model.Tipping
+import net.vertexdezign.vdt.model.Vehicle
 import net.vertexdezign.vdt.model.WorkMode
 import net.vertexdezign.vdt.model.WrapperState
 import kotlin.math.roundToInt
+
+/** What a machine can do; [together] where a front and a rear machine are worked as one. */
+private class MachineFunction(
+  val id: String,
+  val name: SwitchName,
+  val icon: SwitchIcon,
+  val together: Boolean = false,
+  private val read: (MachineAspects, ControlTarget) -> SwitchState?,
+) {
+  fun stateAt(slot: MachineSlot, vehicle: Vehicle): SwitchState? {
+    val target = slot.target ?: return together(stateAt(MachineSlot.FRONT, vehicle), stateAt(MachineSlot.REAR, vehicle))
+    return vehicle.machineAt(slot)?.let { read(it, target) }
+  }
+}
+
+private val machineFunctions =
+  listOf(
+    MachineFunction("fold", SwitchName.FOLD, SwitchIcon.UNFOLDED, together = true, ::fold),
+    MachineFunction("power", SwitchName.POWER, SwitchIcon.POWER, together = true, ::power),
+    MachineFunction("lower", SwitchName.LOWER, SwitchIcon.LOWERED, together = true, ::lower),
+    MachineFunction("unload", SwitchName.UNLOAD, SwitchIcon.UNLOAD, read = ::unload),
+    MachineFunction("cover", SwitchName.COVER, SwitchIcon.COVER_CLOSED, read = ::cover),
+    MachineFunction("pipe", SwitchName.PIPE, SwitchIcon.UNFOLDED, read = ::pipe),
+    MachineFunction("tipSide", SwitchName.TIP_SIDE, SwitchIcon.TIP_SIDE, read = ::tipSide),
+    MachineFunction("straw", SwitchName.STRAW, SwitchIcon.SWATH, read = ::straw),
+    MachineFunction("workMode", SwitchName.WORK_MODE, SwitchIcon.WORK_MODE, read = ::workMode),
+    MachineFunction("autoDrop", SwitchName.AUTO_DROP, SwitchIcon.AUTO_DROP_ON, read = ::autoDrop),
+    MachineFunction("baleSize", SwitchName.BALE_SIZE, SwitchIcon.BALE_SIZE, read = ::baleSize),
+  )
 
 /**
  * The switches that exist once per [MachineSlot]. Each keeps one meaning whatever machine is there, and has no state on
  * a machine without the function: a key never turns into another one because a different trailer was hitched.
  */
-internal fun machineSwitches(slot: MachineSlot): List<VehicleSwitch> = listOf(
-  VehicleSwitch("fold.${slot.token}", SwitchName.FOLD, SwitchIcon.UNFOLDED, slot) { v, _ ->
-    v.machineAt(slot)?.foldable?.let { f ->
-      val extended = f == FoldableState.EXTENDED
-      SwitchState(
-        on = extended,
-        word = if (extended) StateWord.UNFOLDED else StateWord.FOLDED,
-        icon = if (extended) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
-        // `on` means *folded* on the wire, so an unfolded machine is sent `on = true`.
-        command = ClientMessage.SetFolded(slot.target, on = extended),
-      )
+internal fun machineSwitches(slot: MachineSlot): List<VehicleSwitch> =
+  machineFunctions.filter { slot != MachineSlot.BOTH || it.together }.map { function ->
+    VehicleSwitch("${function.id}.${slot.token}", function.name, function.icon, slot) { v, _ ->
+      function.stateAt(slot, v)
     }
-  },
-  VehicleSwitch("power.${slot.token}", SwitchName.POWER, SwitchIcon.POWER, slot) { v, _ ->
-    v.machineAt(slot)?.isTurnedOn?.let { on ->
-      onOff(on, if (on) SwitchIcon.POWER else SwitchIcon.POWER_OFF, ClientMessage.SetActivated(slot.target, !on))
-    }
-  },
-  VehicleSwitch("lower.${slot.token}", SwitchName.LOWER, SwitchIcon.LOWERED, slot) { v, _ ->
-    v.machineAt(slot)?.lowered?.let { down ->
-      SwitchState(
-        on = down,
-        word = if (down) StateWord.LOWERED else StateWord.RAISED,
-        icon = if (down) SwitchIcon.LOWERED else SwitchIcon.RAISED,
-        command = ClientMessage.SetLowered(slot.target, !down),
-      )
-    }
-  },
-  machineSwitch("unload", SwitchName.UNLOAD, SwitchIcon.UNLOAD, slot, ::unload),
-  machineSwitch("cover", SwitchName.COVER, SwitchIcon.COVER_CLOSED, slot, ::cover),
-  machineSwitch("pipe", SwitchName.PIPE, SwitchIcon.UNFOLDED, slot, ::pipe),
-  machineSwitch("tipSide", SwitchName.TIP_SIDE, SwitchIcon.TIP_SIDE, slot, ::tipSide),
-  machineSwitch("straw", SwitchName.STRAW, SwitchIcon.SWATH, slot, ::straw),
-  machineSwitch("workMode", SwitchName.WORK_MODE, SwitchIcon.WORK_MODE, slot, ::workMode),
-  machineSwitch("autoDrop", SwitchName.AUTO_DROP, SwitchIcon.AUTO_DROP_ON, slot, ::autoDrop),
-  machineSwitch("baleSize", SwitchName.BALE_SIZE, SwitchIcon.BALE_SIZE, slot, ::baleSize),
-)
+  }
 
-private fun machineSwitch(
-  id: String,
-  name: SwitchName,
-  icon: SwitchIcon,
-  slot: MachineSlot,
-  read: (MachineAspects, ControlTarget) -> SwitchState?,
-) = VehicleSwitch("$id.${slot.token}", name, icon, slot) { v, _ -> v.machineAt(slot)?.let { read(it, slot.target) } }
+/**
+ * Two machines as one switch, which is on when both are. A press then switches both off, otherwise on whichever is not.
+ * With only one machine that has the function, the switch is that one's.
+ */
+private fun together(front: SwitchState?, rear: SwitchState?): SwitchState? {
+  if (front == null || rear == null) return front ?: rear
+  if (front.on == rear.on) return front.copy(second = rear.command)
+  return (if (front.on) rear else front).copy(word = StateWord.MIXED)
+}
+
+private fun fold(machine: MachineAspects, target: ControlTarget): SwitchState? {
+  val extended = (machine.foldable ?: return null) == FoldableState.EXTENDED
+  return SwitchState(
+    on = extended,
+    word = if (extended) StateWord.UNFOLDED else StateWord.FOLDED,
+    icon = if (extended) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
+    // `on` means *folded* on the wire, so an unfolded machine is sent `on = true`.
+    command = ClientMessage.SetFolded(target, on = extended),
+  )
+}
+
+private fun power(machine: MachineAspects, target: ControlTarget): SwitchState? {
+  val on = machine.isTurnedOn ?: return null
+  return onOff(on, if (on) SwitchIcon.POWER else SwitchIcon.POWER_OFF, ClientMessage.SetActivated(target, !on))
+}
+
+private fun lower(machine: MachineAspects, target: ControlTarget): SwitchState? {
+  val down = machine.lowered ?: return null
+  return SwitchState(
+    on = down,
+    word = if (down) StateWord.LOWERED else StateWord.RAISED,
+    icon = if (down) SwitchIcon.LOWERED else SwitchIcon.RAISED,
+    command = ClientMessage.SetLowered(target, !down),
+  )
+}
 
 /** One of several settings, the next of which a press chooses. */
 private fun choice(label: String, icon: SwitchIcon, command: ClientMessage?) =
-  SwitchState(on = false, StateText(label), icon, command, choice = true)
+  SwitchState(on = false, StateText(label), icon, command)
 
 /** A bale on a baler or wrapper, the load on everything else. */
 private fun unload(machine: MachineAspects, target: ControlTarget): SwitchState? =
@@ -169,7 +196,6 @@ private fun straw(machine: MachineAspects, target: ControlTarget): SwitchState? 
     icon = if (swath) SwitchIcon.SWATH else SwitchIcon.CHOP,
     // Refused on a crop that leaves no straw, and on a machine without a chopper.
     command = ClientMessage.SetSwath(target, !swath).takeIf { harvest.canToggleSwath == true },
-    choice = true,
   )
 }
 

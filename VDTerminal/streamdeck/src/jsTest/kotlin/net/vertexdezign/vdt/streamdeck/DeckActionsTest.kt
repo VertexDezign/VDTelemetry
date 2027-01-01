@@ -4,6 +4,7 @@ import net.vertexdezign.vdt.control.MachineSlot
 import net.vertexdezign.vdt.control.Switches
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DeckActionsTest {
@@ -38,5 +39,21 @@ class DeckActionsTest {
   fun aFunctionOfTwoWordsKeepsItsId() {
     val tipSide = DeckActions.byUuid("net.vertexdezign.vdterminal.tipside") as MachineAction
     assertEquals("tipSide.front", tipSide.switchFor("front").id)
+  }
+
+  @Test
+  fun onlyAKeyThatIsOnOrOffHasTwoStates() {
+    fun states(id: String) = DeckActions.byUuid("net.vertexdezign.vdterminal.$id")!!.states
+    assertEquals("Off", states("light.beacon")?.off)
+    assertEquals("Lowered", states("lower")?.on)
+    for (id in listOf("nextmachine", "balesize", "display", "nextview")) assertNull(states(id), id)
+  }
+
+  @Test
+  fun frontAndRearIsOfferedOnlyWhereItExists() {
+    for (action in DeckActions.all.filterIsInstance<MachineAction>()) {
+      val works = action.switchFor("both").slot == MachineSlot.BOTH
+      assertEquals(works, action.inspector == "ui/machines.html", action.title)
+    }
   }
 }

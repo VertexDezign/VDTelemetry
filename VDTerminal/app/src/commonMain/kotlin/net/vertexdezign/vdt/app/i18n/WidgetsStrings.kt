@@ -36,6 +36,7 @@ interface WidgetsStrings {
   val workFront: String
   val workRear: String
   val hazard: String
+  val nextMachine: String
   val fold: String
   val power: String
   val lower: String
@@ -46,6 +47,7 @@ interface WidgetsStrings {
   val workMode: String
   val autoDrop: String
   val baleSize: String
+  val slotBoth: String
   val slotSelected: String
   fun actionAt(action: String, slot: String): String
 

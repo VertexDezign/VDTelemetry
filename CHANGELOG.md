@@ -24,10 +24,11 @@ How this file is used (README.md, "Changelog"):
 - Realistic Harvesting: the Systems page shows moisture, dew and the drying forecast, where the engine power goes, fuel use, slope and wear on a machine of tier 3. (#219)
 - Realistic Harvesting: a clogged feeder can be reversed from the tablet. (#219)
 - Realistic Harvesting: the mod's factory profiles can be loaded, and your own profiles overwritten, from the tablet. (#219)
-- A Stream Deck plugin for OpenDeck and Elgato's software (the latter untested): keys that show the machine's real state and switch it, from lights and engine to fold, unload, cover and pipe, and speed, fuel and fill levels on a key or the Neo's infobar. See the setup guide.
+- A Stream Deck plugin for OpenDeck and Elgato's software (the latter untested): keys that show the machine's real state and switch it, from lights and engine to fold, unload, cover and pipe, and speed, fuel and fill levels on a key or the Neo's infobar. A key can have your own pictures for on and off. See the setup guide.
 - The steering assist can be switched on and off from the navigation panel, the map's guidance strip, the action button and the Stream Deck, once the game has a line to follow.
 - The action button can be a left or right indicator.
 - The action button can unload, work the cover, pipe, tip side, straw, work mode, auto drop or bale size of the vehicle, the front, rear or selected machine.
+- The action button and the Stream Deck can fold, lower or switch on the front and rear machine with one press, and select the next machine.
 
 ### Changed
 
