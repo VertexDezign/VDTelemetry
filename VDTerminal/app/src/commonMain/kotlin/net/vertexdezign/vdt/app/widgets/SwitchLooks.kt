@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.SatelliteAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -45,6 +46,7 @@ private fun SwitchName.label(strings: Strings): String = when (this) {
   SwitchName.SPEED_SYNC -> strings.widgets.speedSync
   SwitchName.CRUISE -> strings.widgets.cruise
   SwitchName.AUTO_DRIVE -> strings.apps.autoDrive
+  SwitchName.STEERING_ASSIST -> strings.vehicle.steeringAssist
   SwitchName.GUIDE_LINES -> strings.vehicle.guideLines
   SwitchName.TIRE_PRESSURE -> strings.tirePressure.title
   SwitchName.BEACON -> strings.widgets.beacon
@@ -113,6 +115,7 @@ internal val SwitchIcon.vector: ImageVector
     SwitchIcon.SPEED_SYNC -> ClusterIcons.SpeedSync
     SwitchIcon.CRUISE -> Icons.Filled.Speed
     SwitchIcon.AUTO_DRIVE -> Icons.Filled.Route
+    SwitchIcon.STEERING_ASSIST -> Icons.Filled.SatelliteAlt
     SwitchIcon.GUIDE_LINES -> Icons.Filled.Timeline
     SwitchIcon.TIRE_PRESSURE -> Icons.Filled.TireRepair
     SwitchIcon.BEACON -> ClusterIcons.Beacon

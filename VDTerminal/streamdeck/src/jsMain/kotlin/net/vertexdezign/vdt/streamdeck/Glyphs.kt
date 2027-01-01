@@ -11,6 +11,7 @@ val SwitchIcon.glyph: Glyph
     SwitchIcon.SPEED_SYNC -> Glyph.SpeedSync
     SwitchIcon.CRUISE -> MaterialGlyphs.Cruise
     SwitchIcon.AUTO_DRIVE -> MaterialGlyphs.AutoDrive
+    SwitchIcon.STEERING_ASSIST -> MaterialGlyphs.SteeringAssist
     SwitchIcon.GUIDE_LINES -> MaterialGlyphs.GuideLines
     SwitchIcon.TIRE_PRESSURE -> MaterialGlyphs.TirePressure
     SwitchIcon.BEACON -> Glyph.Beacon
@@ -70,6 +71,20 @@ object MaterialGlyphs {
       "M19 15.18V7c0-2.21-1.79-4-4-4s-4 1.79-4 4v10c0 1.1-.9 2-2 2s-2-.9-2-2V8.82C8.16 8.4 9 7.3 9 6" +
         "c0-1.66-1.34-3-3-3S3 4.34 3 6c0 1.3.84 2.4 2 2.82V17c0 2.21 1.79 4 4 4s4-1.79 4-4V7c0-1.1.9-2 2-2" +
         "s2 .9 2 2v8.18A2.996 2.996 0 0 0 18 21c1.66 0 3-1.34 3-3 0-1.3-.84-2.4-2-2.82z",
+    )
+
+  /** `satellite_alt` */
+  val SteeringAssist =
+    Glyph(
+      "m15.44.59-3.18 3.18c-.78.78-.78 2.05 0 2.83l1.24 1.24-.71.71-1.24-1.25c-.78-.78-2.05-.78-2.83 0" +
+        "L7.3 8.72c-.78.78-.78 2.05 0 2.83l1.24 1.24-.71.71L6.6 12.25c-.78-.78-2.05-.78-2.83 0" +
+        "L.59 15.43c-.78.78-.78 2.05 0 2.83l3.54 3.54c.78.78 2.05.78 2.83 0l3.18-3.18c.78-.78.78-2.05 0-2.83" +
+        "L8.9 14.55l.71-.71 1.24 1.24c.78.78 2.05.78 2.83 0l1.41-1.41c.78-.78.78-2.05 0-2.83L13.84 9.6" +
+        "l.71-.71 1.24 1.24c.78.78 2.05.78 2.83 0l3.18-3.18c.78-.78.78-2.05 0-2.83L18.26.58" +
+        "c-.78-.78-2.04-.78-2.82.01zM6.6 19.32l-1.06 1.06L2 16.85l1.06-1.06 3.54 3.53zm2.12-2.12-1.06 1.06" +
+        "-3.54-3.54 1.06-1.06 3.54 3.54zm9.54-9.54L17.2 8.72l-3.54-3.54 1.06-1.06 3.54 3.54zm2.12-2.12" +
+        "L19.32 6.6l-3.54-3.54L16.85 2l3.53 3.54zM14 21v2c4.97 0 9-4.03 9-9h-2c0 3.87-3.13 7-7 7z" +
+        "m0-4v2c2.76 0 5-2.24 5-5h-2c0 1.66-1.34 3-3 3z",
     )
 
   /** `timeline` */

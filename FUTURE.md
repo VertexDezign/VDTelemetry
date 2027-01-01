@@ -721,6 +721,8 @@ start, and the order of the addresses behind the QR code. The rest is unit-teste
 Built and used in the game on a Stream Deck Neo under OpenDeck 2.14 on Linux (2027-01-01): every switch, the machine
 functions, the display views and the address setting.
 
+- **The steering assist switch** (`setGpsSteering`) is checked in singleplayer only. On a client the engine's setter sends
+  its own event, as for the game's key; to see: that it engages there, and that the key follows.
 - **Elgato's own software and Windows are untested.** The manifest and the infobar's layout pass Elgato's published
   schemas, and the infobar is drawn as its docs describe (`setFeedback`, from Stream Deck 7.6), but nobody has run it
   there. To see first: whether it installs, whether the keys draw, and whether the SVG fills the Neo's infobar.

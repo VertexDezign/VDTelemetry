@@ -6,12 +6,15 @@ import net.vertexdezign.vdt.CruiseAction
 import net.vertexdezign.vdt.LightTarget
 import net.vertexdezign.vdt.TirePressureScope
 import net.vertexdezign.vdt.TurnLightState
+import net.vertexdezign.vdt.model.Ai
 import net.vertexdezign.vdt.model.AutoDrive
 import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.AutoDriveDestination
 import net.vertexdezign.vdt.model.AutoDriveTarget
 import net.vertexdezign.vdt.model.CruiseControl
 import net.vertexdezign.vdt.model.FoldableState
+import net.vertexdezign.vdt.model.Gps
+import net.vertexdezign.vdt.model.GpsCourseState
 import net.vertexdezign.vdt.model.Implement
 import net.vertexdezign.vdt.model.Indicator
 import net.vertexdezign.vdt.model.Lights
@@ -124,6 +127,29 @@ class SwitchesTest {
     // Stopping is never refused.
     val running = Vehicle(autoDrive = AutoDrive(active = true))
     assertEquals(ClientMessage.SetAutoDriveActive(false), action("autoDrive").stateOf(running, null)!!.command)
+  }
+
+  @Test
+  fun theSteeringAssistEngagesOnlyWithALineToFollow() {
+    fun state(gps: Gps?, ai: Ai? = null) = action("steeringAssist").stateOf(Vehicle(gps = gps, ai = ai))
+    val onLine = GpsCourseState(segmentIndex = 3)
+
+    val ready = state(Gps(enabled = true, course = onLine))!!
+    assertEquals(ClientMessage.SetGpsSteering(true), ready.command)
+    assertEquals(StateWord.OFF, ready.word)
+
+    // Worker mode, off the field, and between the lines.
+    for (gps in listOf(Gps(), Gps(enabled = true), Gps(enabled = true, course = GpsCourseState()))) {
+      assertNull(state(gps)!!.command)
+      assertEquals(StateWord.NOT_READY, state(gps)!!.word)
+    }
+    assertNull(state(Gps(enabled = true, course = onLine), Ai(active = true))!!.command)
+    assertNull(state(null))
+
+    // Letting go is never refused, whatever became of the line.
+    val steering = state(Gps(enabled = true, active = true))!!
+    assertTrue(steering.on)
+    assertEquals(ClientMessage.SetGpsSteering(false), steering.command)
   }
 
   @Test

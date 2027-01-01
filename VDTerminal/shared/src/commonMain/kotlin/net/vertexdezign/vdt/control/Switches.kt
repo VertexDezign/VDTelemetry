@@ -18,6 +18,7 @@ enum class SwitchName {
   SPEED_SYNC,
   CRUISE,
   AUTO_DRIVE,
+  STEERING_ASSIST,
   GUIDE_LINES,
   TIRE_PRESSURE,
   BEACON,
@@ -48,6 +49,7 @@ enum class SwitchIcon {
   SPEED_SYNC,
   CRUISE,
   AUTO_DRIVE,
+  STEERING_ASSIST,
   GUIDE_LINES,
   TIRE_PRESSURE,
   BEACON,
@@ -186,6 +188,17 @@ private fun turnLight(
   }
 }
 
+/**
+ * What a press on the steering assist sends, or null where the game would refuse it: it needs a line to follow, and it
+ * picks one only in its own mode, on a field. Letting go is always possible.
+ */
+val Vehicle.steeringAssistCommand: ClientMessage?
+  get() {
+    val gps = gps ?: return null
+    val canEngage = (gps.course?.segmentIndex ?: -1) > 0 && ai?.active != true
+    return ClientMessage.SetGpsSteering(!gps.active).takeIf { gps.active || canEngage }
+  }
+
 /** Every switch there is, in the order a picker lists them. */
 object Switches {
   val all: List<VehicleSwitch> =
@@ -228,6 +241,22 @@ object Switches {
             ad.active,
             SwitchIcon.AUTO_DRIVE,
             ClientMessage.SetAutoDriveActive(!ad.active).takeIf { ad.active || canStart },
+          )
+        }
+      },
+      VehicleSwitch("steeringAssist", SwitchName.STEERING_ASSIST, SwitchIcon.STEERING_ASSIST) { v, _ ->
+        v.gps?.let { gps ->
+          val command = v.steeringAssistCommand
+          SwitchState(
+            on = gps.active,
+            // "Off" would leave open why a press does nothing: there is no line yet, or another mode is selected.
+            word = when {
+              gps.active -> StateWord.ON
+              command == null -> StateWord.NOT_READY
+              else -> StateWord.OFF
+            },
+            icon = SwitchIcon.STEERING_ASSIST,
+            command = command,
           )
         }
       },

@@ -77,6 +77,7 @@ private val SwitchName.title: String
     SwitchName.SPEED_SYNC -> "Speed sync"
     SwitchName.CRUISE -> "Cruise control"
     SwitchName.AUTO_DRIVE -> "AutoDrive"
+    SwitchName.STEERING_ASSIST -> "Steering assist"
     SwitchName.GUIDE_LINES -> "Guide lines"
     SwitchName.TIRE_PRESSURE -> "Tyre pressure"
     SwitchName.BEACON -> "Beacon"

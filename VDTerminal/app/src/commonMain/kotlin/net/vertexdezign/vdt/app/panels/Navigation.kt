@@ -35,6 +35,7 @@ import net.vertexdezign.vdt.app.components.StatusIconButton
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.i18n.Strings
 import net.vertexdezign.vdt.app.theme.VdtColors
+import net.vertexdezign.vdt.control.steeringAssistCommand
 import net.vertexdezign.vdt.model.CourseProgress
 import net.vertexdezign.vdt.model.GpsCourseState
 import net.vertexdezign.vdt.model.Vehicle
@@ -103,7 +104,7 @@ internal fun deviationLabel(strings: Strings, deviationM: Float): String {
 }
 
 /**
- * Steering and guidance: heading, GPS/steering-assist state, AI helper state, the guide-lines toggle,
+ * Steering and guidance: heading, GPS/steering-assist state, AI helper state, the assist and guide-lines toggles,
  * and — on a steering course — the lightbar and how far through the field the driver is.
  *
  * This is where the old bottom bar's navigation cluster moved to when the bar became a shell surface
@@ -172,16 +173,27 @@ fun Navigation(
       }
 
       // Only offered where it has an effect: no gps subtree means the vehicle has no steering spec,
-      // so it draws no guide lines to hide. The tap sends the ABSOLUTE target, like every other
+      // so there is nothing to engage and no guide lines to hide. The tap sends the ABSOLUTE target, like every other
       // command (see ClientMessage) — never a toggle.
       if (gps != null) {
-        StatusIconButton(
-          Icons.Filled.Timeline,
-          Modifier.fillMaxWidth(),
-          active = true,
-          color = if (gps.linesVisible) StatusColor.Green else StatusColor.White,
-          onClick = { onCommand(ClientMessage.SetGpsLinesVisible(on = !gps.linesVisible)) },
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          // Greyed and inert while the game has no line to follow; the lamp above names it.
+          val steer = vehicle.steeringAssistCommand
+          StatusIconButton(
+            Icons.Filled.SatelliteAlt,
+            Modifier.weight(1f),
+            active = steer != null,
+            color = if (gps.active) StatusColor.Green else StatusColor.White,
+            onClick = steer?.let { { onCommand(it) } },
+          )
+          StatusIconButton(
+            Icons.Filled.Timeline,
+            Modifier.weight(1f),
+            active = true,
+            color = if (gps.linesVisible) StatusColor.Green else StatusColor.White,
+            onClick = { onCommand(ClientMessage.SetGpsLinesVisible(on = !gps.linesVisible)) },
+          )
+        }
       }
     }
   }
@@ -383,6 +395,7 @@ fun BoxScope.GuidanceStrip(
           active = gps?.active == true,
           showLabel = false,
           size = 16.dp,
+          onClick = vehicle.steeringAssistCommand?.let { { onCommand(it) } },
         )
         GuidanceLamp(
           Icons.Filled.Memory,

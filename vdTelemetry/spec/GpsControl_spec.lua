@@ -1,4 +1,4 @@
--- Unit tests for src/command/GpsControl.lua (steering-assist line visibility).
+-- Unit tests for src/command/GpsControl.lua (following the line, and line visibility).
 --
 -- Run with `busted` from the vdTelemetry/ directory. setLinesVisible reads the engine globals
 -- `g_gameSettings` and `GameSettings` (the setting is global client state, not vehicle state), which
@@ -77,5 +77,59 @@ describe("setGpsLinesVisible command", function()
   it("declares requiresVehicle = false so it runs with no current vehicle", function()
     local handler = VDT.CommandRegistry.get("setGpsLinesVisible")
     assert.are.equal(false, handler.requiresVehicle)
+  end)
+end)
+
+describe("setGpsSteering command", function()
+  -- Records the calls and applies them, as the engine's setter does.
+  local function vehicleWith(spec, aiActive)
+    return {
+      spec_aiAutomaticSteering = spec,
+      calls = {},
+      getIsAIActive = function()
+        return aiActive == true
+      end,
+      setAIAutomaticSteeringEnabled = function(self, on)
+        self.calls[#self.calls + 1] = on
+        spec.steeringEnabled = on
+      end,
+    }
+  end
+
+  local function run(vehicle, on)
+    VDT.CommandRegistry.get("setGpsSteering").execute(vehicle, { on = on }, debugger)
+    return vehicle.calls
+  end
+
+  local function onLine()
+    return { currentSegment = { positions = {} } }
+  end
+
+  it("follows the line and lets go, once each", function()
+    local vehicle = vehicleWith({ steeringEnabled = false, steeringFieldCourse = onLine() })
+    run(vehicle, true)
+    run(vehicle, true)
+    run(vehicle, false)
+    assert.are.same({ true, false }, run(vehicle, false))
+  end)
+
+  it("refuses without a course, and on a course without a line", function()
+    assert.are.same({}, run(vehicleWith({ steeringEnabled = false }), true))
+    assert.are.same({}, run(vehicleWith({ steeringEnabled = false, steeringFieldCourse = {} }), true))
+  end)
+
+  it("refuses while an AI drives", function()
+    assert.are.same({}, run(vehicleWith({ steeringEnabled = false, steeringFieldCourse = onLine() }, true), true))
+  end)
+
+  it("lets go even when the line is gone", function()
+    assert.are.same({ false }, run(vehicleWith({ steeringEnabled = true }), false))
+  end)
+
+  it("ignores a vehicle without the steering assist, and needs a vehicle", function()
+    assert.has_no.errors(function()
+      VDT.CommandRegistry.get("setGpsSteering").execute({}, { on = true }, debugger)
+    end)
+    assert.are_not.equal(false, VDT.CommandRegistry.get("setGpsSteering").requiresVehicle)
   end)
 end)

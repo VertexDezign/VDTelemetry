@@ -752,6 +752,15 @@ sealed interface ClientMessage {
   @SerialName("setGpsLinesVisible")
   data class SetGpsLinesVisible(val on: Boolean) : ClientMessage
 
+  /**
+   * Let the steering assist follow the line it is on (`on = true`), or hand the wheel back. The mod refuses to engage
+   * it where the game's own key does nothing: with no line picked, which includes every mode but steering assist, and
+   * while an AI drives. Letting go is never refused.
+   */
+  @Serializable
+  @SerialName("setGpsSteering")
+  data class SetGpsSteering(val on: Boolean) : ClientMessage
+
   // ---- FS25_TaskList write-back (farm page). All target the mod's own task state via its MP event
   // wrappers, so they run with no current vehicle (requiresVehicle = false mod-side). ----
 
