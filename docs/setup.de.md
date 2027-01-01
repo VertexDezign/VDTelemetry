@@ -212,6 +212,37 @@ Die Seite **Profile** in VDTerminal auf dem PC zeigt sie alle. Dort benennst du 
 löschst sie, wählst, welches verbundene Gerät welches verwendet, und gibst eines mit **Exportieren** als
 Datei weiter. Wer sie bekommt, fügt sie mit **Importieren** hinzu.
 
+## Tasten auf einem Stream Deck
+
+Auf einem Stream Deck zeigen die Tasten den echten Zustand der Maschine und schalten ihn um. Dafür gibt es ein Plugin für
+[OpenDeck](https://github.com/nekename/OpenDeck), ein freies Programm für Stream Decks. Gebaut und getestet ist es unter
+Linux mit einem Stream Deck Neo; unter Windows und in Elgatos eigener Software hat es noch niemand ausprobiert.
+
+1. Installiere [Node.js](https://nodejs.org) **22 oder neuer**. Damit führt OpenDeck das Plugin aus. (Stammt OpenDeck von
+   Flathub, muss Node.js im System selbst installiert sein, nicht als Flatpak.)
+2. Lade `VDTerminal-….streamDeckPlugin` von den
+   [Releases](https://github.com/VertexDezign/VDTelemetry/releases) herunter.
+3. Öffne in OpenDeck **Plugins → Aus Datei installieren** und wähle die Datei. Die Tasten stehen danach rechts in der
+   Liste unter *VDTerminal*. Ihre Namen dort sind englisch; auf dem Deck folgen sie der Sprache des Spiels.
+4. Zieh die gewünschten Tasten auf das Deck. VDTerminal muss laufen, und du musst in einem Fahrzeug sitzen.
+
+Das gibt es:
+
+- **Schalter:** Motor, Licht, Tempomat und alles andere, was der Aktionsknopf im Dashboard anbietet.
+- **Maschinenfunktionen:** Klappen, Absenken, Entladen, Abdeckung, Rohr und mehr. Eine Taste wirkt auf die im Spiel
+  ausgewählte Maschine; in ihren Einstellungen legst du sie auf das Fahrzeug, vorne oder hinten fest. Lege beim
+  Mähdrescher Rohr und Stroh auf das Fahrzeug fest, sonst sind sie dunkel, solange das Schneidwerk ausgewählt ist.
+- **Display:** Geschwindigkeit, Kraftstoff oder ein Füllstand, auf einer Taste oder der Infoleiste des Neo. **Next view**
+  schaltet sie durch.
+
+Eine Taste zeigt `--`, wenn die Maschine diese Funktion nicht hat, und **Offline**, wenn VDTerminal nicht antwortet. Ein
+Warnzeichen nach einem Druck heisst, dass das Spiel ihn nicht ausgeführt hat. Läuft VDTerminal auf einem anderen PC,
+klicke in OpenDeck eine seiner Tasten an und trage die `http://`-Adresse von der Seite **Verbinden** ein; die mit
+`https://` funktioniert hier nicht.
+
+**Alle Tasten tot?** Meist fehlt Node.js oder ist zu alt. **Protokollordner öffnen** in den Einstellungen von OpenDeck
+zeigt den Ordner; die Datei des Plugins ist `plugins/net.vertexdezign.vdterminal.sdPlugin.log`.
+
 ## Einstellungen, die sich lohnen
 
 Im Spiel unter *Einstellungen → Allgemeine Einstellungen → VDTelemetry*:

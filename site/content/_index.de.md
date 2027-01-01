@@ -38,7 +38,7 @@ setup:
       text: Lade VDTerminal für Windows oder Linux herunter und starte es auf dem PC, auf dem das Spiel läuft. Keine Installation - Java ist dabei. Sein Fenster hat die Einstellungen; geschlossen läuft es im Tray weiter.
     - heading: Dashboard öffnen
       text: "Öffne die Adresse aus seinem Fenster in einem Browser auf diesem PC, oder scanne den QR-Code mit einem Tablet oder Handy im selben Netzwerk."
-  outro: Die [Anleitung](setup.de.md) geht jeden Schritt durch, mit dem, was du prüfen kannst, wenn etwas nicht erscheint.
+  outro: Die [Anleitung](setup.de.md) geht jeden Schritt durch, mit dem, was du prüfen kannst, wenn etwas nicht erscheint. Du hast ein Stream Deck? Auch dafür gibt es [Tasten, die den echten Zustand zeigen](setup.de.md#tasten-auf-einem-stream-deck).
 
 mods:
   heading: Läuft mit deinen Mods

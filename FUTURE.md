@@ -35,6 +35,7 @@ Retired plans, if the full reasoning is wanted (`git show <sha>:<file>`):
 | `baler-plan.md`        | `b925d2a` (2026-09-29)                             | the baler and bale-wrapper ISOBUS screen        |
 | `bga-control-plan.md`  | `bf8a8b7` (2026-11-07)                             | PnH BGA Control — the biogas plant page         |
 | `desktop-plan.md`      | the parent of its removal (2026-12-19)¹            | issue #225 — the desktop app around the server  |
+| `streamdeck-plan.md`   | `0dbbe52` (2027-01-01)                             | the Stream Deck plugin                          |
 
 ¹ The stacked pull requests of #225 were rebased while in review, so no hash is given:
 `git log --diff-filter=D -- desktop-plan.md` finds the commit that removed it.
@@ -714,6 +715,20 @@ start, and the order of the addresses behind the QR code. The rest is unit-teste
   only. `nucleus.notification-linux` / `-windows` / `-macos` exist; whether a notice is worth three native modules was
   left open.
 - **A macOS app.** The portable `distZip` runs there headless; a packaged app with a tray was kept out of #225.
+
+## Stream Deck plugin, what it left
+
+Built and used in the game on a Stream Deck Neo under OpenDeck 2.14 on Linux (2027-01-01): every switch, the machine
+functions, the display views and the address setting.
+
+- **Elgato's own software and Windows are untested.** Elgato's may reject a manifest that names the `Infobar` controller,
+  which is OpenDeck's. OpenDeck merges a `manifest.linux.json` over the manifest, the place to keep it apart.
+- **The release job** has not run yet: try it with a `workflow_dispatch` before the next tag.
+- **OpenDeck's plugin store**, a pull request to its registry, once a release carries the plugin.
+- **Two things the server does not know about:** the plugin counts as a connected dashboard, and it is sent every channel
+  though it reads only telemetry and AutoDrive. Harmless on one PC.
+- **Ready-made profiles**, as StarDeck ships them: whether OpenDeck can import one from a plugin is not checked.
+- **A photo for the project page.** The plugin is one sentence there; a feature row needs a picture.
 
 ## Languages (#132), what it left
 

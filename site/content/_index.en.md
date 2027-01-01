@@ -38,7 +38,7 @@ setup:
       text: Download VDTerminal for Windows or Linux and start it on the PC the game runs on. Nothing to install - Java is included. Its window has the settings; closed, it keeps running in the tray.
     - heading: Open the dashboard
       text: "Open the address its window shows in any browser on this PC, or scan its QR code with a tablet or phone in the same network."
-  outro: The [setup guide](setup.en.md) walks through every step, with what to check when something does not show up.
+  outro: The [setup guide](setup.en.md) walks through every step, with what to check when something does not show up. Got a Stream Deck? There are [live keys for it](setup.en.md#keys-on-a-stream-deck), too.
 
 mods:
   heading: Works with your mods

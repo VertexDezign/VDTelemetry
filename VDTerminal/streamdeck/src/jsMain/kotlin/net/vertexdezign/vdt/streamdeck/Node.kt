@@ -19,6 +19,9 @@ external interface MessageEvent {
 external interface Process {
   val argv: Array<String>
 
+  /** As in `v24.1.0`. */
+  val version: String
+
   fun exit(code: Int)
 }
 

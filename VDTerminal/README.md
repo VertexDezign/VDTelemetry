@@ -20,8 +20,8 @@ project (it replaced an earlier React/Vite + Go stack, which is no longer in thi
   (`VdtColors`, light and dark), so both obey the same design rules.
 - **`streamdeck`** (Kotlin/JS, Node 22+) — a Stream Deck plugin for OpenDeck and Elgato's software, talking to
   the server's WebSocket. `./gradlew :streamdeck:packagePlugin` writes
-  `streamdeck/build/distributions/vd-terminal.streamDeckPlugin`, installed from OpenDeck's Plugins tab. It looks for
-  the server on this PC, port 3001; any key's settings page in the deck software takes another address. In no release yet.
+  `streamdeck/build/distributions/VDTerminal-<version>.streamDeckPlugin`, installed from OpenDeck's Plugins tab. It looks for
+  the server on this PC, port 3001; any key's settings page in the deck software takes another address.
 
 ## What it shows
 

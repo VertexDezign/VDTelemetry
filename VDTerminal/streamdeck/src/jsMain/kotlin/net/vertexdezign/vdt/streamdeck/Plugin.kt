@@ -6,7 +6,6 @@ import net.vertexdezign.vdt.control.SwitchState
 import net.vertexdezign.vdt.control.VehicleSwitch
 import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.VdtData
-import kotlin.time.TimeSource
 
 /** One placed key or infobar. [drawn] is the last image sent, so an unchanged one is not sent again. */
 private class Tile(val action: DeckAction, val controller: String, settings: DeckEvent.Settings) {
@@ -31,8 +30,6 @@ private class Tile(val action: DeckAction, val controller: String, settings: Dec
 
 /** A press the game has not answered yet, and what the switch showed at the time. */
 private class Press(val shown: SwitchState) {
-  val since = TimeSource.Monotonic.markNow()
-
   /** Compared with what a press would send, too: a pipe sent on while it still travels keeps its word. */
   fun isAnsweredBy(now: SwitchState?) = now != shown
 }
@@ -54,7 +51,6 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
     for ((context, tile) in tiles) {
       val press = tile.press
       if (press != null && press.isAnsweredBy(stateOf(tile))) {
-        log("${tile.switch?.id} changed after ${press.since.elapsedNow().inWholeMilliseconds} ms")
         tile.press = null
       }
       draw(context, tile)

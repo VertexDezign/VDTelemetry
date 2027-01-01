@@ -56,6 +56,10 @@ object DisplayAction :
 object NextViewAction :
   DeckAction("nextview", "Next view", "Show the next view on the displays", MaterialGlyphs.DoubleArrow)
 
+/**
+ * Everything that can be placed, each with one meaning for good. A page of keys per vehicle is not possible: OpenDeck
+ * lets only its own plugin switch profiles.
+ */
 object DeckActions {
   val all: List<DeckAction> =
     Switches.all.filter { it.slot == null }.map(::SwitchAction) +

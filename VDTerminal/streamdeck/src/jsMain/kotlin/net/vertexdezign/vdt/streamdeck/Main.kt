@@ -7,8 +7,15 @@ fun main() {
   val args = process.argv.toList()
   fun arg(name: String): String? = args.getOrNull(args.indexOf(name).takeIf { it >= 0 }?.plus(1) ?: -1)
 
-  arg("--write-files")?.let {
-    PluginFiles.write(it)
+  val packing = args.indexOf("--write-files")
+  if (packing >= 0) {
+    PluginFiles.write(folder = args[packing + 1], version = args[packing + 2])
+    return
+  }
+  // Without it there is no connection to draw a message on a key with; the log is the only place to say it.
+  if (jsTypeOf(js("globalThis.WebSocket")) == "undefined") {
+    log("This plugin needs Node.js 22 or newer. Installed is ${process.version}.")
+    process.exit(1)
     return
   }
   val port = arg("-port")

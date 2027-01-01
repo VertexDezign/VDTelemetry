@@ -10,24 +10,25 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * The manifest and the icons, written from [DeckActions] while the plugin is packed (`--write-files <folder>`), so what
+ * The manifest and the icons, written from [DeckActions] while the plugin is packed (`--write-files <folder> <version>`), so what
  * the deck software lists is always what the plugin can do.
  */
 object PluginFiles {
   private const val PLUGIN_ICON = "icons/plugin"
 
-  fun write(folder: String) {
+  /** [version] is four numbers, which is what Elgato's software wants; OpenDeck only shows it. */
+  fun write(folder: String, version: String) {
     Fs.mkdirSync("$folder/icons", MkdirOptions(recursive = true))
-    Fs.writeFileSync("$folder/manifest.json", manifest())
+    Fs.writeFileSync("$folder/manifest.json", manifest(version))
     Fs.writeFileSync("$folder/$PLUGIN_ICON.svg", KeyArt.icon(DisplayAction.icon))
     for (action in DeckActions.all) Fs.writeFileSync("$folder/${iconOf(action)}.svg", KeyArt.icon(action.icon))
   }
 
-  fun manifest(): String = buildJsonObject {
+  private fun manifest(version: String): String = buildJsonObject {
     put("Name", "VDTerminal")
     put("Author", "VertexDezign")
     put("Description", "Farming Simulator 25 on your Stream Deck, through VDTerminal.")
-    put("Version", "0.5.0")
+    put("Version", version)
     put("SDKVersion", 2)
     putJsonObject("Software") { put("MinimumVersion", "6.6") }
     put("Icon", PLUGIN_ICON)

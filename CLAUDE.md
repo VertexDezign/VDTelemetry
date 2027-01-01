@@ -21,8 +21,8 @@ to, not in `FUTURE.md`.
 
 Feature plans live at the repo root as `<topic>-plan.md` while their feature is in progress, and are
 **deleted once the feature is built** — the reasoning moves into the code, which is where it gets
-read, and whatever the plan left undone moves to `FUTURE.md`. `isobus-plan.md` (issue #58) and
-`streamdeck-plan.md` are live.
+read, and whatever the plan left undone moves to `FUTURE.md`. `isobus-plan.md` (issue #58) is
+live.
 
 ## Changelog
 
@@ -75,7 +75,7 @@ Gradle (Kotlin DSL, version catalog in `gradle/libs.versions.toml`, wrapper). Si
 - **`app`** (Compose Multiplatform, `wasmJs`) — the dashboard UI: `apps/` (the launchable features, registered in `AppRegistry`), `pages/` + `widgets/` (the arrangeable tiles), `panels/`, `components/`, `alerts/`, and `TelemetryRepository.kt` consuming the WebSocket.
 - **`desktop`** (Compose for Desktop, JVM) — what players download (issue #225): the `server` running in-process (`VdtServer`, built from `ServerSettings`), a window with the connection details, QR code, status and diagnostics, settings and log, and a tray icon that keeps it running with the window closed. One instance per user (`SingleInstance`); headless, it runs as the plain server.
 - **`ui-core`** (`jvm` + `wasmJs`) — what `app` and `desktop` share: the palette, `VdtColors`/`VdtPalette`, still in package `net.vertexdezign.vdt.app.theme`.
-- **`streamdeck`** (Kotlin/JS on Node 22+) — the Stream Deck plugin for OpenDeck and Elgato's software: a WebSocket client of the server like `app`, drawing its keys as SVG. `:streamdeck:packagePlugin` packs it. In no release yet; see `streamdeck-plan.md`.
+- **`streamdeck`** (Kotlin/JS on Node 22+) — the Stream Deck plugin for OpenDeck and Elgato's software: a WebSocket client of the server like `app`, drawing its keys as SVG. `:streamdeck:packagePlugin` packs it, and the release ships it.
 
 Data flow: `vdTelemetry.json` → server file-watch → `VdtParser.parseJson` (shared) → `ServerMessage.Telemetry` JSON over WebSocket → app `TelemetryRepository` → Compose panels. Every other channel takes the same path with its own `parseX` and its own `ServerMessage` variant. Commands go the other way: app → WebSocket → server `CommandWriter` → `commands/commands.xml` → the mod's poll.
 
@@ -96,7 +96,7 @@ Run from `VDTerminal/`.
 ```
 
 `packageRelease` is what `.github/workflows/release.yml` runs on a Windows and a Linux runner when a `v*` tag is
-pushed; it also builds the mod zip and publishes both as a GitHub prerelease. jpackage cannot cross-compile, which is
+pushed; it also builds the mod zip and the Stream Deck plugin and publishes them all as a GitHub prerelease. jpackage cannot cross-compile, which is
 why the workflow is a matrix. User-facing setup instructions live in `docs/setup.en.md` and `docs/setup.de.md` — they
 ship inside the release archive and are rendered on the project page as `/setup/` and `/de/setup/`, so keep the two
 languages in step, and keep them plain Markdown without front matter.
