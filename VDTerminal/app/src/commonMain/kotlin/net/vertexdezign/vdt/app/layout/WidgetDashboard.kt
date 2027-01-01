@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,17 +14,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,11 +38,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
+import net.vertexdezign.vdt.app.LocalNavigator
+import net.vertexdezign.vdt.app.Screen
 import net.vertexdezign.vdt.app.components.ConfirmDialog
 import net.vertexdezign.vdt.app.components.ToolButton
 import net.vertexdezign.vdt.app.i18n.LocalStrings
@@ -45,7 +54,9 @@ import net.vertexdezign.vdt.app.pages.AutoShow
 import net.vertexdezign.vdt.app.pages.Page
 import net.vertexdezign.vdt.app.pages.PageIcon
 import net.vertexdezign.vdt.app.pages.PageStore
+import net.vertexdezign.vdt.app.pages.PageVehicle
 import net.vertexdezign.vdt.app.pages.displayTitle
+import net.vertexdezign.vdt.app.pages.toPageVehicle
 import net.vertexdezign.vdt.app.state.LocalVdtStore
 import net.vertexdezign.vdt.app.theme.VdtColors
 import net.vertexdezign.vdt.app.widgets.Widget
@@ -98,6 +109,8 @@ fun ColumnScope.WidgetDashboard(
   // an exposed toolbar would let a second destructive request stack up behind the modal.
   if (editing && pageToolbar && !confirmDelete) {
     PageEditToolbar(page, pageStore, onDeleteRequest = { confirmDelete = true })
+    val telemetry by store.telemetry.collectAsState()
+    telemetry?.vehicle?.model.toPageVehicle()?.let { VehicleToolbar(page, it, pageStore) }
   }
 
   BoxWithConstraints(modifier.fillMaxWidth().weight(1f)) {
@@ -260,11 +273,14 @@ private fun PageEditToolbar(page: Page, store: PageStore, onDeleteRequest: () ->
       }
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Label(LocalStrings.current.widgets.show)
-      for (mode in AutoShow.entries) {
-        Chip(mode.label(LocalStrings.current), selected = page.autoShow == mode) {
-          store.update(page.copy(autoShow = mode))
+    // A vehicle's own page opens by being its default, see [VehicleToolbar].
+    if (page.vehicle == null) {
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label(LocalStrings.current.widgets.show)
+        for (mode in AutoShow.entries) {
+          Chip(mode.label(LocalStrings.current), selected = page.autoShow == mode) {
+            store.update(page.copy(autoShow = mode))
+          }
         }
       }
     }
@@ -293,6 +309,58 @@ private fun PageEditToolbar(page: Page, store: PageStore, onDeleteRequest: () ->
       tint = VdtColors.Red,
       onClick = onDeleteRequest,
     )
+  }
+}
+
+/**
+ * What the page is to the [vehicle] being driven: whether it is there for this one only, whether it opens
+ * on getting in, and a copy for it. There is no choosing another vehicle here; one gets in to edit its pages.
+ */
+@Composable
+private fun VehicleToolbar(page: Page, vehicle: PageVehicle, store: PageStore) {
+  val strings = LocalStrings.current.widgets
+  val openScreen = LocalNavigator.current
+  FlowRow(
+    Modifier
+      .fillMaxWidth()
+      .background(VdtColors.Green.copy(alpha = 0.12f))
+      .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+  ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+      Label(strings.vehicleLabel)
+      Text(
+        vehicle.name,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        color = VdtColors.TextDark,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+      Chip(strings.allVehicles, selected = page.vehicle == null) { store.setVehicle(page.id, null) }
+      Chip(strings.onlyThisVehicle, selected = page.vehicle != null) { store.setVehicle(page.id, vehicle) }
+    }
+    val isDefault = vehicle.key in page.defaultFor
+    Row(
+      Modifier.toggleable(value = isDefault, role = Role.Checkbox) { store.setDefault(page.id, vehicle, it) },
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        if (isDefault) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+        contentDescription = null,
+        tint = if (isDefault) VdtColors.Green else VdtColors.DarkGray,
+        modifier = Modifier.size(20.dp),
+      )
+      Text(strings.defaultForVehicle, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = VdtColors.TextDark)
+    }
+    Chip(strings.copyForVehicle, selected = false) {
+      store.copyForVehicle(page.id, vehicle)?.let { openScreen(Screen.OpenPage(it.id)) }
+    }
   }
 }
 

@@ -115,6 +115,29 @@ function VDT.VehicleExporter.collectOdometer(vehicle)
   return { value = tonumber(ValueMapper.mapFloat(spec.odometerMilage, 1)), unit = "km" }
 end
 
+---Which model of machine this is, for the terminal to keep a page per vehicle by (issue #242).
+---
+---The model and not the individual machine, because nothing names the latter everywhere: uniqueId is
+---not in Vehicle:writeStream, so it is nil on a multiplayer client, and the network object id is a new
+---one every session. The config file is known to every player and stays the same across savegames.
+---
+---The name comes from the base class: AIJobVehicle overrides getFullName to append the helper's name.
+---@param vehicle table
+---@return MachineModel|nil
+function VDT.VehicleExporter.collectModel(vehicle)
+  local key = VDT.LoaderReferences.keyOf(vehicle)
+  if key == nil then
+    return nil
+  end
+  if Vehicle ~= nil and type(Vehicle.getFullName) == "function" then
+    local ok, name = pcall(Vehicle.getFullName, vehicle)
+    if ok and type(name) == "string" then
+      return { key = key, name = name }
+    end
+  end
+  return { key = key, name = vehicle:getFullName() }
+end
+
 ---@param vehicle Vehicle|nil
 ---@return VehicleModel|nil nil when there is no current vehicle
 function VDT.VehicleExporter.collect(vehicle)
@@ -125,6 +148,7 @@ function VDT.VehicleExporter.collect(vehicle)
   ---@type VehicleModel
   local model = {
     name = vehicle:getFullName(),
+    model = VDT.VehicleExporter.collectModel(vehicle),
     type = vehicle.typeName,
     speed = { value = tonumber(ValueMapper.mapFloat(vehicle:getLastSpeed())) },
   }

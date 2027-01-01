@@ -62,6 +62,11 @@ interface WidgetsStrings {
   val showManual: String
   val showInVehicle: String
   val showOnFoot: String
+  val vehicleLabel: String
+  val allVehicles: String
+  val onlyThisVehicle: String
+  val defaultForVehicle: String
+  val copyForVehicle: String
   val dragToSwap: String
   val configureWidget: String
   val removeWidget: String

@@ -871,6 +871,16 @@ Built 2026-12-29. What nobody has checked yet:
   file dialogs are untried on Windows and Linux, and so is changing a device's profile by clicking there (the
   request itself is covered by `VdtServerTest`).
 
+## Pages per vehicle (#242), what it left
+
+- **One machine instead of one model.** Two identical tractors share their pages. Asked for as the nicer version, left
+  because the only lasting id, `uniqueId`, is nil on a multiplayer client. It could be exported where there is one and
+  refine the model's key there; `PageVehicle` can take another field without breaking stored pages.
+- **Pages of a vehicle one no longer has** can only be edited or deleted by sitting in that model again. The issue wanted
+  editing in the vehicle only, for now.
+- **In the game.** `vehicle.model` was never seen in a real export; the key and the name without the helper's are from
+  the engine's sources. The next capture of any vehicle has them.
+
 ## The Safari 27.2 skiko workaround
 
 Safari 27.2 (iOS and macOS) left the app a white page: a JIT bug turns a float argument of a JS *tail call* into wasm

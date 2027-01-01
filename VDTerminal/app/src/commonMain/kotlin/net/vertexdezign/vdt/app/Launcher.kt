@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Agriculture
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -50,6 +51,11 @@ import net.vertexdezign.vdt.app.pages.displayTitle
 import net.vertexdezign.vdt.app.theme.VdtColors
 
 private const val TILES_PER_ROW = 3
+private val TILE_WIDTH = 96.dp
+private val TILE_GAP = 12.dp
+
+/** What the tiles make the card; a row that filled its width instead would stretch it across the screen. */
+private val GRID_WIDTH = TILE_WIDTH * TILES_PER_ROW + TILE_GAP * (TILES_PER_ROW - 1)
 
 /**
  * Full-screen launcher: a scrim (tap to dismiss) over a card with two sections — **Apps** (code-defined
@@ -64,7 +70,10 @@ fun Launcher(
   onOpen: (Screen) -> Unit,
   onCreatePage: () -> Unit,
   onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
-  onRestoreDefaults: () -> Unit,
+  /** Null when there are no starter pages to bring back. */
+  onRestoreDefaults: (() -> Unit)?,
+  /** Null when no other vehicle has pages, or there is no vehicle to copy them to. */
+  onCopyPages: (() -> Unit)?,
   onDismiss: () -> Unit,
   pinned: Set<Screen>,
   canPinMore: Boolean,
@@ -115,7 +124,12 @@ fun Launcher(
           },
         )
         // With every page gone there's no path back to the seeded dashboards — offer to restore them.
-        if (pages.isEmpty()) RestoreDefaultsRow(onRestoreDefaults)
+        if (onRestoreDefaults != null) {
+          ActionRow(Icons.Filled.Refresh, LocalStrings.current.launcher.restoreDefaultPages, onRestoreDefaults)
+        }
+        if (onCopyPages != null) {
+          ActionRow(Icons.Filled.ContentCopy, LocalStrings.current.launcher.copyVehiclePages, onCopyPages)
+        }
       }
     }
   }
@@ -123,12 +137,12 @@ fun Launcher(
 
 private data class Entry(val icon: ImageVector, val title: String, val target: Screen)
 
-/** Full-width action shown only when no pages remain: brings back the starter Vehicle/Farm pages. */
+/** An action under the page grid, as wide as it. */
 @Composable
-private fun RestoreDefaultsRow(onClick: () -> Unit) {
+private fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
   Row(
     Modifier
-      .fillMaxWidth()
+      .width(GRID_WIDTH)
       .clip(RoundedCornerShape(6.dp))
       .background(VdtColors.Surface.copy(alpha = 0.5f))
       .border(1.dp, VdtColors.PanelBorder, RoundedCornerShape(6.dp))
@@ -137,9 +151,9 @@ private fun RestoreDefaultsRow(onClick: () -> Unit) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Icon(Icons.Filled.Refresh, contentDescription = null, tint = VdtColors.DarkGray, modifier = Modifier.size(20.dp))
+    Icon(icon, contentDescription = null, tint = VdtColors.DarkGray, modifier = Modifier.size(20.dp))
     Text(
-      LocalStrings.current.launcher.restoreDefaultPages,
+      label,
       fontSize = 12.sp,
       fontWeight = FontWeight.Bold,
       color = VdtColors.DarkGray,
@@ -170,7 +184,7 @@ private fun Tiles(
   val slots = entries.size + if (trailing != null) 1 else 0
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     for (start in 0 until maxOf(slots, 1) step TILES_PER_ROW) {
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
         for (i in start until minOf(start + TILES_PER_ROW, slots)) {
           if (i < entries.size) {
             val entry = entries[i]
@@ -205,9 +219,19 @@ private fun Tile(
   /** False greys an *unpinned* tile's star: the bar is full, so there's no slot to pin into. */
   canPin: Boolean = true,
   onTogglePin: (() -> Unit)? = null,
+  /** A page that is only there in the vehicle being driven. */
+  vehicleOnly: Boolean = false,
 ) {
   Box(modifier) {
     TileBody(icon, title, active, onClick, highlighted)
+    if (vehicleOnly) {
+      Icon(
+        Icons.Filled.Agriculture,
+        LocalStrings.current.widgets.onlyThisVehicle,
+        tint = VdtColors.DarkGray,
+        modifier = Modifier.align(Alignment.TopStart).padding(6.dp).size(16.dp),
+      )
+    }
     // The launcher is the "everything else" drawer, which makes it the natural place to choose what
     // gets promoted out of it and into the bar.
     if (pinned != null && onTogglePin != null) {
@@ -248,7 +272,7 @@ private fun TileBody(icon: ImageVector, title: String, active: Boolean, onClick:
   val borderColor = if (highlighted || active) VdtColors.Green else VdtColors.PanelBorder
   Column(
     Modifier
-      .width(96.dp)
+      .width(TILE_WIDTH)
       .clip(RoundedCornerShape(6.dp))
       .background(
         if (active ||
@@ -312,7 +336,7 @@ private fun ReorderablePageGrid(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     for (start in 0 until slots step TILES_PER_ROW) {
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
         for (i in start until minOf(start + TILES_PER_ROW, slots)) {
           if (i >= pages.size) {
             trailing()
@@ -329,6 +353,7 @@ private fun ReorderablePageGrid(
             pinned = Screen.OpenPage(page.id) in pinned,
             canPin = canPinMore,
             onTogglePin = { onTogglePin(Screen.OpenPage(page.id)) },
+            vehicleOnly = page.vehicle != null,
             modifier =
             Modifier
               .zIndex(if (dragging) 1f else 0f)

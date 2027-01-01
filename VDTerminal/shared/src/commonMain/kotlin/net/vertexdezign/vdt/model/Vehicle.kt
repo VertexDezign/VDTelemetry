@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Vehicle(
   val name: String = "",
+  /** Which model of machine this is (mod version 42); null from an older mod. */
+  val model: MachineModel? = null,
   val type: String = "",
   val speed: Speed? = null,
   val brand: Brand? = null,
@@ -60,6 +62,18 @@ data class Vehicle(
   val ads: Ads? = null,
   val implement: List<Implement> = emptyList(),
   val combined: Combined? = null,
+)
+
+/**
+ * A model of machine: the same for every copy of it, in every savegame and for every player. It does not
+ * tell two identical tractors apart, since the game has no id for one machine that a multiplayer client knows.
+ */
+@Serializable
+data class MachineModel(
+  /** The machine's config file, without the mods folder: `data/vehicles/…` or `FS25_SomeMod/…`. */
+  val key: String = "",
+  /** [Vehicle.name] without the name of the helper driving it. */
+  val name: String = "",
 )
 
 /**

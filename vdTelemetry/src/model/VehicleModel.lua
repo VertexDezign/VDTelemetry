@@ -22,8 +22,13 @@
 
 -- The isTurnedOn..wearable fields are the shared aspects (see collect/aspects/), identical to the
 -- ones on ImplementModel.
+---@class MachineModel which model of machine it is, the same for every copy, save and player
+---@field key string the config file without the mods / DLC folder (see store/LoaderReferences.lua)
+---@field name string the full name, without the helper's that `name` carries while one drives
+
 ---@class VehicleModel
 ---@field name string
+---@field model MachineModel? omitted when the machine names no config file
 ---@field type string
 ---@field speed SpeedModel
 ---@field brand BrandModel?

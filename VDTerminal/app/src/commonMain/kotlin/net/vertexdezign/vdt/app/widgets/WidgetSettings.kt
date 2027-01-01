@@ -72,6 +72,14 @@ class WidgetSettings(private val settings: Settings, instanceId: String) {
       for ((name, value) in widgets) if (!settings.hasKey(ROOT + name)) settings.putString(ROOT + name, value)
     }
 
+    /** Gives the instance [to] the view state of [from]: a copied tile starts out looking like the original. */
+    fun copy(settings: Settings, from: String, to: String) {
+      val prefix = prefixFor(from)
+      for (key in settings.keys.filter { it.startsWith(prefix) }) {
+        settings.getStringOrNull(key)?.let { settings.putString(prefixFor(to) + key.removePrefix(prefix), it) }
+      }
+    }
+
     /**
      * Forgets everything scoped to [instanceId] — what a removed tile leaves behind.
      *

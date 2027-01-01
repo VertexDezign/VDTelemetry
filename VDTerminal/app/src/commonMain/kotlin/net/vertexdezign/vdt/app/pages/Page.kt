@@ -44,6 +44,10 @@ data class Page(
   val autoShow: AutoShow,
   val landscape: LayoutNode,
   val portrait: LayoutNode = landscape.flipped(),
+  /** The only vehicle this page is there for; null is a page for everyone. */
+  val vehicle: PageVehicle? = null,
+  /** The keys of the vehicles that open this page on getting in. Set by [PageStore.setDefault]. */
+  val defaultFor: List<String> = emptyList(),
 ) {
   fun layoutFor(aspect: GridAspect): LayoutNode = when (aspect) {
     GridAspect.Landscape -> landscape

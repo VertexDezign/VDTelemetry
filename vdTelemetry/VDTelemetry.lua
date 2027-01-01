@@ -415,7 +415,9 @@ VDTelemetry.TELEMETRY_CHANNEL = "telemetry"
 --     `field`, `width`, `engine`, `maxSpeed`, `area` and `clogging` are the window's harvest page, and
 --     `harvest.realisticHarvesting.systems` is its systems page: weather, power balance, slope and wear.
 --     `moistureMin` is new. Moisture, weeds, yield and throughput are absent below tier 3.
-VDTelemetry.VERSION = 41
+-- 42: `vehicle.model` -- which model of machine this is (issue #242): `key`, its config file without the
+--     mods folder, and `name`, the full name without the helper's. Additive.
+VDTelemetry.VERSION = 42
 VDTelemetry.SETTINGS_XML = "vdTelemetrySettings.xml"
 VDTelemetry.SETTINGS_XML_VERSION = 3
 -- Everything lives under modSettings/<modName>/: the settings XML at its root and the telemetry

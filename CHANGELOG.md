@@ -15,6 +15,8 @@ How this file is used (README.md, "Changelog"):
 
 ### Added
 
+- Pages per vehicle: in edit mode, give a page to the vehicle you sit in so it only shows there, and choose which page opens when you get in. Machines of the same model share their pages. (#242)
+- Copy a page for the vehicle you sit in, or take over all pages of another vehicle from the launcher. (#242)
 - Layout profiles: save a dashboard's pages on the PC under a name, use them on any device, and have changes saved by themselves. (#243)
 - VDTerminal has a Profiles page: rename, copy and delete profiles, export and import them to share with friends, and choose which connected device uses which. (#243)
 - Realistic Harvesting: harvest strategy, Auto-Trim and Anti-Slug can be switched from the tablet on a tier 4 machine. (#219)
