@@ -135,7 +135,14 @@ function VDT.VehicleExporter.collectModel(vehicle)
       return { key = key, name = name }
     end
   end
-  return { key = key, name = vehicle:getFullName() }
+  -- The bare store name then, never vehicle:getFullName(): a helper's name would end up in a page's title.
+  if g_storeManager ~= nil then
+    local ok, item = pcall(g_storeManager.getItemByXMLFilename, g_storeManager, vehicle.configFileName)
+    if ok and type(item) == "table" and type(item.name) == "string" then
+      return { key = key, name = item.name }
+    end
+  end
+  return { key = key, name = "" }
 end
 
 ---@param vehicle Vehicle|nil

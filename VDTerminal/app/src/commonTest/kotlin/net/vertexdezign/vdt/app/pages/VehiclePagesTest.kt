@@ -107,6 +107,29 @@ class VehiclePagesTest {
   }
 
   @Test
+  fun editingTheDefaultOpensNothingAndIsWhatAProfileIsHeldAgainst() {
+    val opener = AutoOpener()
+    assertEquals("vehicle", opener.next(pages, inClaas, 0)?.id)
+
+    store.setDefault("pillar", claas, true)
+    assertNull(opener.next(pages, inClaas, 0))
+    // A profile that opens the same page: whatever is on screen stays.
+    assertNull(opener.next(pages, inClaas, 1))
+
+    // One that opens another.
+    store.setDefault("farm", claas, true)
+    assertEquals("farm", opener.next(pages, inClaas, 2)?.id)
+  }
+
+  @Test
+  fun leavingADisplayCountsAsArriving() {
+    val opener = AutoOpener()
+    opener.next(pages, inClaas, 0)
+    assertNull(opener.next(pages, null, 0))
+    assertEquals("vehicle", opener.next(pages, inClaas, 0)?.id)
+  }
+
+  @Test
   fun aCopyIsApartFromTheOriginalButLooksTheSame() {
     val original = pages.first { it.id == "vehicle" }
     settings.putString("vdt.widget.veh-map.groundLayer", "soil")

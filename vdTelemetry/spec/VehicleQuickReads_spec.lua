@@ -84,8 +84,10 @@ end)
 
 describe("VehicleExporter.collectModel", function()
   local engineVehicle = rawget(_G, "Vehicle")
+  local storeManager = rawget(_G, "g_storeManager")
   after_each(function()
     rawset(_G, "Vehicle", engineVehicle)
+    rawset(_G, "g_storeManager", storeManager)
   end)
 
   local function tractor(configFileName)
@@ -109,13 +111,19 @@ describe("VehicleExporter.collectModel", function()
     )
   end)
 
-  it("takes the machine's own name where the base class can't tell it", function()
+  it("takes the store's name, and never the helper's, where the base class can't tell it", function()
     rawset(_G, "Vehicle", {
       getFullName = function()
         error("no configurations")
       end,
     })
-    assert.are.equal("John Deere T670 (Helper F)", VDT.VehicleExporter.collectModel(tractor("a.xml")).name)
+    rawset(_G, "g_storeManager", {
+      getItemByXMLFilename = function(_, file)
+        return file == "a.xml" and { name = "T670" } or nil
+      end,
+    })
+    assert.are.equal("T670", VDT.VehicleExporter.collectModel(tractor("a.xml")).name)
+    assert.are.equal("", VDT.VehicleExporter.collectModel(tractor("b.xml")).name)
   end)
 
   it("is absent on a machine without a config file", function()

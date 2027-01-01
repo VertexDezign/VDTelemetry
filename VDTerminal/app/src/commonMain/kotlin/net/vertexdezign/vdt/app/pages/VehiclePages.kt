@@ -55,6 +55,34 @@ fun List<Page>.autoSwitch(from: Situation?, to: Situation): Page? {
   return page.takeUnless { same }
 }
 
+/**
+ * Says when a page opens by itself: on getting in or out, on changing vehicles, and when another profile's
+ * pages open a different one than before. Editing the pages never does, a new default included.
+ */
+class AutoOpener {
+  private class Last(val situation: Situation, val generation: Int, val pageId: String?)
+
+  private var last: Last? = null
+
+  /**
+   * The page to open now, or null to stay. To be called on every change of any of the three, edits too, or
+   * it would hold a profile's pages against a default that is long gone. [generation] counts the profiles
+   * loaded; without a [situation] nothing opens, and the next one counts as arriving.
+   */
+  fun next(pages: List<Page>, situation: Situation?, generation: Int): Page? {
+    val before = last
+    val auto = situation?.let(pages::autoPage)
+    last = situation?.let { Last(it, generation, auto?.id) }
+    return when {
+      situation == null -> null
+      before == null -> auto
+      before.generation != generation -> auto?.takeIf { it.id != before.pageId }
+      before.situation != situation -> pages.autoSwitch(before.situation, situation)
+      else -> null
+    }
+  }
+}
+
 /** A vehicle with pages of its own, as a source to copy them from. */
 data class PageSource(val vehicle: PageVehicle, val pages: List<Page>)
 

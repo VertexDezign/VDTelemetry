@@ -34,11 +34,11 @@ import net.vertexdezign.vdt.app.apps.AppRegistry
 import net.vertexdezign.vdt.app.apps.availableApps
 import net.vertexdezign.vdt.app.i18n.LocalStrings
 import net.vertexdezign.vdt.app.net.ConnectionState
+import net.vertexdezign.vdt.app.pages.AutoOpener
 import net.vertexdezign.vdt.app.pages.Page
 import net.vertexdezign.vdt.app.pages.Situation
 import net.vertexdezign.vdt.app.pages.VehiclePagesPicker
 import net.vertexdezign.vdt.app.pages.autoPage
-import net.vertexdezign.vdt.app.pages.autoSwitch
 import net.vertexdezign.vdt.app.pages.pageSources
 import net.vertexdezign.vdt.app.pages.visibleIn
 import net.vertexdezign.vdt.app.panels.Footer
@@ -86,21 +86,11 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
     // Auto-switch on getting in, getting out and changing vehicles. Keyed on that and not on the page it
     // leads to, so a manual pick stays put until the next change, and so does the page whose own
     // auto-show setting is being edited. Only pages auto-show; apps are opened by hand.
-    val arrived = remember { mutableStateOf<Arrival?>(null) }
-    LaunchedEffect(situation, layoutGeneration) {
-      val last = arrived.value
-      val next =
-        when {
-          situation == null -> null
-
-          // Another profile's pages: what opened before was one of the old ones.
-          last != null && last.generation != layoutGeneration ->
-            pages.autoPage(situation)?.takeIf { it.id != last.autoPageId }
-
-          else -> pages.autoSwitch(last?.situation, situation)
-        }
-      next?.let { screen = Screen.OpenPage(it.id) }
-      arrived.value = situation?.let { Arrival(it, layoutGeneration, pages.autoPage(it)?.id) }
+    val autoOpener = remember { AutoOpener() }
+    LaunchedEffect(pages, situation, layoutGeneration) {
+      // The stores' own values: a profile changes both, which need not reach this composition together.
+      autoOpener.next(store.pages.pages.value, situation, store.profiles.generation.value)
+        ?.let { screen = Screen.OpenPage(it.id) }
     }
     // The open page can vanish: deleted in edit mode, or its vehicle left. What is shown falls back in the
     // same frame, since the pager must never get pages without the one it is on; [screen] follows.
@@ -114,7 +104,8 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
     var launcherOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     var profilesOpen by remember { mutableStateOf(false) }
-    var copyingPages by remember { mutableStateOf(false) }
+    // Forgotten with the vehicle the pages were to be copied to: the next one did not ask for them.
+    var copyingPages by remember(currentVehicle?.key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
 
@@ -241,7 +232,6 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
             )
           }
 
-          // Gone with the vehicle the pages were to be copied to.
           if (copyingPages && currentVehicle != null) {
             VehiclePagesPicker(
               vehicle = currentVehicle,
@@ -320,9 +310,6 @@ fun App(store: VdtStore, modifier: Modifier = Modifier) {
     }
   }
 }
-
-/** The last [Situation] a page was opened for, and which one that was. */
-private data class Arrival(val situation: Situation, val generation: Int, val autoPageId: String?)
 
 /** The page that should auto-show, else any page, else the first app (the user deleted every page). */
 private fun initialScreen(pages: List<Page>, situation: Situation?): Screen =
