@@ -279,16 +279,53 @@ class SwitchesTest {
   }
 
   @Test
-  fun askedForOutrightASwitchGoesThereOrStays() {
-    val off = action("light.beacon").stateOf(Vehicle(lights = Lights(beaconLight = false)))!!
-    assertEquals(off.commands, off.commandsTo(true))
-    assertNull(off.commandsTo(false))
+  fun eitherEndCanBeAskedForWhicheverItIsAt() {
+    for (on in listOf(true, false)) {
+      val state = action("light.beacon").stateOf(Vehicle(lights = Lights(beaconLight = on)))!!
+      assertTrue(state.isAt(on))
+      for (wanted in listOf(true, false)) {
+        assertEquals(
+          listOf<ClientMessage>(ClientMessage.SetLight(LightTarget.BEACON, wanted)),
+          state.commandsTo(wanted),
+        )
+      }
+    }
+  }
+
+  @Test
+  fun aPressAsksForTheOtherEnd() {
+    val vehicle =
+      Vehicle(
+        isTurnedOn = true,
+        foldable = FoldableState.EXTENDED,
+        lowered = false,
+        motor = Motor(state = MotorState.ON),
+        cruiseControl = CruiseControl(active = false),
+        gps = Gps(linesVisible = true),
+      )
+    for (id in listOf("power.vehicle", "fold.vehicle", "lower.vehicle", "engine", "cruise", "guideLines")) {
+      val state = action(id).stateOf(vehicle)!!
+      assertEquals(state.commands, state.commandsTo(!state.on), id)
+    }
+  }
+
+  @Test
+  fun anEndTheGameWouldRefuseHasNoCommand() {
+    val state = action("steeringAssist").stateOf(Vehicle(gps = Gps(enabled = true)))!!
+    assertEquals(emptyList(), state.commandsTo(true))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetGpsSteering(false)), state.commandsTo(false))
   }
 
   @Test
   fun aMixedPairCanBeSentEitherWay() {
     val mixed = action("lower.both").stateOf(frontAndRear(front = true, rear = false))!!
-    assertEquals(listOf<ClientMessage>(ClientMessage.SetLowered(ControlTarget.FRONT, false)), mixed.commandsTo(false))
-    assertEquals(listOf<ClientMessage>(ClientMessage.SetLowered(ControlTarget.BACK, true)), mixed.commandsTo(true))
+    for (wanted in listOf(true, false)) {
+      assertFalse(mixed.isAt(wanted))
+      // To both, as a machine that shows the wanted state may still be under way to the other.
+      assertEquals(
+        listOf(ControlTarget.FRONT, ControlTarget.BACK).map { ClientMessage.SetLowered(it, wanted) },
+        mixed.commandsTo(wanted),
+      )
+    }
   }
 }

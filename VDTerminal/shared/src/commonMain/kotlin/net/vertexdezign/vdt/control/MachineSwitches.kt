@@ -65,35 +65,35 @@ internal fun machineSwitches(slot: MachineSlot): List<VehicleSwitch> =
  */
 private fun together(front: SwitchState?, rear: SwitchState?): SwitchState? {
   if (front == null || rear == null) return front ?: rear
-  if (front.on == rear.on) return front.copy(second = rear.command)
-  val (on, off) = if (front.on) front to rear else rear to front
-  return off.copy(word = StateWord.MIXED, ends = SwitchEnds(off = on.commands, on = off.commands))
+  val ends = SwitchEnds(
+    off = front.commandsTo(false) + rear.commandsTo(false),
+    on = front.commandsTo(true) + rear.commandsTo(true),
+  )
+  if (front.on == rear.on) return front.copy(second = rear.command, ends = ends)
+  return (if (front.on) rear else front).copy(word = StateWord.MIXED, ends = ends)
 }
 
 private fun fold(machine: MachineAspects, target: ControlTarget): SwitchState? {
   val extended = (machine.foldable ?: return null) == FoldableState.EXTENDED
-  return SwitchState(
-    on = extended,
-    word = if (extended) StateWord.UNFOLDED else StateWord.FOLDED,
-    icon = if (extended) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
-    // `on` means *folded* on the wire, so an unfolded machine is sent `on = true`.
-    command = ClientMessage.SetFolded(target, on = extended),
-  )
+  return onOff(
+    extended,
+    if (extended) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
+    if (extended) StateWord.UNFOLDED else StateWord.FOLDED,
+  ) { ClientMessage.SetFolded(target, on = !it) } // `on` means *folded* on the wire.
 }
 
 private fun power(machine: MachineAspects, target: ControlTarget): SwitchState? {
   val on = machine.isTurnedOn ?: return null
-  return onOff(on, if (on) SwitchIcon.POWER else SwitchIcon.POWER_OFF, ClientMessage.SetActivated(target, !on))
+  return onOff(on, if (on) SwitchIcon.POWER else SwitchIcon.POWER_OFF) { ClientMessage.SetActivated(target, it) }
 }
 
 private fun lower(machine: MachineAspects, target: ControlTarget): SwitchState? {
   val down = machine.lowered ?: return null
-  return SwitchState(
-    on = down,
-    word = if (down) StateWord.LOWERED else StateWord.RAISED,
-    icon = if (down) SwitchIcon.LOWERED else SwitchIcon.RAISED,
-    command = ClientMessage.SetLowered(target, !down),
-  )
+  return onOff(
+    down,
+    if (down) SwitchIcon.LOWERED else SwitchIcon.RAISED,
+    if (down) StateWord.LOWERED else StateWord.RAISED,
+  ) { ClientMessage.SetLowered(target, it) }
 }
 
 /** One of several settings, the next of which a press chooses. */
@@ -109,12 +109,9 @@ private fun discharge(machine: MachineAspects, target: ControlTarget): SwitchSta
   val unloading = discharge.state != DischargeState.OFF
   // A sprayer unloads by working, never by command. Something already unloading can always be stopped.
   if (discharge.canToggle == false && !unloading) return null
-  return SwitchState(
-    on = unloading,
-    word = if (unloading) StateWord.UNLOADING else StateWord.UNLOAD,
-    icon = SwitchIcon.UNLOAD,
-    command = ClientMessage.SetDischarging(target, on = !unloading),
-  )
+  return onOff(unloading, SwitchIcon.UNLOAD, if (unloading) StateWord.UNLOADING else StateWord.UNLOAD) {
+    ClientMessage.SetDischarging(target, on = it)
+  }
 }
 
 /**
@@ -161,7 +158,8 @@ private fun cover(machine: MachineAspects, target: ControlTarget): SwitchState? 
     },
     icon = if (cover.isOpen) SwitchIcon.COVER_OPEN else SwitchIcon.COVER_CLOSED,
     command = ClientMessage.SetCoverState(target, cover.next),
-    ends = SwitchEnds(off = listOf(ClientMessage.SetCoverState(target, 0)), on = null).takeIf { cover.isOpen },
+    // Open is the cover that is open, or the first.
+    ends = SwitchEnds { open -> ClientMessage.SetCoverState(target, if (open) maxOf(cover.index, 1) else 0) },
   )
 }
 
@@ -179,7 +177,7 @@ private fun pipe(machine: MachineAspects, target: ControlTarget): SwitchState? {
     },
     icon = if (out) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
     command = ClientMessage.SetPipeState(target, pipe.next),
-    ends = SwitchEnds(off = listOf(ClientMessage.SetPipeState(target, 1)), on = null).takeIf { out },
+    ends = SwitchEnds { ClientMessage.SetPipeState(target, if (it) maxOf(pipe.position, 2) else 1) },
   )
 }
 
@@ -215,11 +213,9 @@ private fun autoDrop(machine: MachineAspects, target: ControlTarget): SwitchStat
   val part = if (wrapper != null) BalePart.WRAPPER else BalePart.BALER
   val setting = (if (wrapper != null) wrapper.autoDrop else baler?.autoDrop) ?: return null
   val canToggle = setting.canToggle && (wrapper != null || baler?.powered == true)
-  return onOff(
-    setting.on,
-    if (setting.on) SwitchIcon.AUTO_DROP_ON else SwitchIcon.AUTO_DROP_OFF,
-    ClientMessage.SetBaleAutoDrop(target, part, !setting.on).takeIf { canToggle },
-  )
+  return onOff(setting.on, if (setting.on) SwitchIcon.AUTO_DROP_ON else SwitchIcon.AUTO_DROP_OFF) { on ->
+    ClientMessage.SetBaleAutoDrop(target, part, on).takeIf { canToggle }
+  }
 }
 
 private fun baleSize(machine: MachineAspects, target: ControlTarget): SwitchState? {

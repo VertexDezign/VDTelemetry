@@ -112,7 +112,7 @@ class MachineSwitchesTest {
     assertEquals(ClientMessage.SetCoverState(back, 0), cover(2, 2).command)
     // Asked to shut outright, the first of two does not open the second.
     assertEquals(listOf<ClientMessage>(ClientMessage.SetCoverState(back, 0)), cover(1, 2).commandsTo(false))
-    assertNull(cover(1, 2).commandsTo(true))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetCoverState(back, 1)), cover(0, 2).commandsTo(true))
   }
 
   @Test
@@ -131,6 +131,7 @@ class MachineSwitchesTest {
     val halfway = pipe(Pipe(PipeState.EXTENDED, current = 2, target = 2, numStates = 3))
     assertEquals(StateText("2/3"), halfway.word)
     assertEquals(listOf<ClientMessage>(ClientMessage.SetPipeState(back, 1)), halfway.commandsTo(false))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetPipeState(back, 2)), folded.commandsTo(true))
   }
 
   @Test
