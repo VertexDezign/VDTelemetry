@@ -66,7 +66,8 @@ internal fun machineSwitches(slot: MachineSlot): List<VehicleSwitch> =
 private fun together(front: SwitchState?, rear: SwitchState?): SwitchState? {
   if (front == null || rear == null) return front ?: rear
   if (front.on == rear.on) return front.copy(second = rear.command)
-  return (if (front.on) rear else front).copy(word = StateWord.MIXED)
+  val (on, off) = if (front.on) front to rear else rear to front
+  return off.copy(word = StateWord.MIXED, ends = SwitchEnds(off = on.commands, on = off.commands))
 }
 
 private fun fold(machine: MachineAspects, target: ControlTarget): SwitchState? {
@@ -160,6 +161,7 @@ private fun cover(machine: MachineAspects, target: ControlTarget): SwitchState? 
     },
     icon = if (cover.isOpen) SwitchIcon.COVER_OPEN else SwitchIcon.COVER_CLOSED,
     command = ClientMessage.SetCoverState(target, cover.next),
+    ends = SwitchEnds(off = listOf(ClientMessage.SetCoverState(target, 0)), on = null).takeIf { cover.isOpen },
   )
 }
 
@@ -177,6 +179,7 @@ private fun pipe(machine: MachineAspects, target: ControlTarget): SwitchState? {
     },
     icon = if (out) SwitchIcon.UNFOLDED else SwitchIcon.FOLDED,
     command = ClientMessage.SetPipeState(target, pipe.next),
+    ends = SwitchEnds(off = listOf(ClientMessage.SetPipeState(target, 1)), on = null).takeIf { out },
   )
 }
 

@@ -136,6 +136,9 @@ enum class StateWord : StateLabel {
  * the switch says it is unavailable.
  *
  * [second] goes with [command] where one press switches two machines; whoever sends a press sends all [commands].
+ *
+ * [ends] is given where a press does not lead to the other of on and off, such as the second of three covers; see
+ * [commandsTo].
  */
 data class SwitchState(
   val on: Boolean,
@@ -143,9 +146,23 @@ data class SwitchState(
   val icon: SwitchIcon,
   val command: ClientMessage?,
   val second: ClientMessage? = null,
+  val ends: SwitchEnds? = null,
 ) {
   val commands: List<ClientMessage> get() = listOfNotNull(command, second)
+
+  /**
+   * What takes the switch to on or off when that is asked for outright, as a Stream Deck's multi-action does: null when
+   * it is there already, empty when the game would refuse.
+   */
+  fun commandsTo(wanted: Boolean): List<ClientMessage>? = when {
+    ends != null -> if (wanted) ends.on else ends.off
+    wanted == on -> null
+    else -> commands
+  }
 }
+
+/** What reaches off and what reaches on; null for the one the switch is at. */
+data class SwitchEnds(val off: List<ClientMessage>?, val on: List<ClientMessage>?)
 
 /**
  * One switch on the vehicle or on a machine of its rig: what the dashboard's action button and a Stream Deck key can be
@@ -290,6 +307,10 @@ object Switches {
             },
             icon = SwitchIcon.TIRE_PRESSURE,
             command = ClientMessage.SetTirePressure(TirePressureScope.ALL, rig.switchesToRoad),
+            ends = SwitchEnds(
+              off = listOf(ClientMessage.SetTirePressure(TirePressureScope.ALL, road = true)),
+              on = listOf(ClientMessage.SetTirePressure(TirePressureScope.ALL, road = false)),
+            ).takeIf { mode == null },
           )
         }
       },

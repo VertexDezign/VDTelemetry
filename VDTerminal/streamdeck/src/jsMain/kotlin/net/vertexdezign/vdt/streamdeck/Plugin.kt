@@ -33,6 +33,9 @@ private class Tile(val action: DeckAction, val controller: Controller, settings:
 private class Press(val shown: SwitchState) {
   /** Compared with what a press would send, too: a pipe sent on while it still travels keeps its word. */
   fun isAnsweredBy(now: SwitchState?) = now != shown
+
+  /** Asked for meanwhile, when the switch still showed it: what the answer is then turned back to. */
+  var next: Boolean? = null
 }
 
 /** Ties the two connections together: telemetry redraws the keys, a key press becomes a command. */
@@ -53,6 +56,7 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
       val press = tile.press
       if (press != null && press.isAnsweredBy(stateOf(tile))) {
         tile.press = null
+        press.next?.let { press(context, tile, it) }
       }
       draw(context, tile)
     }
@@ -84,7 +88,10 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
 
       "willDisappear" -> tiles.remove(event.context)
 
-      "keyDown" -> tiles[event.context]?.let { press(event.context, it, event.payload.userDesiredState) }
+      "keyDown" -> {
+        val wanted = event.payload.userDesiredState?.let { it == 1 }
+        tiles[event.context]?.let { press(event.context, it, wanted) }
+      }
     }
   }
 
@@ -94,22 +101,27 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
    *
    * [wanted] is the state a multi-action asks for; a switch already there is left alone.
    */
-  private fun press(context: String, tile: Tile, wanted: Int?) {
+  private fun press(context: String, tile: Tile, wanted: Boolean?) {
     val switch = tile.switch ?: return step(context, tile)
     val state = stateOf(tile)
-    if (wanted != null && state != null && tile.action.states != null && state.on == (wanted == 1)) return
-    if (state?.command == null || !state.commands.all(terminal::send)) {
+    val isDirect = wanted != null && tile.action.states != null
+    val commands = if (isDirect) state?.commandsTo(wanted) else state?.commands
+    if (state != null && commands == null) {
+      tile.press?.next = wanted
+      return
+    }
+    if (state == null || commands.isNullOrEmpty() || !commands.all(terminal::send)) {
       deck.showAlert(context)
       return
     }
     val press = Press(state)
     tile.press = press
-    // A machine that folds through a middle position can report the change late, so its silence proves nothing.
-    if (switch.name == SwitchName.FOLD) return
     setTimeout({
       // A tile replaced by new settings no longer sees the answer, so it cannot say there was none.
       if (tile.press === press && tiles[context] === tile) {
         tile.press = null
+        // A machine that folds through a middle position can report the change late, so its silence proves nothing.
+        if (switch.name == SwitchName.FOLD) return@setTimeout
         log("${switch.id} did not change")
         deck.showAlert(context)
       }

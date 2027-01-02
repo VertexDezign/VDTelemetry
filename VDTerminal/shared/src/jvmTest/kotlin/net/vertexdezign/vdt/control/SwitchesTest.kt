@@ -162,6 +162,12 @@ class SwitchesTest {
     val state = action("tirePressure").stateOf(vehicle)!!
     assertEquals(StateWord.MIXED, state.word)
     assertEquals(ClientMessage.SetTirePressure(TirePressureScope.ALL, road = true), state.command)
+    for (field in listOf(true, false)) {
+      assertEquals(
+        listOf<ClientMessage>(ClientMessage.SetTirePressure(TirePressureScope.ALL, road = !field)),
+        state.commandsTo(field),
+      )
+    }
   }
 
   @Test
@@ -270,5 +276,19 @@ class SwitchesTest {
     val alone = next.stateOf(Vehicle(implement = listOf(machine("Plough", selected = true))))!!
     assertEquals(StateText("Plough"), alone.word)
     assertNull(alone.command)
+  }
+
+  @Test
+  fun askedForOutrightASwitchGoesThereOrStays() {
+    val off = action("light.beacon").stateOf(Vehicle(lights = Lights(beaconLight = false)))!!
+    assertEquals(off.commands, off.commandsTo(true))
+    assertNull(off.commandsTo(false))
+  }
+
+  @Test
+  fun aMixedPairCanBeSentEitherWay() {
+    val mixed = action("lower.both").stateOf(frontAndRear(front = true, rear = false))!!
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetLowered(ControlTarget.FRONT, false)), mixed.commandsTo(false))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetLowered(ControlTarget.BACK, true)), mixed.commandsTo(true))
   }
 }
