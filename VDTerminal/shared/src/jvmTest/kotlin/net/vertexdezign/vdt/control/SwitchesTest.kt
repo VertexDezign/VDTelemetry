@@ -162,6 +162,12 @@ class SwitchesTest {
     val state = action("tirePressure").stateOf(vehicle)!!
     assertEquals(StateWord.MIXED, state.word)
     assertEquals(ClientMessage.SetTirePressure(TirePressureScope.ALL, road = true), state.command)
+    for (field in listOf(true, false)) {
+      assertEquals(
+        listOf<ClientMessage>(ClientMessage.SetTirePressure(TirePressureScope.ALL, road = !field)),
+        state.commandsTo(field),
+      )
+    }
   }
 
   @Test
@@ -206,5 +212,120 @@ class SwitchesTest {
     assertTrue(action("power.selected").stateOf(vehicle)!!.on)
     // Nothing selected anywhere: nothing to show.
     assertNull(action("power.selected").stateOf(Vehicle(isTurnedOn = true)))
+  }
+
+  private fun frontAndRear(front: Boolean?, rear: Boolean?) =
+    Vehicle(implement = listOf(Implement(position = "FRONT", lowered = front), Implement("BACK", lowered = rear)))
+
+  @Test
+  fun frontAndRearGoDownAndUpTogether() {
+    val lower = action("lower.both")
+    val up = lower.stateOf(frontAndRear(front = false, rear = false))!!
+    assertFalse(up.on)
+    assertEquals(
+      listOf(ClientMessage.SetLowered(ControlTarget.FRONT, true), ClientMessage.SetLowered(ControlTarget.BACK, true)),
+      up.commands,
+    )
+
+    val down = lower.stateOf(frontAndRear(front = true, rear = true))!!
+    assertTrue(down.on)
+    assertEquals(
+      listOf(ClientMessage.SetLowered(ControlTarget.FRONT, false), ClientMessage.SetLowered(ControlTarget.BACK, false)),
+      down.commands,
+    )
+  }
+
+  @Test
+  fun oneOfTheTwoDownBringsTheOtherDown() {
+    for ((front, target) in listOf(true to ControlTarget.BACK, false to ControlTarget.FRONT)) {
+      val state = action("lower.both").stateOf(frontAndRear(front, rear = !front))!!
+      assertFalse(state.on)
+      assertEquals(StateWord.MIXED, state.word)
+      assertEquals(listOf<ClientMessage>(ClientMessage.SetLowered(target, true)), state.commands)
+    }
+  }
+
+  @Test
+  fun withOneMachineFrontAndRearIsThatOne() {
+    val rearOnly = frontAndRear(front = null, rear = true)
+    assertEquals(action("lower.rear").stateOf(rearOnly), action("lower.both").stateOf(rearOnly))
+    assertNull(action("lower.both").stateOf(Vehicle()))
+  }
+
+  private fun machine(name: String, selected: Boolean = false, selectable: Boolean? = true, behind: Implement? = null) =
+    Implement(name = name, selection = Selection(selected, selectable), implement = listOfNotNull(behind))
+
+  @Test
+  fun theNextMachineGoesDownTheChainAndRound() {
+    fun next(selected: String): SwitchState {
+      val cart = machine("Cart", selected == "Cart")
+      val rig = listOf(machine("Seeder", selected == "Seeder", behind = cart), machine("Tank", selected == "Tank"))
+      return action("nextMachine").stateOf(Vehicle(name = "Tractor", selection = Selection(), implement = rig))!!
+    }
+    assertEquals(StateText("Seeder"), next("Seeder").word)
+    assertEquals(ClientMessage.SetSelected("0/0/0"), next("Seeder").command)
+    assertEquals(ClientMessage.SetSelected("0/1"), next("Cart").command)
+    // The tractor does not say it can be selected, so it is passed over.
+    assertEquals(ClientMessage.SetSelected("0/0"), next("Tank").command)
+  }
+
+  @Test
+  fun theNextMachineNeedsAnotherOne() {
+    val next = action("nextMachine")
+    assertNull(next.stateOf(Vehicle(selection = Selection(selected = true))))
+    val alone = next.stateOf(Vehicle(implement = listOf(machine("Plough", selected = true))))!!
+    assertEquals(StateText("Plough"), alone.word)
+    assertNull(alone.command)
+  }
+
+  @Test
+  fun eitherEndCanBeAskedForWhicheverItIsAt() {
+    for (on in listOf(true, false)) {
+      val state = action("light.beacon").stateOf(Vehicle(lights = Lights(beaconLight = on)))!!
+      assertTrue(state.isAt(on))
+      for (wanted in listOf(true, false)) {
+        assertEquals(
+          listOf<ClientMessage>(ClientMessage.SetLight(LightTarget.BEACON, wanted)),
+          state.commandsTo(wanted),
+        )
+      }
+    }
+  }
+
+  @Test
+  fun aPressAsksForTheOtherEnd() {
+    val vehicle =
+      Vehicle(
+        isTurnedOn = true,
+        foldable = FoldableState.EXTENDED,
+        lowered = false,
+        motor = Motor(state = MotorState.ON),
+        cruiseControl = CruiseControl(active = false),
+        gps = Gps(linesVisible = true),
+      )
+    for (id in listOf("power.vehicle", "fold.vehicle", "lower.vehicle", "engine", "cruise", "guideLines")) {
+      val state = action(id).stateOf(vehicle)!!
+      assertEquals(state.commands, state.commandsTo(!state.on), id)
+    }
+  }
+
+  @Test
+  fun anEndTheGameWouldRefuseHasNoCommand() {
+    val state = action("steeringAssist").stateOf(Vehicle(gps = Gps(enabled = true)))!!
+    assertEquals(emptyList(), state.commandsTo(true))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetGpsSteering(false)), state.commandsTo(false))
+  }
+
+  @Test
+  fun aMixedPairCanBeSentEitherWay() {
+    val mixed = action("lower.both").stateOf(frontAndRear(front = true, rear = false))!!
+    for (wanted in listOf(true, false)) {
+      assertFalse(mixed.isAt(wanted))
+      // To both, as a machine that shows the wanted state may still be under way to the other.
+      assertEquals(
+        listOf(ControlTarget.FRONT, ControlTarget.BACK).map { ClientMessage.SetLowered(it, wanted) },
+        mixed.commandsTo(wanted),
+      )
+    }
   }
 }

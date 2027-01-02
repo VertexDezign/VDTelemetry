@@ -16,9 +16,16 @@ data class DeckEvent(
   val context: String = "",
   val payload: Payload = Payload(),
 ) {
-  /** [controller] is a [Controller.id]. */
+  /**
+   * [controller] is a [Controller.id]. [userDesiredState] comes only from a multi-action in Elgato's software, whose user
+   * chose the state it is to end in: 0 off, 1 on.
+   */
   @Serializable
-  data class Payload(val controller: String = "Keypad", val settings: Settings = Settings())
+  data class Payload(
+    val controller: String = "Keypad",
+    val settings: Settings = Settings(),
+    val userDesiredState: Int? = null,
+  )
 
   /**
    * What is saved with a placed key. The pages in `ui/` write [slot], a [net.vertexdezign.vdt.control.MachineSlot.token],
@@ -77,6 +84,15 @@ class DeckSocket(port: String, registerEvent: String, pluginId: String, private 
         put("image", "data:image/svg+xml;charset=utf8," + encodeURIComponent(svg))
         put("target", 0)
       }
+    },
+  )
+
+  /** Which of a key's two states it is in, and so which of the user's own pictures it shows; see [DeckAction.states]. */
+  fun setState(context: String, on: Boolean) = send(
+    buildJsonObject {
+      put("event", "setState")
+      put("context", context)
+      putJsonObject("payload") { put("state", if (on) 1 else 0) }
     },
   )
 

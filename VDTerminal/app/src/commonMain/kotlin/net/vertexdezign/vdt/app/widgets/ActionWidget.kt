@@ -110,11 +110,11 @@ object ActionWidget : Widget {
 
         command == null -> VdtColors.TextDisabled
 
-        state.choice -> VdtColors.TextDark
+        action.name.isChoice -> VdtColors.TextDark
 
         else -> VdtColors.DarkGray
       }
-    val press = { command?.let(store.onCommand) ?: Unit }
+    val press = { state.commands.forEach(store.onCommand) }
     val described =
       Modifier.semantics {
         contentDescription = title
@@ -125,7 +125,7 @@ object ActionWidget : Widget {
       title,
       modifier,
       interactionModifier =
-      if (state.choice) {
+      if (action.name.isChoice) {
         described.clickable(enabled = command != null, role = Role.Button, onClick = press)
       } else {
         described.toggleable(value = state.on, enabled = command != null, role = Role.Switch) { press() }
@@ -136,7 +136,7 @@ object ActionWidget : Widget {
       border = if (state.on) VdtColors.Green else VdtColors.PanelBorder,
       caption = word,
       // A bale size or work mode is only in the word: neither the fill nor the icon changes with it.
-      captionOverLabel = state.choice,
+      captionOverLabel = action.name.isChoice,
     )
   }
 }

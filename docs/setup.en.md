@@ -220,8 +220,13 @@ What is there:
 - **Switches:** the engine, lights, cruise control and everything else the dashboard's action button offers.
 - **Machine functions:** fold, lower, unload, cover, pipe and more. A key acts on the machine selected in the game; in
   its settings you can fix it to the vehicle, the front or the rear. On a combine, fix pipe and straw to the vehicle, or
-  they go dark while the header is selected.
+  they go dark while the header is selected. Fold, lower and power can also work the front and rear together.
+- **Next machine:** shows which machine is selected and selects the next one.
 - **Display:** speed, fuel or a fill level, on a key or on the Neo's infobar. **Next view** steps through them.
+
+**Your own pictures:** every key that is on or off has two states, and you can give each its own picture. In OpenDeck,
+right-click the key and choose **Edit**: state 1 is off, state 2 is on. Your picture replaces ours, so the key then no
+longer says "Offline" or "Not ready"; it shows your picture for off.
 
 A key reads `--` when the machine does not have that function, and **Offline** when VDTerminal does not answer. A warning
 mark after a press means it did nothing. If VDTerminal runs on another PC, click any of its keys in OpenDeck and

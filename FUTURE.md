@@ -726,6 +726,9 @@ functions, the display views and the address setting.
 - **Elgato's own software and Windows are untested.** The manifest and the infobar's layout pass Elgato's published
   schemas, and the infobar is drawn as its docs describe (`setFeedback`, from Stream Deck 7.6), but nobody has run it
   there. To see first: whether it installs, whether the keys draw, and whether the SVG fills the Neo's infobar.
+- **Dials and touch strips** (Stream Deck + and + XL, Corsair's Galleon 100 SD) have no actions of ours. Planned: cruise
+  control, where turning sets the speed and pressing switches it, and a display that turns through the views, each drawn on
+  the strip above its dial. Needs somebody with such a deck to try it.
 - **OpenDeck's plugin store**, a pull request to its registry, once a release carries the plugin.
 - **The plugin is sent every channel** though it reads only telemetry and AutoDrive. Harmless on one PC.
 - **Ready-made profiles**, as StarDeck ships them: whether OpenDeck can import one from a plugin is not checked.

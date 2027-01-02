@@ -22,6 +22,7 @@ val SwitchIcon.glyph: Glyph
     SwitchIcon.TURN_LEFT -> Glyph.TurnLeft
     SwitchIcon.TURN_RIGHT -> Glyph.TurnRight
     SwitchIcon.HAZARD -> Glyph.Hazard
+    SwitchIcon.NEXT_MACHINE -> MaterialGlyphs.NextMachine
     SwitchIcon.UNFOLDED -> MaterialGlyphs.Unfolded
     SwitchIcon.FOLDED -> MaterialGlyphs.Folded
     SwitchIcon.POWER -> MaterialGlyphs.Power
@@ -107,6 +108,14 @@ object MaterialGlyphs {
         "c1.77-.77 3-2.53 3-4.58 0-2.76-2.24-5-5-5zM6 19.5l-2-2v-2.83l2 2v2.83zm0-5-2-2V9.67l2 2v2.83z" +
         "m0-5-2-2V4.67l2 2V9.5zm4 8-2 2v-2.83l2-2v2.83zm0-5-2 2v-2.83l2-2v2.83zm0-5-2 2V6.67l2-2V7.5zm9 2.5" +
         "c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z",
+    )
+
+  /** `cached` */
+  val NextMachine =
+    Glyph(
+      "m19 8-4 4h3c0 3.31-2.69 6-6 6-1.01 0-1.97-.25-2.8-.7l-1.46 1.46C8.97 19.54 10.43 20 12 20" +
+        "c4.42 0 8-3.58 8-8h3l-4-4zM6 12c0-3.31 2.69-6 6-6 1.01 0 1.97.25 2.8.7l1.46-1.46" +
+        "C15.03 4.46 13.57 4 12 4c-4.42 0-8 3.58-8 8H1l4 4 4-4H6z",
     )
 
   /** `unfold_more` */

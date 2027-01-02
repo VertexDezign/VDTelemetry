@@ -110,6 +110,9 @@ class MachineSwitchesTest {
     assertEquals(StateText("1/2"), cover(1, 2).word)
     assertEquals(ClientMessage.SetCoverState(back, 2), cover(1, 2).command)
     assertEquals(ClientMessage.SetCoverState(back, 0), cover(2, 2).command)
+    // Asked to shut outright, the first of two does not open the second.
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetCoverState(back, 0)), cover(1, 2).commandsTo(false))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetCoverState(back, 1)), cover(0, 2).commandsTo(true))
   }
 
   @Test
@@ -125,7 +128,10 @@ class MachineSwitchesTest {
     assertEquals(StateWord.UNFOLDED, out.word)
     assertEquals(ClientMessage.SetPipeState(back, 1), out.command)
 
-    assertEquals(StateText("2/3"), pipe(Pipe(PipeState.EXTENDED, current = 2, target = 2, numStates = 3)).word)
+    val halfway = pipe(Pipe(PipeState.EXTENDED, current = 2, target = 2, numStates = 3))
+    assertEquals(StateText("2/3"), halfway.word)
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetPipeState(back, 1)), halfway.commandsTo(false))
+    assertEquals(listOf<ClientMessage>(ClientMessage.SetPipeState(back, 2)), folded.commandsTo(true))
   }
 
   @Test
@@ -141,7 +147,7 @@ class MachineSwitchesTest {
     val trailer = Tipping(TipState.CLOSED, preferredSide = 3, count = 3, sides = listOf("Hinten", "Links", "Rechts"))
     val shut = state("tipSide", Implement(tipping = trailer))!!
     assertEquals(StateText("Rechts"), shut.word)
-    assertTrue(shut.choice)
+    assertFalse(shut.on)
     assertEquals(ClientMessage.SetTipSide(back, 1), shut.command)
 
     val tipping = state("tipSide", Implement(tipping = trailer.copy(state = TipState.OPEN, side = 1)))!!

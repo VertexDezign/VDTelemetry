@@ -236,8 +236,14 @@ Das gibt es:
 - **Maschinenfunktionen:** Klappen, Absenken, Entladen, Abdeckung, Rohr und mehr. Eine Taste wirkt auf die im Spiel
   ausgewählte Maschine; in ihren Einstellungen legst du sie auf das Fahrzeug, vorne oder hinten fest. Lege beim
   Mähdrescher Rohr und Stroh auf das Fahrzeug fest, sonst sind sie dunkel, solange das Schneidwerk ausgewählt ist.
+  Klappen, Absenken und Einschalten gehen auch für vorne und hinten zusammen.
+- **Next machine:** zeigt, welche Maschine ausgewählt ist, und wählt die nächste aus.
 - **Display:** Geschwindigkeit, Kraftstoff oder ein Füllstand, auf einer Taste oder der Infoleiste des Neo. **Next view**
   schaltet sie durch.
+
+**Eigene Bilder:** Jede Taste, die an oder aus ist, hat zwei Zustände, und jeder kann sein eigenes Bild haben. Klicke die
+Taste in OpenDeck mit der rechten Maustaste an und wähle **Bearbeiten**: Zustand 1 ist aus, Zustand 2 ist an. Dein Bild
+ersetzt unseres, die Taste sagt dann also nicht mehr „Offline“ oder „Nicht bereit“, sondern zeigt dein Bild für aus.
 
 Eine Taste zeigt `--`, wenn die Maschine diese Funktion nicht hat, und **Offline**, wenn VDTerminal nicht antwortet. Ein
 Warnzeichen nach einem Druck heisst, dass er nichts bewirkt hat. Läuft VDTerminal auf einem anderen PC,

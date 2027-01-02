@@ -80,10 +80,15 @@ object PluginFiles {
       if (action.fitsInfobar) add(infobar.id)
     }
     put("PropertyInspectorPath", action.inspector)
+    // The software would flip the state by itself on every press; ours follows the game.
+    if (action.states != null) put("DisableAutomaticStates", true)
     putJsonArray("States") {
-      addJsonObject {
-        put("Image", iconOf(action))
-        put("ShowTitle", false)
+      for (name in action.states?.let { listOf(it.off, it.on) } ?: listOf(null)) {
+        addJsonObject {
+          put("Image", iconOf(action))
+          name?.let { put("Name", it) }
+          put("ShowTitle", false)
+        }
       }
     }
   }

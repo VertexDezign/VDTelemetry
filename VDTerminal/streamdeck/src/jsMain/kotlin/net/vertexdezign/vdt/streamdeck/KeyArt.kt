@@ -39,7 +39,7 @@ object KeyArt {
       state == null -> FAINT
       state.on -> INK
       state.command == null -> FAINT
-      state.choice -> LIT
+      switch.name.isChoice -> LIT
       else -> DIM
     }
     return switchKey(

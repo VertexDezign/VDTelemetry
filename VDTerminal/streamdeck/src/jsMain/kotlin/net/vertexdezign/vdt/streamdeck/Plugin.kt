@@ -7,7 +7,7 @@ import net.vertexdezign.vdt.control.VehicleSwitch
 import net.vertexdezign.vdt.model.AutoDriveData
 import net.vertexdezign.vdt.model.VdtData
 
-/** One placed key or infobar. [drawn] is the last image sent, so an unchanged one is not sent again. */
+/** One placed key or infobar. [drawn] and [shownOn] are the last image and state sent, so neither is sent again. */
 private class Tile(val action: DeckAction, val controller: Controller, settings: DeckEvent.Settings) {
   val switch: VehicleSwitch? =
     when (action) {
@@ -23,15 +23,19 @@ private class Tile(val action: DeckAction, val controller: Controller, settings:
   var steppedView: DisplayView = settings.current?.let(DisplayView::byId) ?: DisplayView.Speed
 
   var drawn: String? = null
+  var shownOn: Boolean? = null
   var press: Press? = null
 
   val isStepped get() = action == DisplayAction && fixedView == null
 }
 
-/** A press the game has not answered yet, and what the switch showed at the time. */
-private class Press(val shown: SwitchState) {
+/**
+ * A press the game has not answered yet, and what the switch showed at the time. [wanted] is the state asked for, where
+ * one was.
+ */
+private class Press(val shown: SwitchState, val wanted: Boolean?) {
   /** Compared with what a press would send, too: a pipe sent on while it still travels keeps its word. */
-  fun isAnsweredBy(now: SwitchState?) = now != shown
+  fun isAnsweredBy(now: SwitchState?) = if (wanted == null) now != shown else now?.isAt(wanted) == true
 }
 
 /** Ties the two connections together: telemetry redraws the keys, a key press becomes a command. */
@@ -83,23 +87,31 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
 
       "willDisappear" -> tiles.remove(event.context)
 
-      "keyDown" -> tiles[event.context]?.let { press(event.context, it) }
+      "keyDown" -> {
+        val wanted = event.payload.userDesiredState?.let { it == 1 }
+        tiles[event.context]?.let { press(event.context, it, wanted) }
+      }
     }
   }
 
   /**
    * Sends the state wanted, not a toggle, and leaves the key as it is until the game reports the change. A press that
    * cannot be sent, or that the game does not act on, gets the deck software's warning mark.
+   *
+   * [wanted] is the state a multi-action asks for. A switch already there is left alone, unless an earlier press is
+   * still on its way and would take it elsewhere.
    */
-  private fun press(context: String, tile: Tile) {
+  private fun press(context: String, tile: Tile, wanted: Boolean?) {
     val switch = tile.switch ?: return step(context, tile)
     val state = stateOf(tile)
-    val command = state?.command
-    if (command == null || !terminal.send(command)) {
+    val target = wanted.takeIf { tile.action.states != null }
+    if (target != null && state?.isAt(target) == true && tile.press == null) return
+    val commands = if (target != null) state?.commandsTo(target) else state?.commands
+    if (state == null || commands.isNullOrEmpty() || !commands.all(terminal::send)) {
       deck.showAlert(context)
       return
     }
-    val press = Press(state)
+    val press = Press(state, target)
     tile.press = press
     // A machine that folds through a middle position can report the change late, so its silence proves nothing.
     if (switch.name == SwitchName.FOLD) return
@@ -129,12 +141,20 @@ class Plugin(port: String, registerEvent: String, pluginId: String) {
 
   private fun draw(context: String, tile: Tile) {
     val image = image(tile)
-    if (image == tile.drawn) return
-    tile.drawn = image
-    if (tile.controller == Controller.ELGATO_INFOBAR) {
-      deck.setInfobarImage(context, image)
-    } else {
-      deck.setImage(context, image)
+    if (image != tile.drawn) {
+      tile.drawn = image
+      if (tile.controller == Controller.ELGATO_INFOBAR) {
+        deck.setInfobarImage(context, image)
+      } else {
+        deck.setImage(context, image)
+      }
+    }
+    if (tile.action.states == null) return
+    // After the image, which both states share: a key with a picture for one of them would flash the old one.
+    val on = stateOf(tile)?.on == true
+    if (on != tile.shownOn) {
+      tile.shownOn = on
+      deck.setState(context, on)
     }
   }
 

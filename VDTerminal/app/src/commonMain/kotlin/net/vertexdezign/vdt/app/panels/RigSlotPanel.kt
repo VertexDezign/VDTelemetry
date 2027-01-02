@@ -89,13 +89,11 @@ private const val KEY_MERGED = "merged"
  * configurable widget is what lets a page put front on the left, the map in the middle and rear on the
  * right — an arrangement the fixed two-column panel could not express.
  */
-enum class RigSlot(private val slot: MachineSlot) {
-  VEHICLE(MachineSlot.VEHICLE),
-  FRONT(MachineSlot.FRONT),
-  REAR(MachineSlot.REAR),
+enum class RigSlot(private val slot: MachineSlot, val target: ControlTarget) {
+  VEHICLE(MachineSlot.VEHICLE, ControlTarget.VEHICLE),
+  FRONT(MachineSlot.FRONT, ControlTarget.FRONT),
+  REAR(MachineSlot.REAR, ControlTarget.BACK),
   ;
-
-  val target: ControlTarget get() = slot.target
 
   fun label(strings: Strings): String = when (this) {
     VEHICLE -> strings.vehicle.slotVehicle
